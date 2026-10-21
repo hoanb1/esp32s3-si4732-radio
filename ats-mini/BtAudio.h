@@ -15,7 +15,7 @@
 #endif
 // The speaker a -DATS_BT_SPEAKER build connects to at power-on (WiFi cannot run beside it)
 #ifndef ATS_BT_SPEAKER_NAME
-#define ATS_BT_SPEAKER_NAME "Hoan's 20"
+#define ATS_BT_SPEAKER_NAME "hoan-Legion"
 #endif
 
 #if ATS_BT_SPEAKER

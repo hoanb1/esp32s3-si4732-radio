@@ -7,6 +7,7 @@
 
 #include <Preferences.h>
 #include <strings.h>
+#include <esp_log.h>
 #include <EspBleClassic.h>
 #include <PCMFlowBluetooth.h>
 
@@ -98,6 +99,7 @@ void btAudioSetEnabled(bool on, const char *name) {
   strlcpy(speakerName, name, sizeof(speakerName));
   if (btOn) return;   // a new name is used for the next search
 
+  esp_log_level_set("*", ESP_LOG_DEBUG);   // debug: the Bluetooth stack logs why a link drops
   EspBleClassicConfig cfg;
   cfg.deviceName = "ATS-Mini Radio";
   cfg.security.enabled = true;   // Just Works pairing: speakers ask for a bond before they accept an A2DP link

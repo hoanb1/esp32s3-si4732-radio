@@ -2,6 +2,7 @@
 #include "Draw.h"
 #include "EIBI.h"
 #include "Button.h"
+#include "BtAudio.h"
 
 #include <WiFi.h>
 #include <WiFiClient.h>
@@ -295,7 +296,8 @@ static bool eibiParseLine(const char *line, StationSchedule &entry)
 // scarce 8-bit heap) are given back; eibiLoadSchedule() mounts it again before downloading.
 void eibiReleaseFsIfUnused()
 {
-  if(!LittleFS.exists(EIBI_PATH)) LittleFS.end();
+  // The speaker build does not use the schedule, so its file system buffers go back to the heap
+  if(ATS_BT_SPEAKER || !LittleFS.exists(EIBI_PATH)) LittleFS.end();
 }
 
 // Plain-HTTP GET for the EiBi download. HTTPClient would also link mktime and strptime (about 3 KB

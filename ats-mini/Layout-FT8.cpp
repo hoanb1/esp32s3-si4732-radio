@@ -112,10 +112,15 @@ static uint8_t ft8AudioLevel = 0;
 // FT8 DSP Monitor (allocated once in ft8Init)
 static monitor_t liveMon;
 static bool monInitialized = false;
+#if ATS_BT_SPEAKER
+// Only the FT8 monitor paths use this, and the speaker build never runs them: 4.4 KB back to the heap
+#define dspFrame ((float *)NULL)
+#else
 extern "C" {
   float g_ft8_dspFrame[1104]; // 960 samples for FFT + 1103 floats (522+581) for LDPC tov/toc
 }
 #define dspFrame g_ft8_dspFrame
+#endif
 
 // Waterfall buffer (36 rows x 120 cols = 4,320 bytes, shared by Web UI and LCD)
 #define WEB_WF_ROWS 36
