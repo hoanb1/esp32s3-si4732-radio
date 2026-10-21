@@ -1,4 +1,5 @@
 #include "Layout-FT8.h"
+#include "BtAudio.h"
 #include "Common.h"
 #include "Themes.h"
 #include "Utils.h"
@@ -442,6 +443,7 @@ static void adcTask(void *arg) {
           ring[webAudHead & webAudMask] = linearToUlaw(lroundf((acc - webAudDc) * 32.0f));
           webAudHead = webAudHead + 1;
         }
+        btAudioPush(acc);
         if (++sampleIdx >= FT8_BLOCK_SAMPLES) {
           sampleIdx = 0;
           adcBlockCounter[wBuf] = adcTotalBlocks++;

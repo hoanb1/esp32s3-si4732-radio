@@ -17,6 +17,7 @@
 #include "PskReporter.h"
 #include "Layout-FT8.h"
 #include "esp_bt.h"
+#include "BtAudio.h"
 
 SET_LOOP_TASK_STACK_SIZE(6144);
 
@@ -117,7 +118,7 @@ void setup()
   Serial.println("\r\n[BOOT] Starting ATS-Mini ESP32 + SI4732 Receiver...");
 
   // Release unused Bluetooth controller DRAM (~36 KB) back to the heap
-  esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
+  if (!btAudioWantedAtBoot()) esp_bt_controller_mem_release(ESP_BT_MODE_BTDM);
 
   // Encoder pins. Enable internal pull-ups
   pinMode(ENCODER_PUSH_BUTTON, INPUT_PULLUP);
@@ -811,6 +812,7 @@ bool processRssiSnr()
 //
 void loop()
 {
+  btAudioService();   // no-op unless the Bluetooth speaker mode is on
   uint32_t currentTime = millis();
   bool needRedraw = false;
 

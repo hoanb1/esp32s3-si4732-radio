@@ -618,6 +618,14 @@ details#txCard:not([open])>summary{border-bottom:0;padding-bottom:0}
         <label class="sw"><input type="checkbox" id="optWebwf" onchange="optSet('webwf',this.checked)"><span>Web waterfall</span></label>
         <label class="sw"><input type="checkbox" id="optHires" onchange="optSet('hires',this.checked)"><span>Full-resolution waterfall</span></label>
       </div>
+      <span class="lbl">Bluetooth</span>
+      <div class="row">
+        <label class="sw"><input type="checkbox" id="optBt" onchange="optSet('bt',this.checked)"><span>Speaker audio</span></label>
+        <input type="text" id="optBtName" maxlength="31" placeholder="Speaker name, e.g. Hoan'20" style="flex:1 1 180px">
+        <button onclick="optBtNameSave()">Save name</button>
+      </div>
+      <span></span>
+      <div class="opt-note" id="optBtNote">Sends the radio audio to a Bluetooth speaker. Turning it on turns WiFi off, so this page disconnects; hold the encoder button while powering on to get WiFi back.</div>
       <span></span>
       <div class="opt-note">Off frees radio memory: log 2 KB, full-resolution rows 1.8 KB, and less memory per open page for each waterfall update. The LCD waterfall is not affected. Saved on the radio.</div>
       <span class="lbl">This page</span>
@@ -1742,9 +1750,11 @@ document.addEventListener('click', e => {
 let optState = null, optTimer = 0;
 function renderOpts(o) {
   optState = o;
-  for (const [id, k] of [['optLog', 'log'], ['optWebwf', 'webwf'], ['optHires', 'hires']])
+  for (const [id, k] of [['optLog', 'log'], ['optWebwf', 'webwf'], ['optHires', 'hires'], ['optBt', 'bt']])
     if (document.activeElement !== $(id)) $(id).checked = !!o[k];
   $('optHires').disabled = !o.webwf;
+  if (document.activeElement !== $('optBtName')) $('optBtName').value = o.btname || '';
+  T('optBtNote', o.bt ? `Speaker "${o.btname}": ${o.btstate}. WiFi is off while this is on; hold the encoder button at power-on to return to WiFi.` : 'Sends the radio audio to a Bluetooth speaker. Turning it on turns WiFi off, so this page disconnects; hold the encoder button while powering on to get WiFi back.');
   T('optHeap', `heap ${(o.heap / 1024).toFixed(1)} KB · largest ${(o.largest / 1024).toFixed(1)} · low ${(o.heap_min / 1024).toFixed(1)}`);
   C('optHeap', 'badge ' + (o.largest < 4096 ? 'err' : o.largest < 8192 ? 'warn' : 'ok'));
   $('logCard').classList.toggle('off', !o.log);
@@ -1756,6 +1766,9 @@ async function optFetch(body) {
   try {
     renderOpts(await req('/api/options', body ? { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body } : {}));
   } catch (e) {}
+}
+function optBtNameSave() {
+  optFetch(`key=btname&value=${encodeURIComponent($('optBtName').value.trim())}`);
 }
 function optSet(key, on) {
   optFetch(`key=${key}&on=${on ? 1 : 0}`);

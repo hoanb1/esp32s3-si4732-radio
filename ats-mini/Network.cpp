@@ -361,6 +361,7 @@ void netStop()
 //
 void netInit(uint8_t netMode, bool showStatus)
 {
+  if (optionBluetooth()) return;   // the Bluetooth speaker mode owns the radio: WiFi stays off
   ensureDefaultWifiPrefs();
   netStop();
 
