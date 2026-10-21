@@ -1,3 +1,5 @@
+#include "BtAudio.h"
+#if ATS_BT_SPEAKER
 #include "Common.h"
 #include "BtAudio.h"
 #include "Options.h"
@@ -39,17 +41,7 @@ static float dc = 950.0f;
 bool btAudioActive() { return btOn; }
 
 bool btAudioWantedAtBoot() {
-  pinMode(ENCODER_PUSH_BUTTON, INPUT_PULLUP);
-  Preferences p;
-  if (!p.begin("options", false, STORAGE_PARTITION)) return false;
-  bool on = p.getBool("bt", false);
-  if (on && digitalRead(ENCODER_PUSH_BUTTON) == LOW) {   // recovery: encoder held at power-on gives WiFi back
-    p.putBool("bt", false);
-    on = false;
-    Serial.println("[BT] encoder held at power-on: speaker mode off, WiFi returns");
-  }
-  p.end();
-  return on;
+  return true;   // the speaker build always runs the controller
 }
 
 // Map the codec the speaker accepted onto the encoder settings (the same mapping as the PCMFlow example)
@@ -240,3 +232,5 @@ const char *btAudioState() {
   if (searching) return "searching";
   return "waiting";
 }
+
+#endif // ATS_BT_SPEAKER

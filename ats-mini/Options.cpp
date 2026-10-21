@@ -37,12 +37,16 @@ void optionsLoad() {
     optLog = p.getBool("log", true);
     optHiRes = p.getBool("hires", true);
     optWebWf = p.getBool("webwf", true);
-    optBt = p.getBool("bt", false);
+    optBt = ATS_BT_SPEAKER && p.getBool("bt", false);
     p.getString("btname", optBtName, sizeof(optBtName));
     p.end();
   }
   webLogSetEnabled(optLog);
   ft8SetHiResEnabled(optHiRes && optWebWf);
+  if (ATS_BT_SPEAKER) {   // the speaker build: WiFi cannot run beside it, so the speaker starts at power-on
+    optBt = true;
+    if (!optBtName[0]) strlcpy(optBtName, ATS_BT_SPEAKER_NAME, sizeof(optBtName));
+  }
   if (optBt) btAudioSetEnabled(true, optBtName);
 }
 
@@ -52,7 +56,7 @@ void optionsApply() {
   if ((r = reqLog) >= 0) { reqLog = -1; optLog = r; changed = true; }
   if ((r = reqHiRes) >= 0) { reqHiRes = -1; optHiRes = r; changed = true; }
   if ((r = reqWebWf) >= 0) { reqWebWf = -1; optWebWf = r; changed = true; }
-  if ((r = reqBt) >= 0) { reqBt = -1; btSwitch = (r == 1) != optBt; optBt = r == 1; changed = true; }
+  if ((r = reqBt) >= 0) { reqBt = -1; btSwitch = ATS_BT_SPEAKER && (r == 1) != optBt; optBt = ATS_BT_SPEAKER && r == 1; changed = true; }
   if (reqBtNameNew) { reqBtNameNew = false; strlcpy(optBtName, reqBtName, sizeof(optBtName)); changed = true; }
   if (!changed) return;
   webLogSetEnabled(optLog);
@@ -83,11 +87,11 @@ bool optionBluetooth() {
 static String optionsJson() {
   char b[320];
   snprintf(b, sizeof(b),
-           "{\"log\":%s,\"hires\":%s,\"webwf\":%s,\"bt\":%s,\"btname\":\"%s\",\"btstate\":\"%s\","
+           "{\"log\":%s,\"hires\":%s,\"webwf\":%s,\"bt\":%s,\"btbuilt\":%s,\"btname\":\"%s\",\"btstate\":\"%s\","
            "\"heap\":%u,\"largest\":%u,\"heap_min\":%u}",
            (reqLog >= 0 ? reqLog : optLog) ? "true" : "false", (reqHiRes >= 0 ? reqHiRes : optHiRes) ? "true" : "false",
            (reqWebWf >= 0 ? reqWebWf : optWebWf) ? "true" : "false", (reqBt >= 0 ? reqBt : optBt) ? "true" : "false",
-           optBtName, btAudioState(),
+           ATS_BT_SPEAKER ? "true" : "false", optBtName, btAudioState(),
            (unsigned)heap_caps_get_free_size(MALLOC_CAP_8BIT), (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_8BIT),
            (unsigned)heap_caps_get_minimum_free_size(MALLOC_CAP_8BIT));
   return String(b);

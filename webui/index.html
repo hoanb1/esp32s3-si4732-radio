@@ -618,8 +618,8 @@ details#txCard:not([open])>summary{border-bottom:0;padding-bottom:0}
         <label class="sw"><input type="checkbox" id="optWebwf" onchange="optSet('webwf',this.checked)"><span>Web waterfall</span></label>
         <label class="sw"><input type="checkbox" id="optHires" onchange="optSet('hires',this.checked)"><span>Full-resolution waterfall</span></label>
       </div>
-      <span class="lbl">Bluetooth</span>
-      <div class="row">
+      <span class="lbl" id="optBtLbl">Bluetooth</span>
+      <div class="row" id="optBtRow">
         <label class="sw"><input type="checkbox" id="optBt" onchange="optSet('bt',this.checked)"><span>Speaker audio</span></label>
         <input type="text" id="optBtName" maxlength="31" placeholder="Speaker name, e.g. Hoan'20" style="flex:1 1 180px">
         <button onclick="optBtNameSave()">Save name</button>
@@ -1754,6 +1754,7 @@ function renderOpts(o) {
     if (document.activeElement !== $(id)) $(id).checked = !!o[k];
   $('optHires').disabled = !o.webwf;
   if (document.activeElement !== $('optBtName')) $('optBtName').value = o.btname || '';
+  for (const id of ['optBtLbl', 'optBtRow', 'optBtNote']) $(id).classList.toggle('off', !o.btbuilt);
   T('optBtNote', o.bt ? `Speaker "${o.btname}": ${o.btstate}. WiFi is off while this is on; hold the encoder button at power-on to return to WiFi.` : 'Sends the radio audio to a Bluetooth speaker. Turning it on turns WiFi off, so this page disconnects; hold the encoder button while powering on to get WiFi back.');
   T('optHeap', `heap ${(o.heap / 1024).toFixed(1)} KB · largest ${(o.largest / 1024).toFixed(1)} · low ${(o.heap_min / 1024).toFixed(1)}`);
   C('optHeap', 'badge ' + (o.largest < 4096 ? 'err' : o.largest < 8192 ? 'warn' : 'ok'));
