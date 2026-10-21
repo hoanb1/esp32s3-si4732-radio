@@ -269,6 +269,7 @@ void netTickTime()
     return;
   }
 
+  if (optionBluetooth()) return;   // the speaker build has no WiFi to watch
   // Auto-reconnect watchdog if STA drops connection temporarily (never block or drop into AP)
   gatewayWatchdog();
   static uint32_t lastWifiCheckMs = 0;

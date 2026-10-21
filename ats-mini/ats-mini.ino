@@ -113,7 +113,7 @@ void setup()
 {
   // Enable serial port
   Serial.begin(115200);
-  webLogSetEnabled(true);   // optionsLoad() applies the saved choice later in setup
+  webLogSetEnabled(!ATS_BT_SPEAKER);   // optionsLoad() applies the saved choice later in setup
   delay(50);
   Serial.println("\r\n[BOOT] Starting ATS-Mini ESP32 + SI4732 Receiver...");
 

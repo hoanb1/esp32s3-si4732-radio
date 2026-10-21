@@ -41,7 +41,7 @@ void optionsLoad() {
     p.getString("btname", optBtName, sizeof(optBtName));
     p.end();
   }
-  webLogSetEnabled(optLog);
+  webLogSetEnabled(optLog && !ATS_BT_SPEAKER);   // the speaker build has no web page to show it
   ft8SetHiResEnabled(optHiRes && optWebWf);
   if (ATS_BT_SPEAKER) {   // the speaker build: WiFi cannot run beside it, so the speaker starts at power-on
     optBt = true;

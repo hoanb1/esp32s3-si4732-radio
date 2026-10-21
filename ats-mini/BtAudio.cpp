@@ -74,6 +74,7 @@ static void startSearch() {
   EspBleClassicInquiryConfig cfg;
   cfg.durationSeconds = BT_SEARCH_S;
   searching = bluetooth.inquiry().start(cfg);
+  Serial.printf("[BT] searching for \"%s\" (%u s): %s\r\n", speakerName, (unsigned)BT_SEARCH_S, searching ? "started" : "not started");
   if (!searching) nextSearchMs = millis() + BT_RETRY_MS;
 }
 
@@ -99,11 +100,16 @@ void btAudioSetEnabled(bool on, const char *name) {
 
   EspBleClassicConfig cfg;
   cfg.deviceName = "ATS-Mini Radio";
+  cfg.security.enabled = true;   // Just Works pairing: speakers ask for a bond before they accept an A2DP link
+  cfg.security.ioCapability = EspBleClassicSecurityIoCapability::None;
   if (!bluetooth.begin(cfg)) {
     Serial.printf("[BT] begin failed: %s\r\n", bluetooth.lastErrorName());
     return;
   }
 
+  bluetooth.onSecurityChanged([](const EspBleClassicSecurityChanged &s) {
+    Serial.printf("[BT] pairing %s\r\n", s.success ? "ok" : "failed");
+  });
   auto &src = bluetooth.a2dpSource();
   src.onConnected([](const EspBleClassicA2dpConnection &c) {
     connected = true;
@@ -127,13 +133,16 @@ void btAudioSetEnabled(bool on, const char *name) {
 
   auto &inq = bluetooth.inquiry();
   inq.onResult([](const EspBleClassicInquiryResult &r) {
+    Serial.printf("[BT] seen %s name \"%s\" rssi %d\r\n", r.address.c_str(), r.name.c_str(), r.hasRssi ? r.rssi : 0);
     if (foundPending || r.address.length() == 0) return;
     if (strcasecmp(r.name.c_str(), speakerName) != 0) return;
     strlcpy(foundAddr, r.address.c_str(), sizeof(foundAddr));
     foundPending = true;
+    Serial.printf("[BT] found \"%s\" at %s\r\n", r.name.c_str(), foundAddr);
   });
   inq.onComplete([](const EspBleClassicInquiryComplete &) {
     searching = false;   // loop task re-arms the retry timer
+    Serial.println("[BT] search ended");
   });
 
   EspBleClassicA2dpSourceConfig sc;
@@ -218,6 +227,7 @@ void btAudioService() {
     bluetooth.inquiry().stop();
     searching = false;
     linking = src.connect(foundAddr);
+    Serial.printf("[BT] connecting to %s: %s\r\n", foundAddr, linking ? "requested" : "refused");
     if (!linking) nextSearchMs = millis() + BT_RETRY_MS;
   }
   if (!searching && !linking && !connected && millis() >= nextSearchMs) startSearch();

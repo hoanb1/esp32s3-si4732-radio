@@ -480,12 +480,17 @@ static bool adcStart() {
   return true;
 }
 
+// The speaker build keeps only the ADC capture (it feeds the Bluetooth ring); the FT8 monitor and
+// its buffers, which take most of the 8-bit heap, are left out of that build
+static bool adcUp = false;
 void ft8Init() {
-  if (monInitialized) return;
+  if (monInitialized || adcUp) return;
 
+#if !ATS_BT_SPEAKER
   hashInit();
   callHashIf.lookup_hash = hashLookup;
   callHashIf.save_hash = hashSave;
+#endif
 
   // ADC buffers first, so they get the IRAM before the monitor's time-OSR halves (5.8 KB) do
   adcBuf = (volatile uint32_t *)iramAlloc(sizeof(uint32_t) * FT8_RING_BLOCKS * FT8_BLOCK_SAMPLES / 2);
@@ -498,6 +503,7 @@ void ft8Init() {
                 (unsigned int)(heap_caps_get_free_size(MALLOC_CAP_32BIT) - heap_caps_get_free_size(MALLOC_CAP_8BIT)),
                 (unsigned int)heap_caps_get_largest_free_block(MALLOC_CAP_32BIT));
 
+#if !ATS_BT_SPEAKER
   // FT8 stations use 200..3000 Hz audio; 2900 Hz keeps clear of the 3 kHz Nyquist edge
   monitor_config_t cfg;
   cfg.f_min = 200.0f;
@@ -515,6 +521,7 @@ void ft8Init() {
                 (unsigned int)heap_caps_get_free_size(MALLOC_CAP_8BIT));
   Serial.printf("[FT8] OSR halves=%p, IRAM-only free=%u\r\n", liveMon.half_buf,
                 (unsigned int)(heap_caps_get_free_size(MALLOC_CAP_32BIT) - heap_caps_get_free_size(MALLOC_CAP_8BIT)));
+#endif
 
   memset(webWf, 0, sizeof(webWf));
 
@@ -531,6 +538,7 @@ void ft8Init() {
   Serial.printf("[FT8] ADC capture %s (%d Hz timer, resample %d/%d -> %d Hz)\r\n",
                 adcOk ? "running" : "FAILED", FT8_ADC_RATE, FT8_RS_UP, FT8_RS_DOWN, FT8_SAMPLE_RATE);
 
+  adcUp = true;
   ft8AddLog("[INFO] FT8 DSP receiver started on GPIO34 (6000 Hz, 200..2900 Hz)");
 }
 
@@ -890,6 +898,9 @@ static void webAudioService() {
 
 bool ft8TickWaterfall() {
   if (!monInitialized) ft8Init();
+#if ATS_BT_SPEAKER
+  return false;   // no FT8 monitor in the speaker build
+#endif
   webAudioService();
 
   bool needRedraw = false;
@@ -1029,6 +1040,10 @@ bool ft8TickWaterfall() {
 
 
 void ft8RunTestDecode() {
+#if ATS_BT_SPEAKER
+  Serial.println("[FT8] no FT8 monitor in the speaker build");
+  return;
+#endif
   if (!monInitialized) ft8Init();
 
   Serial.println("\r\n[FT8] Starting DSP decode (6000Hz, 93 blocks)...");
@@ -1077,6 +1092,9 @@ uint8_t ft8GetViewMode() {
 
 void ft8SetDigitalMode(uint8_t digMode) {
   if (digMode > 2) digMode = FT8_DIG_OFF;
+#if ATS_BT_SPEAKER
+  digMode = FT8_DIG_OFF;   // the speaker build has no FT8/FT4
+#endif
   // FT8/FT4 run the SI4732 loud for the ADC, so silence the speaker when entering them and restore it when leaving
   if (digMode != ft8DigitalMode) ft8SpeakerMuted = (digMode != FT8_DIG_OFF);
   if (ft8DigitalMode == FT8_DIG_OFF && digMode != FT8_DIG_OFF) ft8ViewMode = FT8_VIEW_LOG;
@@ -1387,6 +1405,10 @@ void ft8TestAudioRouting() {
 
 
 void ft8PrintDiag() {
+#if ATS_BT_SPEAKER
+  Serial.println("[FT8] no FT8 monitor in the speaker build");
+  return;
+#endif
   rx.getCurrentReceivedSignalQuality();
   uint8_t curRssi = rx.getCurrentRSSI();
   uint8_t curSnr = rx.getCurrentSNR();
