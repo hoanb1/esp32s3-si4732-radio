@@ -1,0 +1,116 @@
+#include "StationEdit.h"
+#include "Common.h"
+#include "Themes.h"
+#include "Ft8Tx.h"
+#include "PskReporter.h"
+
+#define END_CH   '~'     // picker entry that ends the text; everything from it on is not saved
+#define WINDOW   18      // characters shown per row
+#define CELL_W   12
+
+enum { F_CALL, F_GRID, F_ANT, F_COUNT };
+
+static const char *const fieldName[F_COUNT] = {"Call", "Grid", "Antenna"};
+static const uint8_t fieldMax[F_COUNT] = {10, 4, PSKR_ANT_MAX};
+static char text[F_COUNT][PSKR_ANT_MAX + 1];
+static char before[F_COUNT][PSKR_ANT_MAX + 1];
+static uint8_t field, pos;
+static bool invalid;
+
+static const char *charset()
+{
+  if(field == F_GRID) return(pos < 2 ? "~ABCDEFGHIJKLMNOPQR" : "~0123456789");
+  if(field == F_ANT)  return("~ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 /-.");
+  return("~ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789/");
+}
+
+void stationEditStart()
+{
+  memset(text, 0, sizeof(text));
+  strlcpy(text[F_CALL], ft8TxCallsign(), fieldMax[F_CALL] + 1);
+  strlcpy(text[F_GRID], ft8TxGrid(), fieldMax[F_GRID] + 1);
+  strlcpy(text[F_ANT], pskrAntenna(), fieldMax[F_ANT] + 1);
+  memcpy(before, text, sizeof(text));
+  field = pos = 0;
+  invalid = false;
+}
+
+void stationEditRotate(int dir)
+{
+  const char *set = charset();
+  int n = strlen(set);
+  const char *cur = text[field][pos] ? strchr(set, text[field][pos]) : set;
+  int i = ((cur ? cur - set : 0) + dir) % n;
+  if(i < 0) i += n;
+  text[field][pos] = set[i];
+  invalid = false;
+}
+
+void stationEditClick()
+{
+  char c = text[field][pos];
+  if(c && c != END_CH && pos + 1 < fieldMax[field])
+    pos++;
+  else
+  {
+    field = (field + 1) % F_COUNT;
+    pos = 0;
+  }
+  invalid = false;
+}
+
+bool stationEditSave()
+{
+  char out[F_COUNT][PSKR_ANT_MAX + 1];
+  memcpy(out, text, sizeof(text));
+  for(int f = 0; f < F_COUNT; f++)
+  {
+    char *end = strchr(out[f], END_CH);
+    if(end) *end = '\0';
+  }
+
+  bool stationChanged = strcmp(out[F_CALL], before[F_CALL]) || strcmp(out[F_GRID], before[F_GRID]);
+  // A second long press on the error discards the edits
+  if(invalid) return(true);
+  if(stationChanged && !ft8TxSetStation(out[F_CALL], out[F_GRID])) { invalid = true; return(false); }
+  if(strcmp(out[F_ANT], before[F_ANT]) && !pskrSetAntenna(out[F_ANT])) { invalid = true; return(false); }
+  return(true);
+}
+
+void drawStationEdit()
+{
+  spr.setTextDatum(TL_DATUM);
+  spr.setTextColor(TH.text_muted);
+  spr.drawString("Station", 4, 2, 4);
+
+  for(int f = 0; f < F_COUNT; f++)
+  {
+    int y = 38 + f * 32;
+    bool active = f == field;
+    spr.setTextDatum(TL_DATUM);
+    spr.setTextColor(active ? TH.text : TH.text_muted);
+    spr.drawString(fieldName[f], 4, y + 2, 2);
+
+    int first = active && pos >= WINDOW ? pos - WINDOW + 1 : 0;
+    int len = strlen(text[f]);
+    for(int i = 0; i < WINDOW && first + i < fieldMax[f]; i++)
+    {
+      int k = first + i, x = 84 + i * CELL_W;
+      char c = k < len ? text[f][k] : '\0';
+      bool cursor = active && k == pos;
+      if(cursor) spr.fillRect(x, y - 1, CELL_W, 20, TH.menu_hl_bg);
+      spr.setTextColor(cursor ? TH.menu_hl_text : TH.text);
+      spr.setTextDatum(TC_DATUM);
+      // The end marker is drawn as a small square
+      if(c == END_CH) spr.drawRect(x + 3, y + 5, 6, 8, cursor ? TH.menu_hl_text : TH.text_muted);
+      else if(c) { char s[2] = {c, '\0'}; spr.drawString(s, x + CELL_W / 2, y + 2, 2); }
+      spr.drawFastHLine(x + 1, y + 20, CELL_W - 2, TH.text_muted);
+      if(c == END_CH) break;
+    }
+  }
+
+  spr.setTextDatum(BC_DATUM);
+  spr.setTextColor(invalid ? TH.text : TH.text_muted);
+  spr.drawString(invalid ? "! Call or grid invalid - hold again to discard"
+                         : "Turn: letter   Push: next   Hold: save", 160, 168, 2);
+}

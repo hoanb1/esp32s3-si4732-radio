@@ -1017,6 +1017,7 @@ static void txWebPush(const char *line) {
 }
 
 const char *ft8TxCallsign() { txLoad(); return myCall; }
+bool ft8TxSetStation(const char *call, const char *grid) { txLoad(); return txSetStation(call, grid); }
 const char *ft8TxGrid() { txLoad(); return myGrid; }
 
 bool ft8TxRadioDown() { return radioDown; }
@@ -1191,6 +1192,7 @@ void ft8TxSlotDone() {}
 void ft8TxPoll() { stationLoad(); }
 bool ft8TxRadioDown() { return false; }
 const char *ft8TxCallsign() { stationLoad(); return myCall; }
+bool ft8TxSetStation(const char *call, const char *grid) { return stationSet(call, grid); }
 const char *ft8TxGrid() { stationLoad(); return myGrid; }
 
 static String stationJson() {

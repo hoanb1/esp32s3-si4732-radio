@@ -21,6 +21,8 @@ void ft8TxPoll();   // from loop(): loads the saved settings and runs commands q
 bool ft8TxRadioDown();   // true while the SI4732 is held in reset for TX: loop() must not touch it
 const char *ft8TxCallsign();   // station call / 4-char grid from the transmitter settings ("" if unset)
 const char *ft8TxGrid();
+// Save call + grid (uppercased, validated); false when invalid. Used by the LCD editor
+bool ft8TxSetStation(const char *call, const char *grid);
 class AsyncWebServer;
 void ft8TxRegisterWeb(AsyncWebServer &server);   // GET/POST /api/ft8tx
 

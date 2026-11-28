@@ -6,6 +6,8 @@
 #include "Draw.h"
 #include "EIBI.h"
 #include "Layout-FT8.h"
+#include "PskReporter.h"
+#include "StationEdit.h"
 
 //
 // Bands Menu
@@ -149,7 +151,9 @@ static bool menuAvailable(int idx)
 #define MENU_SLEEPMODE    10
 #define MENU_LOADEIBI     11
 #define MENU_WIFIMODE     12
-#define MENU_ABOUT        13
+#define MENU_STATION      13
+#define MENU_PSKR         14
+#define MENU_ABOUT        15
 
 
 int8_t settingsIdx = MENU_BRIGHTNESS;
@@ -169,6 +173,8 @@ static const char *settings[] =
   "Sleep Mode",
   "Load EiBi",
   "Wi-Fi",
+  "Station",
+  "PSK Report",
   "About",
 };
 
@@ -1033,6 +1039,8 @@ static void clickSettings(int cmd, bool shortPress)
       // Only in FM mode
       if(currentMode==FM) currentCmd = CMD_FM_REGION;
       break;
+    case MENU_STATION:    currentCmd = CMD_STATION; stationEditStart(); break;
+    case MENU_PSKR:       currentCmd = CMD_PSKR;      break;
     case MENU_ABOUT:      currentCmd = CMD_ABOUT;     break;
 
     case MENU_LOADEIBI:
@@ -1074,6 +1082,8 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_UTCOFFSET: doUTCOffset(scrollDirection * enc);break;
     case CMD_SQUELCH:   doSquelch(enca);break;
     case CMD_ABOUT:     doAbout(enc);break;
+    case CMD_STATION:   stationEditRotate(enc);break;
+    case CMD_PSKR:      pskrSetEnabled(!pskrEnabled());break;
     case CMD_FT8VIEW:   doFt8View(scrollDirection * enc);break;
     default:            return(false);
   }
@@ -1090,6 +1100,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_SETTINGS: clickSettings(settingsIdx, shortPress);break;
     case CMD_MEMORY:   clickMemory(memoryIdx, shortPress);break;
     case CMD_WIFIMODE: clickWiFiMode(wifiModeIdx, shortPress);break;
+    case CMD_STATION:  stationEditClick();break;
     case CMD_VOLUME:   clickVolume(shortPress);break;
     case CMD_SQUELCH:  clickSquelch(shortPress);break;
     case CMD_SEEK:     clickSeek(shortPress);break;
@@ -1358,6 +1369,27 @@ static void drawWiFiMode(int x, int y, int sx)
 
     spr.setTextDatum(MC_DATUM);
     spr.drawString(wifiModeDesc[abs((wifiModeIdx+count+i)%count)], 40+x+(sx/2), 64+y+(i*16), 2);
+  }
+}
+
+static void drawPskr(int x, int y, int sx)
+{
+  drawCommon(settings[MENU_PSKR], x, y, sx, true);
+
+  static const char *const desc[] = { "Off", "On" };
+  int sel = pskrEnabled() ? 1 : 0;
+  for(int i=-1 ; i<2 ; i++)
+  {
+    const char *s = desc[(sel + 2 + i) % 2];
+    if(i==0) {
+      drawZoomedMenu(s);
+      spr.setTextColor(TH.menu_hl_text, TH.menu_hl_bg);
+    } else {
+      spr.setTextColor(TH.menu_item);
+    }
+
+    spr.setTextDatum(MC_DATUM);
+    spr.drawString(s, 40+x+(sx/2), 64+y+(i*16), 2);
   }
 }
 
@@ -1760,6 +1792,7 @@ void drawSideBar(uint16_t cmd, int x, int y, int sx)
     case CMD_SLEEP:     drawSleep(x, y, sx);     break;
     case CMD_SLEEPMODE: drawSleepMode(x, y, sx); break;
     case CMD_WIFIMODE:  drawWiFiMode(x, y, sx);  break;
+    case CMD_PSKR:      drawPskr(x, y, sx);      break;
     case CMD_ZOOM:      drawZoom(x, y, sx);      break;
     case CMD_SCROLL:    drawScrollDir(x, y, sx); break;
     case CMD_UTCOFFSET: drawUTCOffset(x, y, sx); break;

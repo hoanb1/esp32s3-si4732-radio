@@ -5,6 +5,7 @@
 #include "Menu.h"
 #include "Draw.h"
 #include "Layout-FT8.h"
+#include "StationEdit.h"
 
 //
 // Move a color up (steps > 0) or down the RGB332 grid by whole levels
@@ -504,6 +505,13 @@ static void drawScreenContent(const char *statusLine1, const char *statusLine2)
   if(currentCmd==CMD_ABOUT)
   {
     drawAbout();
+    return;
+  }
+
+  // So is the station editor
+  if(currentCmd==CMD_STATION)
+  {
+    drawStationEdit();
     return;
   }
 

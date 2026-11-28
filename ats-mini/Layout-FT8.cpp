@@ -2086,6 +2086,17 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
       spr.drawLine(sx + 12, sy, sx + 12, sy + 8, sc);
     }
 
+    // PSKReporter upload on: arrow icon + spots sent (red when the last upload failed)
+    if (pskrEnabled()) {
+      uint16_t pc = pskrHasError() ? FT_WARN : FT_ACCENT;
+      spr.fillTriangle(204, FT_BOT_Y + 8, 208, FT_BOT_Y + 3, 212, FT_BOT_Y + 8, pc);
+      spr.fillRect(207, FT_BOT_Y + 8, 3, 5, pc);
+      snprintf(buf, sizeof(buf), pskrHasError() ? "PSK !" : "PSK %lu", (unsigned long)pskrSentCount());
+      spr.setTextDatum(ML_DATUM);
+      spr.setTextColor(pc);
+      spr.drawString(buf, 215, FT_BOT_Y + 8, 1);
+    }
+
     String ip = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : WiFi.softAPIP().toString();
     spr.setTextDatum(MR_DATUM);
     spr.setTextColor(WiFi.status() == WL_CONNECTED ? FT_ACCENT : FT_CLOCK);

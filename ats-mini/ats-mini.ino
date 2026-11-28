@@ -16,6 +16,7 @@
 #include "Options.h"
 #include "Ft8Tx.h"
 #include "PskReporter.h"
+#include "StationEdit.h"
 #include "Layout-FT8.h"
 #include "esp_bt.h"
 
@@ -899,6 +900,10 @@ void loop()
     else if(ev == 5) { seekStop = false; needRedraw |= doSeek(-1, -1); currentTime = millis(); prefsRequestSave(SAVE_CUR_BAND); }
   }
 
+  // A long press that was used up (saving the station) must not toggle sleep until released
+  static bool longPressUsed = false;
+  if(!pb1st.isLongPressed) longPressUsed = false;
+
   // Block encoder rotation when in the locked sleep mode
   if(encCount && sleepOn() && sleepModeIdx==SLEEP_LOCKED) encCount = encCountAccel = 0;
 
@@ -982,6 +987,17 @@ void loop()
       // Reset timeouts
       elapsedSleep = elapsedCommand = currentTime;
     }
+    else if(pb1st.isLongPressed && (longPressUsed || currentCmd==CMD_STATION))
+    {
+      if(!longPressUsed)
+      {
+        // Save the station settings (stays open when they are invalid)
+        if(stationEditSave()) currentCmd = CMD_NONE;
+        longPressUsed = true;
+        needRedraw = true;
+        elapsedSleep = elapsedCommand = currentTime = millis();
+      }
+    }
     else if(pb1st.isLongPressed)
     {
       // Encoder is being LONG PRESSED: TOGGLE DISPLAY
@@ -1057,7 +1073,7 @@ void loop()
   if((currentTime - elapsedCommand) > ELAPSED_COMMAND)
   {
     // if(getCpuFrequencyMhz()!=80) setCpuFrequencyMhz(80);
-    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY)
+    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_STATION)
     {
       currentCmd = CMD_NONE;
       needRedraw = true;

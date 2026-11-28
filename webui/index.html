@@ -433,6 +433,7 @@ main{padding:6px;gap:6px}
     <div class="ch"><h2><span class="txonly">FT8 transmit station</span><span class="rxonly">Station</span></h2><span class="note" id="txSaveMsg"></span></div>
     <div class="fr"><span class="lb">Callsign</span><input type="text" id="txCall" maxlength="10" placeholder="your call" style="width:110px;text-transform:uppercase">
       <span class="lb" style="flex-basis:auto">Grid</span><input type="text" id="txGrid" maxlength="4" placeholder="AA00" style="width:70px;text-transform:uppercase"></div>
+    <div class="fr"><span class="lb">Antenna</span><input type="text" id="txAnt" maxlength="40" placeholder="optional, e.g. EFHW 10 M" class="f1" style="text-transform:uppercase"></div>
     <div class="fr txonly"><span class="lb">Audio</span><input type="number" id="txAudio" min="200" max="2900" step="10"> Hz
       <span class="lb" style="flex-basis:auto">Crystal</span><input type="number" id="txPpm" step="0.1"> ppm</div>
     <div class="fr txonly"><span class="lb">TX offset</span><select id="txOff"><option value="1">On (random each TX)</option><option value="0">Off (fixed Audio)</option></select>
@@ -1591,7 +1592,11 @@ function renderTx(st) {
   txState = st;
   if (enabledChanged) renderTrafficTable();   // its Answer buttons follow the TX switch
   if (st.tx === false) {   // receive-only: just the station settings and the WSPR spots
-    if (!txFormLoaded && !txDirty) { $('txCall').value = st.call; $('txGrid').value = st.grid; txFormLoaded = true; }
+    if (!txDirty) {   // follows edits made on the radio itself
+      if (document.activeElement !== $('txCall')) $('txCall').value = st.call;
+      if (document.activeElement !== $('txGrid')) $('txGrid').value = st.grid;
+      txFormLoaded = true;
+    }
     wsprRxRender(st);
     return;
   }
@@ -1711,11 +1716,15 @@ async function txAction(action, params = {}) {
   } catch (e) {}
   setTimeout(fetchTx, 400);
 }
-['txCall', 'txGrid', 'txAudio', 'txOff', 'txOLo', 'txOHi', 'txPin', 'txPpm', 'txSrc', 'txDrv'].forEach(id => $(id).addEventListener('input', () => { txDirty = true; T('txSaveMsg', 'unsaved'); }));
+['txCall', 'txGrid', 'txAnt', 'txAudio', 'txOff', 'txOLo', 'txOHi', 'txPin', 'txPpm', 'txSrc', 'txDrv'].forEach(id => $(id).addEventListener('input', () => { txDirty = true; T('txSaveMsg', 'unsaved'); }));
 async function txSave() {
   const call = $('txCall').value.trim().toUpperCase(), grid = $('txGrid').value.trim().toUpperCase();
   if (!/^[A-Z0-9/]{3,10}$/.test(call) || !/\d/.test(call)) { T('txSaveMsg', 'Callsign looks wrong'); return; }
   if (!/^[A-R]{2}\d\d$/.test(grid)) { T('txSaveMsg', 'Grid must be like OL21'); return; }
+  const ant = $('txAnt').value.trim().toUpperCase();
+  if (!/^[A-Z0-9 \/.-]{0,40}$/.test(ant)) { T('txSaveMsg', 'Antenna: letters, digits, space / - . only'); return; }
+  try { await req('/api/pskr', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ action: 'ant', text: ant }).toString() }); }
+  catch (e) { T('txSaveMsg', 'Antenna not saved'); return; }
   await txAction('save', { call, grid, audio: $('txAudio').value, off: $('txOff').value, olo: $('txOLo').value, ohi: $('txOHi').value, pin: $('txPin').value, src: $('txSrc').value, drv: $('txDrv').value, ppm: $('txPpm').value });
   txDirty = false; txFormLoaded = false;
   T('txSaveMsg', 'Saved');
@@ -1727,6 +1736,7 @@ let pskrState = {}, pskrBusy = false;
 function renderPskr(st) {
   pskrState = st;
   if (document.activeElement !== $('pskrEnable')) $('pskrEnable').checked = !!st.enabled;
+  if (!txDirty && document.activeElement !== $('txAnt')) $('txAnt').value = st.antenna || '';
   let t = '';
   if (st.enabled) {
     t = `queued ${st.queued} · sent ${st.sent_records}`;
