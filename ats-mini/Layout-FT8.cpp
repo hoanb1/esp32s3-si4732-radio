@@ -1098,7 +1098,7 @@ static void webAudioService() {
 // Cuts one 960-sample block (number blockIndex of its 15 s slot) into FT4 symbols, restarting at each
 // 7.5 s boundary, and decodes once per half slot. A half with a missed block is skipped. True after a decode.
 static bool ft4Feed(const float *frame, uint32_t slot, uint16_t blockIndex) {
-  static float sym[FT4_BLOCK_SAMPLES];
+  static float sym[FT4_BLOCK_SAMPLES + 2];   // monitor_process() runs its FFT in place: block_size + 2 floats
   static uint32_t curHalf = 0xFFFFFFFF, nextPos = 0;
   static int fill = 0;
   static bool usable = false, decoded = false;

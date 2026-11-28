@@ -52,6 +52,7 @@ typedef struct
 
 void monitor_init(monitor_t* me, const monitor_config_t* cfg);
 void monitor_reset(monitor_t* me);
+// frame is overwritten: the FFT runs in place, so it must hold block_size + 2 floats
 void monitor_process(monitor_t* me, const float* frame);
 void monitor_free(monitor_t* me);
 #if WF_NIBBLE
