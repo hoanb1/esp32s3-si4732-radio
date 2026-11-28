@@ -4,7 +4,7 @@ The user manual is [here](https://github.com/hoanb1/esp32s3-si4732-radio/blob/ma
 
 <!-- towncrier release notes start -->
 
-## 2.34 (2026-11-28)
+## 2.34 (2026-11-29)
 
 
 ### Added
@@ -12,6 +12,9 @@ The user manual is [here](https://github.com/hoanb1/esp32s3-si4732-radio/blob/ma
 - V3S board profile (ESP32-S3 N16R8, receive only): SI4732 audio capture on GPIO11 (needs one wire from SI4732 `LOUT`, see [hardware mods](https://github.com/hoanb1/esp32s3-si4732-radio/blob/main/docs/source/mods.md#v3s-audio-wire-to-io11)) with spike filtering, FT8/FT4 decoding, audio streaming to the web page, and capture diagnostics at `/api/audio_diag`.
 - Callsign, grid locator, antenna text and PSK Reporter upload (off by default) can be set on the device (Settings menu) and on the web page.
 - **Cal/PPM** setting on the device for the receiver crystal error (it was web and serial only).
+- **Auto Cal**: sets the Cal/PPM value from a reference carrier at 5, 10 or 15 MHz or the current frequency, on the device and on the web page.
+- Local time with a configurable time zone, and the clock and IP address on the LCD.
+- Run-time statistics at `/api/perf`.
 - New LCD screens (radio and FT8/FT4) on the V3S, and a compact receive-first web page in the same theme that fits a 390 px phone screen.
 
 
@@ -19,6 +22,7 @@ The user manual is [here](https://github.com/hoanb1/esp32s3-si4732-radio/blob/ma
 
 - Build profiles are now `classic` (ESP32, receive and transmit) and `v3s` (receive only). The upstream ESP32-S3 OSPI/QSPI profiles were removed.
 - The firmware no longer ships default Wi-Fi credentials.
+- Faster response: the V3S LCD is refreshed one stripe at a time, settings are saved in small steps, and band and mode switches stall for less time (loading the SSB patch still takes about 1.4 s).
 
 
 ### Fixed
@@ -26,6 +30,8 @@ The user manual is [here](https://github.com/hoanb1/esp32s3-si4732-radio/blob/ma
 - Choosing a band or a mode now adjusts the other one instead of locking it.
 - 80 m FT4 dial frequency, FT4 on 1840 kHz, and PSK Reporter spot frequencies now include the BFO.
 - A web socket race in the network task, unescaped text in JSON replies, an empty digital mode request, and short screenshot timeouts.
+- FT4 decoding, and crashes when decoding FT4 and at boot.
+- Volume and brightness are saved, the screen wakes correctly from sleep, and screenshots are current.
 
 
 ### Removed
