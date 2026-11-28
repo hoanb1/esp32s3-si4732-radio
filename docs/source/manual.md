@@ -214,7 +214,7 @@ Alternatively, open the following web terminal in Google Chrome: <https://www.se
 | <kbd>l</kbd> | Backlight Down      |                                                                                              |
 | <kbd>I</kbd> | Calibration Up      |                                                                                              |
 | <kbd>i</kbd> | Calibration Down    |                                                                                              |
-| <kbd>O</kbd> | Sleep On            |                                                                                              |
+| <kbd>O</kbd><kbd>^</kbd> | Sleep On | Two characters, so that a stray serial byte does not blank the screen |
 | <kbd>o</kbd> | Sleep Off           |                                                                                              |
 | <kbd>t</kbd> | Toggle Log          | Toggle the receiver monitor (log) on and off                                                 |
 | <kbd>C</kbd> | Screenshot          | Capture a screenshot and print it as a BMP image in HEX format                               |

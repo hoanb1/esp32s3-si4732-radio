@@ -153,28 +153,7 @@ void setup()
   ledcAttach(PIN_LCD_BL, 16000, 8);  // Pin assignment, 16kHz, 8-bit
   ledcWrite(PIN_LCD_BL, 200);        // Turn on backlight during boot
 
-  // TFT display setup
-  tft.begin();
-  tft.setRotation(3);
-
-#if defined(BOARD_V3S)
-  // Panel variants of the ATS-Mini display, told apart by the third ID byte (as upstream)
-  uint8_t did3 = tft.readcommand8(ST7789_RDDID, 3);
-  if(did3 == 0x93)
-  {
-    tft.invertDisplay(0);
-    tft.writecommand(TFT_MADCTL);
-    tft.writedata(TFT_MAD_MV | TFT_MAD_MX | TFT_MAD_MY | TFT_MAD_BGR);
-  }
-  else if(did3 == 0x85)
-  {
-    tft.writecommand(0x26);   // GAMSET
-    tft.writedata(8);
-    tft.writecommand(0x55);   // WRCACE
-    tft.writedata(0xB1);
-  }
-  Serial.printf("[BOOT] Display ID3 0x%02X\r\n", did3);
-#endif
+  displayInit();
 
   tft.fillScreen(TH.bg);
   // V3S: full 16-bit screen sprite in PSRAM. Classic ESP32: 8-bit sprite of half the screen (27 KB),
@@ -1001,6 +980,7 @@ void loop()
     else if(pb1st.isLongPressed)
     {
       // Encoder is being LONG PRESSED: TOGGLE DISPLAY
+      if(!sleepOn()) Serial.println("[SLEEP] on: long press");
       sleepOn(!sleepOn());
       // CPU sleep can take long time, renew the timestamps
       elapsedSleep = elapsedCommand = currentTime = millis();
@@ -1015,9 +995,9 @@ void loop()
       // If in locked/unlocked sleep mode
       if(sleepOn())
       {
-        // If sleep timeout is enabled, exit it via button press of any duration
-        // (users don't need to figure out that a long press is required to wake up the device)
-        if(currentSleep)
+        // Exit sleep via a button press of any duration, so users don't need to figure out that a
+        // long press is required. Unlocked sleep without a timeout keeps the click for the volume
+        if(currentSleep || sleepModeIdx != SLEEP_UNLOCKED)
         {
           sleepOn(false);
           needRedraw = true;
@@ -1092,6 +1072,7 @@ void loop()
   // Display sleep timeout
   if(currentSleep && !sleepOn() && ((currentTime - elapsedSleep) > currentSleep * 1000))
   {
+    Serial.println("[SLEEP] on: timeout");
     sleepOn(true);
     // CPU sleep can take long time, renew the timestamps
     elapsedSleep = elapsedCommand = currentTime = millis();

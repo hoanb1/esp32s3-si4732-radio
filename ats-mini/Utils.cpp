@@ -209,6 +209,39 @@ bool muteOn(uint8_t mode, int x)
   }
 }
 
+extern long elapsedSleep;   // display sleep timer (ats-mini.ino)
+
+//
+// Initialize (or re-initialize) the LCD panel. The caller redraws and sets the backlight
+//
+void displayInit()
+{
+#if defined(BOARD_V3S)
+  delay(120);   // let the panel come out of a reset or sleep command
+#endif
+  tft.begin();
+  tft.setRotation(3);
+
+#if defined(BOARD_V3S)
+  // Panel variants of the ATS-Mini display, told apart by the third ID byte (as upstream)
+  uint8_t did3 = tft.readcommand8(ST7789_RDDID, 3);
+  if(did3 == 0x93)
+  {
+    tft.invertDisplay(0);
+    tft.writecommand(TFT_MADCTL);
+    tft.writedata(TFT_MAD_MV | TFT_MAD_MX | TFT_MAD_MY | TFT_MAD_BGR);
+  }
+  else if(did3 == 0x85)
+  {
+    tft.writecommand(0x26);   // GAMSET
+    tft.writedata(8);
+    tft.writecommand(0x55);   // WRCACE
+    tft.writedata(0xB1);
+  }
+  Serial.printf("[LCD] Display ID3 0x%02X\r\n", did3);
+#endif
+}
+
 //
 // Turn sleep on (1) or off (0), or get current status (2)
 //
@@ -274,11 +307,12 @@ bool sleepOn(int x)
   else if((x==0) && sleep_on)
   {
     sleep_on = false;
-    tft.writecommand(ST7789_SLPOUT);
-    delay(120);
-    tft.writecommand(ST7789_DISPON);
+    Serial.println("[SLEEP] off");
+    // A full panel init also recovers a panel that no longer accepts data after sleep
+    displayInit();
     drawScreen();
     ledcWrite(PIN_LCD_BL, currentBrt);
+    elapsedSleep = millis();   // a wake from the web restarts the sleep timeout too
     // Restore speaker audio on wake unless explicitly muted
     ft8ApplyAudio();
     // Wait till the button is released to prevent the main loop clicks

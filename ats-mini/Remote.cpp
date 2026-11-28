@@ -321,6 +321,11 @@ int remoteDoCommand(char key)
 {
   int event = 0;
 
+  // Sleep On takes "O^": a single stray serial byte must not blank the screen
+  static bool sleepArmed = false;
+  bool armed = sleepArmed;
+  sleepArmed = false;
+
   switch(key)
   {
     case 'R': // Rotate Encoder Clockwise
@@ -391,7 +396,14 @@ int remoteDoCommand(char key)
       event |= REMOTE_PREFS;
       break;
     case 'O':
-      sleepOn(true);
+      sleepArmed = true;
+      break;
+    case '^':
+      if(armed)
+      {
+        Serial.println("[SLEEP] on: serial command");
+        sleepOn(true);
+      }
       break;
     case 'o':
       sleepOn(false);
