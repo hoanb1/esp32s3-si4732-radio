@@ -1,4 +1,5 @@
 #include <SI4735.h>
+#include "Board.h"
 
 class SI4735_fixed: public SI4735
 {
@@ -82,7 +83,16 @@ class SI4735_fixed: public SI4735
           Wire.write(pgm_read_byte_near(ssb_patch_content + (i + offset)));
 
         Wire.endTransmission();
+#if SSB_CTS_POLL_US
+        // Same CTS wait as waitToSend() with a shorter poll interval (about 2000 frames per patch)
+        do
+        {
+          delayMicroseconds(SSB_CTS_POLL_US);
+          Wire.requestFrom(deviceAddress, 1);
+        } while(!(Wire.read() & 0x80));
+#else
         waitToSend();
+#endif
       }
 
       delayMicroseconds(250);

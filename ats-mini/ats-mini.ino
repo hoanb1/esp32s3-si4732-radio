@@ -511,7 +511,7 @@ void useBand(const Band *band)
   }
   ft8ApplyAudio();
   // Wait a bit for things to calm down
-  delay(100);
+  delay(BAND_SETTLE_MS);
   // Clear signal strength readings
   rssi = 0;
   snr  = 0;

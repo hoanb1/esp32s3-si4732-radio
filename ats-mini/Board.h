@@ -44,6 +44,10 @@
 // SI4732 crystal error default in 0.1 ppm: not measured on this board yet
 #define RX_PPM_CAL10_DEFAULT 0
 #define TUNE_DELAY_DEFAULT 10       // ms after a frequency change: adds to the encoder to screen latency
+#define MUTE_SETTLE_MS     10       // ms between the amplifier going off and the SI4732 mute
+#define BAND_SETTLE_MS     10       // ms before unmuting after a band or mode change
+#define MUTE_RELEASE_MS    5        // ms between releasing the mute circuit and unmuting the SI4732
+#define SSB_CTS_POLL_US    40       // CTS poll interval while the SSB patch downloads
 
 // Digital audio input (SI4732 DOUT): not wired
 #define DIG_PIN_BCK   -1
@@ -84,6 +88,10 @@
 // SI4732 crystal error default in 0.1 ppm, measured on this board (see ats-mini.ino)
 #define RX_PPM_CAL10_DEFAULT 8929
 #define TUNE_DELAY_DEFAULT 30       // ms after a frequency change
+#define MUTE_SETTLE_MS     50       // ms between the amplifier going off and the SI4732 mute
+#define BAND_SETTLE_MS     100      // ms before unmuting after a band or mode change
+#define MUTE_RELEASE_MS    20       // ms between releasing the mute circuit and unmuting the SI4732
+#define SSB_CTS_POLL_US    0        // 0 = library CTS wait (300 us per poll)
 
 // Digital audio input: SI4732 DCLK / DFS (DOUT goes to FT8_ADC_PIN)
 #define DIG_PIN_BCK   19

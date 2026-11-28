@@ -181,7 +181,7 @@ bool muteOn(uint8_t mode, int x)
 #endif
     // FT8/FT4 decode the SI4732 line out on GPIO34, so there only the speaker amplifier is muted
     if((!isSSB() || mode != MUTE_TEMP) && ft8GetDigitalMode() == FT8_DIG_OFF && !autoCalActive()) {
-      delay(50);
+      delay(MUTE_SETTLE_MS);
       rx.setAudioMute(true);
     }
   }
@@ -191,7 +191,7 @@ bool muteOn(uint8_t mode, int x)
 #if AUDIO_MUTE >= 0
     digitalWrite(AUDIO_MUTE, LOW);
 #endif
-    delay(20);
+    delay(MUTE_RELEASE_MS);
     rx.setAudioMute(false);
     // Restore volume and the speaker amplifier (it stays off in FT8/FT4 while the speaker is muted)
     ft8ApplyAudio();
