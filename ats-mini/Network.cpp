@@ -1662,7 +1662,7 @@ static void webInit()
 
   // Run-time statistics since the last "?reset=1"
   server.on("/api/perf", HTTP_GET, [] (AsyncWebServerRequest *request) {
-    static char json[2048];
+    static char json[2560];
     if(request->hasParam("reset")) perfReset();
     perfJson(json, sizeof(json));
     request->send(200, "application/json", json);
