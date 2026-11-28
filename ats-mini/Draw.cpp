@@ -129,6 +129,59 @@ void drawScreenBand(int band)
   renderBand(band, []() { spr.fillSprite(TH.bg); drawScreenContent(0, 0); });
 }
 
+#if defined(BOARD_V3S)
+// Sending a full frame over the 8-bit bus takes far longer than comparing two frames, so only the
+// rows that changed go to the panel. A copy of what the panel shows is kept in PSRAM.
+#define PUSH_REFRESH_MS 5000   // a full frame now and then repairs a disturbed panel
+
+static uint16_t *shadow = NULL;
+static bool shadowValid = false;
+
+void drawInvalidate() { shadowValid = false; }
+
+static void pushFrame()
+{
+  const int w = 320, h = SPR_BAND_H;
+  static uint32_t fullAt = 0;
+  const uint16_t *img = (const uint16_t *)spr.getPointer();
+  if(!shadow) shadow = (uint16_t *)ps_malloc(w * h * sizeof(uint16_t));
+
+  if(!shadow || !img || !shadowValid || millis() - fullAt >= PUSH_REFRESH_MS)
+  {
+    spr.pushSprite(0, 0);
+    if(shadow && img)
+    {
+      memcpy(shadow, img, w * h * sizeof(uint16_t));
+      shadowValid = true;
+    }
+    fullAt = millis();
+    return;
+  }
+
+  // Adjacent changed rows go out as one rectangle
+  for(int y = 0 ; y < h ; )
+  {
+    if(!memcmp(img + y * w, shadow + y * w, w * sizeof(uint16_t))) { y++; continue; }
+
+    int top = y, left = w, right = 0;
+    for( ; y < h && memcmp(img + y * w, shadow + y * w, w * sizeof(uint16_t)) ; y++)
+    {
+      const uint16_t *a = img + y * w;
+      uint16_t *b = shadow + y * w;
+      int l = 0, r = w - 1;
+      while(l < r && a[l] == b[l]) l++;
+      while(r > l && a[r] == b[r]) r--;
+      if(l < left) left = l;
+      if(r > right) right = r;
+      memcpy(b + l, a + l, (r - l + 1) * sizeof(uint16_t));
+    }
+    spr.pushSprite(left, top, left, top, right - left + 1, y - top);
+  }
+}
+#else
+void drawInvalidate() {}
+#endif
+
 void drawBands(const std::function<void()> &render)
 {
   // The web screenshot is reading the sprite: leave it alone
@@ -138,7 +191,13 @@ void drawBands(const std::function<void()> &render)
   for(int band = 0 ; band < SPR_BANDS ; band++)
   {
     renderBand(band, render);
+    uint32_t start = micros();
+#if defined(BOARD_V3S)
+    pushFrame();
+#else
     spr.pushSprite(0, sprBandY);
+#endif
+    perfAdd(PERF_PUSH, micros() - start);
   }
   sprBandY = 0;
 }

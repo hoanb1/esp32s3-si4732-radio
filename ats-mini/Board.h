@@ -43,6 +43,7 @@
 
 // SI4732 crystal error default in 0.1 ppm: not measured on this board yet
 #define RX_PPM_CAL10_DEFAULT 0
+#define TUNE_DELAY_DEFAULT 10       // ms after a frequency change: adds to the encoder to screen latency
 
 // Digital audio input (SI4732 DOUT): not wired
 #define DIG_PIN_BCK   -1
@@ -82,6 +83,7 @@
 
 // SI4732 crystal error default in 0.1 ppm, measured on this board (see ats-mini.ino)
 #define RX_PPM_CAL10_DEFAULT 8929
+#define TUNE_DELAY_DEFAULT 30       // ms after a frequency change
 
 // Digital audio input: SI4732 DCLK / DFS (DOUT goes to FT8_ADC_PIN)
 #define DIG_PIN_BCK   19

@@ -3,7 +3,6 @@
 #include "Menu.h"
 
 // Tuning delays after rx.setFrequency()
-#define TUNE_DELAY_DEFAULT 30
 #define TUNE_DELAY_FM      60
 #define TUNE_DELAY_AM_SSB  80
 

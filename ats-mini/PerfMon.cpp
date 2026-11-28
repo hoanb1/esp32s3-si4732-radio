@@ -55,7 +55,7 @@ void perfReset()
 
 size_t perfJson(char *buf, size_t len)
 {
-  static const char *names[PERF_SLOTS] = { "loop", "ft8", "draw", "input" };
+  static const char *names[PERF_SLOTS] = { "loop", "ft8", "draw", "push", "input" };
   uint32_t window = (uint32_t)esp_timer_get_time() - windowStart;
   size_t n = snprintf(buf, len, "{\"window_ms\":%lu", (unsigned long)(window / 1000));
 

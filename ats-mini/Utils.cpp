@@ -221,6 +221,7 @@ void displayInit()
 #endif
   tft.begin();
   tft.setRotation(3);
+  drawInvalidate();
 
 #if defined(BOARD_V3S)
   // Panel variants of the ATS-Mini display, told apart by the third ID byte (as upstream)

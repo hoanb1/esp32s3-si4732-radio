@@ -7,7 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
-enum PerfSlot { PERF_LOOP, PERF_FT8, PERF_DRAW, PERF_INPUT, PERF_SLOTS };
+enum PerfSlot { PERF_LOOP, PERF_FT8, PERF_DRAW, PERF_PUSH, PERF_INPUT, PERF_SLOTS };
 
 void perfAdd(PerfSlot slot, uint32_t us);
 void perfInput();                // user input arrived (ISR safe)

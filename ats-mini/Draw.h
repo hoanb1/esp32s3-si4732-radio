@@ -52,6 +52,7 @@ uint16_t panelColor();
 int drawChip(const char *text, int x, int y, uint16_t fg, uint16_t bg, bool filled);
 
 void drawBands(const std::function<void()> &render);
+void drawInvalidate();                // the panel lost its content: send the whole next frame
 extern int sprBandY;                 // Screen row of the band being rendered (multiple of SPR_BAND_H)
 void drawScreenBand(int band);       // Render one band of the current screen into the sprite, no push
 bool screenshotPending();

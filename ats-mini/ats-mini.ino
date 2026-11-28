@@ -225,6 +225,7 @@ void setup()
   rx.setup(RESET_PIN, 0, MW_BAND_TYPE, audioDigitalOn() ? 0b00001011 : SI473X_ANALOG_AUDIO, extRefActive() ? XOSCEN_RCLK : XOSCEN_CRYSTAL, 0);
   delay(250);
   extRefDone();
+  rx.setMaxDelaySetFrequency(TUNE_DELAY_DEFAULT);
 
   // Attached pin to allows SI4732 library to mute audio as required to minimise loud clicks
 #if AUDIO_MUTE >= 0
