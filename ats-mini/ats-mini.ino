@@ -188,6 +188,12 @@ void setup()
   spr.setFreeFont(&Orbitron_Light_24);
   spr.setTextColor(TH.text, TH.bg);
 
+#if defined(BOARD_V3S)
+  // Install the GPIO ISR service before the audio timer starts. It is set up through the 1 KB IPC
+  // task stack, and a 16 kHz interrupt arriving there overflows it (boot panic in attachInterrupt).
+  gpio_install_isr_service((int)ARDUINO_ISR_FLAG);
+#endif
+
   // Initialize real-time FT8 ADC capture & DSP waterfall on GPIO34 right after 16-bit TFT sprite
   ft8Init();
 
