@@ -132,7 +132,9 @@ void drawScreenBand(int band)
 #if defined(BOARD_V3S)
 // Sending a full frame over the 8-bit bus takes far longer than comparing two frames, so only the
 // rows that changed go to the panel. A copy of what the panel shows is kept in PSRAM.
-#define PUSH_REFRESH_MS 5000   // a full frame now and then repairs a disturbed panel
+// Unchanged rows are also resent, one stripe at a time, to repair a disturbed panel
+#define PUSH_STRIPE_MS 1000
+#define PUSH_STRIPES   5
 
 static uint16_t *shadow = NULL;
 static bool shadowValid = false;
@@ -142,11 +144,12 @@ void drawInvalidate() { shadowValid = false; }
 static void pushFrame()
 {
   const int w = 320, h = SPR_BAND_H;
-  static uint32_t fullAt = 0;
+  static uint32_t stripeAt = 0;
+  static int stripe = 0;
   const uint16_t *img = (const uint16_t *)spr.getPointer();
   if(!shadow) shadow = (uint16_t *)ps_malloc(w * h * sizeof(uint16_t));
 
-  if(!shadow || !img || !shadowValid || millis() - fullAt >= PUSH_REFRESH_MS)
+  if(!shadow || !img || !shadowValid)
   {
     spr.pushSprite(0, 0);
     if(shadow && img)
@@ -154,8 +157,17 @@ static void pushFrame()
       memcpy(shadow, img, w * h * sizeof(uint16_t));
       shadowValid = true;
     }
-    fullAt = millis();
+    stripeAt = millis();
     return;
+  }
+
+  if(millis() - stripeAt >= PUSH_STRIPE_MS)
+  {
+    const int sh = h / PUSH_STRIPES, top = stripe * sh;
+    spr.pushSprite(0, top, 0, top, w, sh);
+    memcpy(shadow + top * w, img + top * w, w * sh * sizeof(uint16_t));
+    stripe = (stripe + 1) % PUSH_STRIPES;
+    stripeAt = millis();
   }
 
   // Adjacent changed rows go out as one rectangle
