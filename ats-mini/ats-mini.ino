@@ -9,6 +9,7 @@
 #include "Button.h"
 #include "Menu.h"
 #include "Draw.h"
+#include "PerfMon.h"
 #include "Storage.h"
 #include "Themes.h"
 #include "Utils.h"
@@ -339,6 +340,7 @@ ICACHE_RAM_ATTR void rotaryEncoder()
 
     // Reset the seek flag
     seekStop = true;
+    perfInput();
   }
 }
 
@@ -832,6 +834,7 @@ bool processRssiSnr()
 void loop()
 {
   uint32_t currentTime = millis();
+  uint32_t loopStart = micros();
   bool needRedraw = false;
 
   uint32_t encCounts = consumeEncoderCounts();
@@ -1079,7 +1082,9 @@ void loop()
   }
 
   // Tick real-time FT8 ADC waterfall & automatic 15s slot decoder
+  uint32_t ft8Start = micros();
   needRedraw |= ft8TickWaterfall();
+  perfAdd(PERF_FT8, micros() - ft8Start);
   needRedraw |= autoCalTick();
 
   if((currentTime - elapsedRSSI) > MIN_ELAPSED_RSSI_TIME)
@@ -1131,6 +1136,7 @@ void loop()
 
   // Redraw screen if necessary
   if(needRedraw || screenshotPending()) drawScreen();
+  perfAdd(PERF_LOOP, micros() - loopStart);
 
   // Add a small default delay in the main loop
   delay(5);

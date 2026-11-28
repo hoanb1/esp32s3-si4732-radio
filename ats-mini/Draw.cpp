@@ -6,6 +6,7 @@
 #include "Draw.h"
 #include "Layout-FT8.h"
 #include "StationEdit.h"
+#include "PerfMon.h"
 
 //
 // Move a color up (steps > 0) or down the RGB332 grid by whole levels
@@ -586,8 +587,11 @@ void drawScreen(const char *statusLine1, const char *statusLine2)
 
   if(sleepOn()) return;
 
+  uint32_t start = micros();
   drawBands([statusLine1, statusLine2]() {
     spr.fillSprite(TH.bg);
     drawScreenContent(statusLine1, statusLine2);
   });
+  perfAdd(PERF_DRAW, micros() - start);
+  perfDrawn();
 }

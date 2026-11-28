@@ -12,6 +12,7 @@
 #include "WebUI.h"
 #include "WorldMap.h"
 #include "AutoCal.h"
+#include "PerfMon.h"
 
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -1079,6 +1080,7 @@ static void runControlAction(const ControlRequest &cr)
       webBtnEvent = (dir < 0) ? 5 : 4;
     } else if (action == "enc") {
       String type = getParamStr("type");
+      perfInput();
       if (type == "rot") {
         int d = getParamStr("dir").toInt();
         webEncDelta = (int16_t)(d ? d : 1);
@@ -1657,6 +1659,14 @@ static void webInit()
     request->send(200, "application/json", out);
   });
 #endif
+
+  // Run-time statistics since the last "?reset=1"
+  server.on("/api/perf", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    static char json[2048];
+    if(request->hasParam("reset")) perfReset();
+    perfJson(json, sizeof(json));
+    request->send(200, "application/json", json);
+  });
 
   server.on("/api/status", HTTP_GET, [] (AsyncWebServerRequest *request) {
     static char json[1344];
