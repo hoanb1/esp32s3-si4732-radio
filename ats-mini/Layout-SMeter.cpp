@@ -162,6 +162,8 @@ void drawLayoutSmeter(const char *statusLine1, const char *statusLine2)
   // Draw WiFi icon
   drawWiFiIndicator(has_voltage ? WIFI_OFFSET_X : BATT_OFFSET_X - 13, WIFI_OFFSET_Y);
 
+  drawClockIp(18);
+
   // Set font we are going to use
   spr.setFreeFont(&Orbitron_Light_24);
 

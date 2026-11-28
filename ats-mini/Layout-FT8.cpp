@@ -1928,7 +1928,12 @@ static void ft8DrawMessageRow(const FT8MessageEntry &e, int x, int y, int w, boo
   spr.setTextDatum(TL_DATUM);
   if (withTime) {
     spr.setTextColor(FT_DIM);
-    spr.drawString(e.timeStr, tx, y + 4, 1);     // HH:MM:SS
+    unsigned int uh = 0, um = 0, us = 0;         // timeStr is UTC
+    sscanf(e.timeStr, "%u:%u:%u", &uh, &um, &us);
+    uint8_t lh = uh, lm = um;
+    clockToLocal(&lh, &lm);
+    snprintf(buf, sizeof(buf), "%02u:%02u:%02u", lh, lm, us);
+    spr.drawString(buf, tx, y + 4, 1);           // local HH:MM:SS
     tx += 52;
   }
   snprintf(buf, sizeof(buf), "%+d", e.snr);
@@ -1980,9 +1985,10 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
   uint32_t fHz = (uint32_t)currentFrequency * 1000UL + currentBFO;
   snprintf(buf, sizeof(buf), "%lu.%03lu", (unsigned long)(fHz / 1000000UL), (unsigned long)((fHz / 1000UL) % 1000UL));
 
-  uint8_t utcH = 0, utcM = 0, utcS = 0;
+  uint8_t clockH = 0, clockM = 0, clockS = 0;
   uint16_t utcMs = 0;
-  ft8GetCurrentUTC(&utcH, &utcM, &utcS, &utcMs);
+  ft8GetCurrentUTC(&clockH, &clockM, &clockS, &utcMs);
+  clockToLocal(&clockH, &clockM);
 
 #if defined(BOARD_V3S)
   // Header as on the radio screen: S-meter, band & mode, preferences save, WiFi and battery
@@ -1994,19 +2000,19 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
   spr.setTextFont(1);
   drawSMeter(getStrength(rssi), METER_OFFSET_X, METER_OFFSET_Y);
 
-  // Dial frequency and UTC clock
+  // Dial frequency and local clock
   spr.setTextDatum(TL_DATUM);
   spr.setTextColor(TH.freq_text);
   int x = 2 + spr.drawString(buf, 2, 18, 4);
   spr.setTextColor(TH.funit_text);
   spr.drawString("MHz", x + 4, 20, 2);
 
-  snprintf(buf, sizeof(buf), "%02u:%02u:%02u", utcH, utcM, utcS);
+  snprintf(buf, sizeof(buf), "%02u:%02u:%02u", clockH, clockM, clockS);
   spr.setTextDatum(TR_DATUM);
   spr.setTextColor(FT_CLOCK);
   spr.drawString(buf, 318, 20, 2);
 #else
-  // Header: mode chip, band, dial frequency, UTC clock, WiFi, battery
+  // Header: mode chip, band, dial frequency, local clock, WiFi, battery
   spr.fillRect(0, 0, 320, FT_TOP_H, FT_PANEL);
   int x = 2;
   bool ft4 = ft8GetDigitalMode() == FT8_DIG_FT4;
@@ -2019,7 +2025,7 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
   spr.setTextColor(FT_MUTED);
   spr.drawString(" MHz", x, 9, 2);
 
-  snprintf(buf, sizeof(buf), "%02u:%02u:%02u", utcH, utcM, utcS);
+  snprintf(buf, sizeof(buf), "%02u:%02u:%02u", clockH, clockM, clockS);
   spr.setTextDatum(MR_DATUM);
   spr.setTextColor(FT_CLOCK);
   spr.drawString(buf, 218, 9, 2);
@@ -2029,7 +2035,7 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
 #endif
 
   // Slot progress (15 s), magenta while the decoder runs
-  uint32_t slotMs = (utcS % 15) * 1000UL + utcMs;
+  uint32_t slotMs = (clockS % 15) * 1000UL + utcMs;
   spr.fillRect(0, FT_TOP_H, 320, 3, FT_STRIPE);
   spr.fillRect(0, FT_TOP_H, (slotMs * 320) / 15000, 3, ft8IsDecoding ? FT_DECODE : FT_CQ);
 
@@ -2068,15 +2074,15 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
     spr.drawString(buf, 4, FT_BOT_Y + 8, 2);
 
     // Audio level meter: ADC peak-to-peak, red when the waveform hits the ADC floor (clipping)
-    int afW = (lastAdcVpp * 50) / 1200;
-    if (afW > 50) afW = 50;
+    int afW = (lastAdcVpp * 32) / 1200;
+    if (afW > 32) afW = 32;
     spr.setTextColor(FT_DIM);
     spr.drawString("AF", 112, FT_BOT_Y + 8, 1);
-    spr.fillRect(126, FT_BOT_Y + 5, 50, 6, FT_BG);
+    spr.fillRect(126, FT_BOT_Y + 5, 32, 6, FT_BG);
     spr.fillRect(126, FT_BOT_Y + 5, afW, 6, lastAdcMin < 16 ? FT_WARN : FT_ACCENT);
 
     // Speaker icon, crossed out when muted
-    int sx = 184, sy = FT_BOT_Y + 4;
+    int sx = 162, sy = FT_BOT_Y + 4;
     uint16_t sc = ft8SpeakerMuted ? FT_MUTED : FT_TEXT;
     spr.fillRect(sx, sy + 2, 3, 4, sc);
     spr.fillTriangle(sx + 2, sy + 4, sx + 6, sy, sx + 6, sy + 8, sc);
@@ -2091,18 +2097,17 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
     // PSKReporter upload on: arrow icon + spots sent (red when the last upload failed)
     if (pskrEnabled()) {
       uint16_t pc = pskrHasError() ? FT_WARN : FT_ACCENT;
-      spr.fillTriangle(204, FT_BOT_Y + 8, 208, FT_BOT_Y + 3, 212, FT_BOT_Y + 8, pc);
-      spr.fillRect(207, FT_BOT_Y + 8, 3, 5, pc);
-      snprintf(buf, sizeof(buf), pskrHasError() ? "PSK !" : "PSK %lu", (unsigned long)pskrSentCount());
+      spr.fillTriangle(180, FT_BOT_Y + 8, 184, FT_BOT_Y + 3, 188, FT_BOT_Y + 8, pc);
+      spr.fillRect(183, FT_BOT_Y + 8, 3, 5, pc);
+      snprintf(buf, sizeof(buf), pskrHasError() ? "!" : "%lu", (unsigned long)pskrSentCount());
       spr.setTextDatum(ML_DATUM);
       spr.setTextColor(pc);
-      spr.drawString(buf, 215, FT_BOT_Y + 8, 1);
+      spr.drawString(buf, 191, FT_BOT_Y + 8, 1);
     }
 
-    String ip = (WiFi.status() == WL_CONNECTED) ? WiFi.localIP().toString() : WiFi.softAPIP().toString();
     spr.setTextDatum(MR_DATUM);
     spr.setTextColor(WiFi.status() == WL_CONNECTED ? FT_ACCENT : FT_CLOCK);
-    spr.drawString(ip.c_str(), 316, FT_BOT_Y + 8, 2);
+    spr.drawString(getWiFiIPAddress(), 318, FT_BOT_Y + 8, 1);
   }
 
   // Menu/command side bar on top of everything

@@ -387,11 +387,19 @@ void clockReset()
   clockHours = clockMinutes = clockSeconds = 0;
 }
 
+// UTC hours/minutes to local time, for display only
+void clockToLocal(uint8_t *hours, uint8_t *minutes)
+{
+  int t = (int)*hours * 60 + *minutes + getCurrentUTCOffset() * 15;
+  t = (t + 24*60) % (24*60);
+  *hours   = t / 60;
+  *minutes = t % 60;
+}
+
 static void formatClock(uint8_t hours, uint8_t minutes)
 {
-  int t = (int)hours * 60 + minutes + getCurrentUTCOffset() * 15;
-  t = t < 0? t + 24*60 : t;
-  sprintf(clockText, "%02d:%02d", (t / 60) % 24, t % 60);
+  clockToLocal(&hours, &minutes);
+  sprintf(clockText, "%02u:%02u", hours, minutes);
 }
 
 void clockRefreshTime()

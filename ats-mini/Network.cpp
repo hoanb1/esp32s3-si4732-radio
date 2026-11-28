@@ -1061,6 +1061,10 @@ static void runControlAction(const ControlRequest &cr)
       displayInit();
       drawScreen();
       ledcWrite(PIN_LCD_BL, currentBrt);
+    } else if (action == "utc_off") {
+      // Minutes east of UTC; unknown values are ignored
+      int v = getParamStr("val").toInt();
+      if (v % 15 == 0 && setUTCOffset(v / 15)) prefsRequestSave(SAVE_SETTINGS);
     } else if (action == "theme") {
       int v = getParamStr("val").toInt();
       if (v >= 0 && v < getTotalThemes()) {
@@ -1333,7 +1337,7 @@ static int buildStatusJson(char *json, size_t cap)
     "\"bw\":\"%s\",\"bw_idx\":%d,\"step\":\"%s\","
     "\"agc\":%d,\"att_db\":%d,\"avc\":%d,\"softmute\":%d,\"squelch\":%u,"
     "\"rssi\":%u,\"snr\":%u,\"s_level\":%d,\"stereo\":%s,"
-    "\"station\":\"%s\",\"rds_text\":\"%s\",\"local_time\":\"%s\",\"vbat\":%.2f,"
+    "\"station\":\"%s\",\"rds_text\":\"%s\",\"local_time\":\"%s\",\"utc_off\":%d,\"vbat\":%.2f,"
     "\"brt\":%u,\"theme\":%u,\"theme_name\":\"%s\",\"cmd\":%u,"
     "\"lcd_layout\":%u,\"lcd_view\":%u,\"is_ap\":%s,\"ip\":\"%s\",\"ssid\":\"%s\","
     "\"synced\":%s,\"sync_src\":\"%s\",\"slot\":%u,\"decoding\":%s,"
@@ -1346,7 +1350,7 @@ static int buildStatusJson(char *json, size_t cap)
     getCurrentBandwidth()->desc, (int)bands[bandIdx].bandwidthIdx, getCurrentStep()->desc,
     (int)agcIdx, (int)agcNdx, (int)curAvc, (int)curSm, (unsigned int)currentSquelch,
     rssi, snr, getStrength(rssi), isStereo ? "true" : "false",
-    stName, rdsTxt, tStr, batteryMonitor(),
+    stName, rdsTxt, tStr, getCurrentUTCOffset() * 15, batteryMonitor(),
     (unsigned int)currentBrt, (unsigned int)themeIdx, TH.name, (unsigned int)currentCmd,
     (unsigned int)uiLayoutIdx, ft8GetViewMode(), isAp ? "true" : "false", ip.c_str(), cleanSsid,
     clockAvailable() ? "true" : "false", ntpIsAvailable() ? "NTP" : "Manual",
@@ -1506,7 +1510,7 @@ static void wsTick()
   // Status JSON and new waterfall rows, every 500 ms
   if (now - lastStatusMs >= 500) {
     lastStatusMs = now;
-    static char json[1280];
+    static char json[1344];
     int len = buildStatusJson(json, sizeof(json));
     // The status frame doubles as the page's heartbeat: a page that misses it falls back to HTTP polling,
     // which costs far more heap than the frame. So it gets a much lower reserve than the waterfall, and a
@@ -1655,7 +1659,7 @@ static void webInit()
 #endif
 
   server.on("/api/status", HTTP_GET, [] (AsyncWebServerRequest *request) {
-    static char json[1280];
+    static char json[1344];
     int len = buildStatusJson(json, sizeof(json));
     AsyncWebServerResponse *response = new FlashResponse(200, "application/json", (const uint8_t *)json, (size_t)len);
     response->addHeader("Cache-Control", "no-store");
@@ -1961,7 +1965,8 @@ void webSetConfig(AsyncWebServerRequest *request)
   if(request->hasParam("utcoffset", true))
   {
     String utcOffset = request->getParam("utcoffset", true)->value();
-    utcOffsetIdx = utcOffset.toInt();
+    int idx = utcOffset.toInt();
+    if(idx >= 0 && idx < getTotalUTCOffsets()) utcOffsetIdx = idx;
     clockRefreshTime();
     prefsSave |= SAVE_SETTINGS;
   }

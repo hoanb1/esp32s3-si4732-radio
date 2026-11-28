@@ -15,6 +15,8 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
   bool has_voltage = drawBattery(BATT_OFFSET_X, BATT_OFFSET_Y);
   drawWiFiIndicator(has_voltage ? WIFI_OFFSET_X : BATT_OFFSET_X - 13, WIFI_OFFSET_Y);
 
+  drawClockIp(18);
+
   // Band and mode
   spr.setFreeFont(&Orbitron_Light_24);
   drawBandAndMode(getCurrentBand()->bandName, ft8GetDisplayModeDesc(), BAND_OFFSET_X, BAND_OFFSET_Y);
@@ -114,6 +116,8 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
     spr.setTextColor(TH.text_warn);
     spr.drawString(TH.name, 319, TOPBAR_H + 2, 2);
   }
+
+  drawClockIp(TOPBAR_H + 2, true);
 
   // Frequency, units, and optionally a highlighted digit
   spr.setFreeFont(&Orbitron_Light_24);

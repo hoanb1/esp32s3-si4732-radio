@@ -114,6 +114,7 @@ uint8_t getRDSMode();
 
 int getCurrentUTCOffset();
 int getTotalUTCOffsets();
+bool setUTCOffset(int quarters);
 int getTotalFmRegions();
 
 void doSoftMute(int16_t enc);

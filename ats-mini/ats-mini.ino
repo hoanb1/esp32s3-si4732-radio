@@ -1118,6 +1118,7 @@ void loop()
 
   // Run clock
   needRedraw |= clockTickTime();
+  needRedraw |= ipTickTime();
 
   // Periodically refresh the main screen
   // This covers the case where there is nothing else triggering a refresh

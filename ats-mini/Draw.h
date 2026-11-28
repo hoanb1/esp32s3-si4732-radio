@@ -33,7 +33,7 @@
 #define FUNIT_OFFSET_Y  45    // Frequency Unit vertical offset
 #define BAND_OFFSET_X  150    // Band horizontal offset
 #define BAND_OFFSET_Y    9    // Band vertical offset
-#define ALT_STEREO_OFFSET_X 232
+#define ALT_STEREO_OFFSET_X 100
 #define ALT_STEREO_OFFSET_Y 24
 #define RDS_OFFSET_X   165    // RDS horizontal offset
 #define RDS_OFFSET_Y    94    // RDS vertical offset
@@ -63,6 +63,8 @@ void drawScanGraphs(uint32_t freq);
 void drawScreen(const char *statusLine1 = 0, const char *statusLine2 = 0);
 
 void drawWiFiIndicator(int x, int y, int32_t bg = -1);
+void drawClockIp(int y, bool oneRow = false);
+bool ipTickTime();
 void drawSaveIndicator(int x, int y);
 void drawSMeter(int strength, int x, int y);
 void drawStereoIndicator(int x, int y, bool stereo);

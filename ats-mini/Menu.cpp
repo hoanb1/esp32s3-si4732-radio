@@ -277,35 +277,65 @@ static const char *sleepModeDesc[] =
 
 //
 // UTC Offset Menu
-// FIXME: add more offsets https://en.wikipedia.org/wiki/List_of_UTC_offsets
 //
-uint8_t utcOffsetIdx = 16; // Default UTC+7
+uint8_t utcOffsetIdx = 26; // Default UTC+7
+// Offsets are in 15 minute units; NVS stores the offset, not the index
 const UTCOffset utcOffsets[] =
 {
-  { -8 * 4, "UTC-8", "Fairbanks" },
-  { -7 * 4, "UTC-7", "San Francisco" },
-  { -6 * 4, "UTC-6", "Denver" },
-  { -5 * 4, "UTC-5", "Houston" },
-  { -4 * 4, "UTC-4", "New York" },
-  { -3 * 4, "UTC-3", "Rio de Janeiro" },
-  { -2 * 4, "UTC-2", "Sandwich Islands" },
-  { -1 * 4, "UTC-1", "Nuuk" },
-  {  0 * 4, "UTC+0", "Reykjavik" },
-  {  1 * 4, "UTC+1", "London" },
-  {  2 * 4, "UTC+2", "Berlin" },
-  {  3 * 4, "UTC+3", "Moscow" },
-  {  4 * 4, "UTC+4", "Yerevan" },
-  {  5 * 4, "UTC+5", "Astana" },
-  {  5 * 4 + 2, "UTC+5:30", "Kolkata" },
-  {  6 * 4, "UTC+6", "Omsk" },
-  {  7 * 4, "UTC+7", "Ha Noi" },
-  {  8 * 4, "UTC+8", "Beijing" },
-  {  9 * 4, "UTC+9", "Yakutsk" },
-  { 10 * 4, "UTC+10", "Vladivostok" },
+  { -48, "UTC-12", "Baker Island" },
+  { -44, "UTC-11", "Pago Pago" },
+  { -40, "UTC-10", "Honolulu" },
+  { -38, "UTC-9:30", "Marquesas" },
+  { -36, "UTC-9", "Anchorage" },
+  { -32, "UTC-8", "Fairbanks" },
+  { -28, "UTC-7", "San Francisco" },
+  { -24, "UTC-6", "Denver" },
+  { -20, "UTC-5", "Houston" },
+  { -16, "UTC-4", "New York" },
+  { -14, "UTC-3:30", "St. John's" },
+  { -12, "UTC-3", "Rio de Janeiro" },
+  { -8, "UTC-2", "Sandwich Islands" },
+  { -4, "UTC-1", "Nuuk" },
+  { 0, "UTC+0", "Reykjavik" },
+  { 4, "UTC+1", "London" },
+  { 8, "UTC+2", "Berlin" },
+  { 12, "UTC+3", "Moscow" },
+  { 14, "UTC+3:30", "Tehran" },
+  { 16, "UTC+4", "Yerevan" },
+  { 18, "UTC+4:30", "Kabul" },
+  { 20, "UTC+5", "Astana" },
+  { 22, "UTC+5:30", "Kolkata" },
+  { 23, "UTC+5:45", "Kathmandu" },
+  { 24, "UTC+6", "Omsk" },
+  { 26, "UTC+6:30", "Yangon" },
+  { 28, "UTC+7", "Ha Noi" },
+  { 32, "UTC+8", "Beijing" },
+  { 35, "UTC+8:45", "Eucla" },
+  { 36, "UTC+9", "Yakutsk" },
+  { 38, "UTC+9:30", "Adelaide" },
+  { 40, "UTC+10", "Vladivostok" },
+  { 42, "UTC+10:30", "Lord Howe" },
+  { 44, "UTC+11", "Noumea" },
+  { 48, "UTC+12", "Auckland" },
+  { 51, "UTC+12:45", "Chatham" },
+  { 52, "UTC+13", "Apia" },
+  { 56, "UTC+14", "Kiritimati" },
 };
 
 int getCurrentUTCOffset() { return(utcOffsets[utcOffsetIdx].offset); }
 int getTotalUTCOffsets() { return(ITEM_COUNT(utcOffsets)); }
+
+bool setUTCOffset(int quarters)
+{
+  for(int i=0 ; i<getTotalUTCOffsets() ; i++)
+    if(utcOffsets[i].offset == quarters)
+    {
+      utcOffsetIdx = i;
+      clockRefreshTime();
+      return(true);
+    }
+  return(false);
+}
 
 //
 // UI Layout Menu

@@ -447,6 +447,54 @@ void drawLongStationName(const char *name, int x, int y)
 }
 
 //
+// Draw the local clock (HH:MM, once it is set) and the WiFi address (while connected, or the AP one),
+// right-aligned under the WiFi and battery icons: on one row, or on two where the space is narrow
+//
+void drawClockIp(int y, bool oneRow)
+{
+  if(switchThemeEditor()) return;   // the theme name goes there
+
+  spr.setTextFont(1);
+  spr.setTextDatum(TR_DATUM);
+  spr.setTextColor(TH.text_muted);
+
+  int x = 319;
+  const char *ip = getWiFiIPAddress();
+  if(*ip)
+  {
+    int w = spr.drawString(ip, x, y + (oneRow ? 0 : 9));
+    if(oneRow) x -= w + 8;
+  }
+
+  const char *time = clockGet();
+  if(time)
+  {
+    x -= spr.drawString(time, x, y) + 7;
+    // Clock icon
+    spr.drawCircle(x, y + 3, 4, TH.text_muted);
+    spr.drawFastVLine(x, y + 1, 3, TH.text_muted);
+    spr.drawFastHLine(x, y + 3, 3, TH.text_muted);
+  }
+}
+
+//
+// Ask for a screen update when the shown WiFi address changes (the clock asks for its own, each minute)
+//
+bool ipTickTime()
+{
+  static uint32_t checkTime = 0;
+  static char shownIp[16] = "";
+
+  if(millis() - checkTime < 1000) return(false);
+  checkTime = millis();
+
+  const char *ip = getWiFiIPAddress();
+  if(!strcmp(ip, shownIp)) return(false);
+  strcpy(shownIp, ip);
+  return(true);
+}
+
+//
 // Draw scan graphs
 //
 void drawScanGraphs(uint32_t freq)

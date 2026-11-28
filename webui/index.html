@@ -161,7 +161,7 @@ body.notx .cols.eq{grid-template-columns:minmax(0,1fr)}
 /* Phones: dial, waterfall and decode list first */
 @media(max-width:600px){
 #bar{gap:var(--s1);padding:5px var(--s2);flex-wrap:nowrap}
-#bar h1,#hdrSum,#heapBadge,#boxLocalWrap{display:none}
+#bar h1,#hdrSum,#heapBadge,#boxUtcWrap{display:none}
 #bar .badge{padding:2px 5px;font-size:.66rem;white-space:nowrap}
 #setBtn{margin-left:auto;padding:4px 6px}
 main{padding:6px;gap:6px}
@@ -192,7 +192,7 @@ main{padding:6px;gap:6px}
     <h1>ATS-Mini</h1>
     <span id="linkBadge" class="badge"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span id="wifiText">Connecting…</span></span>
     <span id="hdrSum" class="mono">---</span>
-    <span class="badge" title="UTC clock; local time of the radio in brackets"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><b id="utcClock" class="mono">--:--:--</b>&nbsp;UTC <span id="boxLocalWrap" class="muted mono">(<span id="boxLocalTime">--:--</span>)</span></span>
+    <span class="badge" title="Local time of the radio; UTC in brackets"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><b id="localClock" class="mono">--:--:--</b>&nbsp;<span id="tzName">UTC</span> <span id="boxUtcWrap" class="muted mono">(<span id="utcClock">--:--:--</span> UTC)</span></span>
     <span id="syncBadge" class="badge warn"><span id="syncText">Clock…</span></span>
     <span class="badge" title="Battery or USB power"><svg class="ic" aria-hidden="true"><use href="#i-battery"/></svg><b id="vbatText">--</b></span>
     <span id="heapBadge" class="badge" title="Free heap on the ESP32">Heap&nbsp;<b id="heapText">--</b>&nbsp;KB</span>
@@ -327,7 +327,7 @@ main{padding:6px;gap:6px}
       <button class="s dng" onclick="clearTraffic()"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>Clear</button>
     </div>
     <div class="tbl" style="max-height:420px"><table>
-      <thead><tr><th>UTC</th><th>SNR</th><th>DT</th><th>Hz</th><th>Call</th><th>Message</th></tr></thead>
+      <thead><tr><th title="Local time; hover a row for UTC">Time</th><th>SNR</th><th>DT</th><th>Hz</th><th>Call</th><th>Message</th></tr></thead>
       <tbody id="trafficBody"><tr><td colspan="6" class="empty">Waiting for FT8/FT4 messages…</td></tr></tbody>
     </table></div>
    </div>
@@ -479,6 +479,7 @@ main{padding:6px;gap:6px}
       <button id="lcdView0" onclick="sendCtrl('view',{mode:0})">Split</button><button id="lcdView1" onclick="sendCtrl('view',{mode:1})">Waterfall</button><button id="lcdView2" onclick="sendCtrl('view',{mode:2})">Messages</button></div></div>
     <div class="fr"><span class="lb">Theme</span><button onclick="sendCtrl('theme',{val:-1})" title="Next LCD color theme">Next: <span id="themeNameTxt">--</span></button>
       <button onclick="sendCtrl('view_toggle')" title="Cycle the LCD layout">Cycle layout</button></div>
+    <div class="fr"><span class="lb" title="Used for the clocks and decode times; FT8 timing stays on UTC">Time zone</span><select id="tzSel" class="f1" onchange="sendCtrl('utc_off',{val:this.value})"></select></div>
     <div class="fr"><span class="lb">Brightness</span><input type="range" id="brtSlider" min="15" max="255" step="5" oninput="T('brtValTxt',this.value)" onchange="sendCtrl('brt',{val:this.value})"><b class="v mono" id="brtValTxt">--</b></div>
     <div class="sub">Encoder remote</div>
     <div class="seg" title="The radio's encoder knob">
@@ -556,7 +557,20 @@ const MODE_CMD = { FT8: ['dig_mode', 0], FT4: ['dig_mode', 1], FM: ['mode', 0], 
 $('sBars').innerHTML = Array.from({ length: 17 }, (_, i) =>
   `<div class="sb" id="sBar${i}" style="height:${Math.min(14, 4 + Math.round(i * 0.65))}px"></div>`).join('');
 $('dialBandSelect').innerHTML = BANDS.map((t, i) => `<option value="${i}" title="${t}">${t.split(' (')[0]}</option>`).join('');
-setInterval(() => T('utcClock', new Date().toISOString().substring(11, 19)), 500);
+// Radio times are UTC; the page shows them in the radio's time zone (minutes east of UTC)
+let utcOff = 0;
+const two = n => String(n).padStart(2, '0');
+const tzName = m => `UTC${m < 0 ? '-' : '+'}${Math.floor(Math.abs(m) / 60)}${m % 60 ? ':' + two(Math.abs(m % 60)) : ''}`;
+function localHms(utc) {
+  const [h, m, s] = String(utc).split(':').map(Number), t = (h * 60 + m + utcOff + 1440) % 1440;
+  return isNaN(t) ? String(utc) : `${two(Math.floor(t / 60))}:${two(t % 60)}:${two(s || 0)}`;
+}
+$('tzSel').innerHTML = [-720, -660, -600, -570, -540, -480, -420, -360, -300, -240, -210, -180, -120, -60, 0, 60, 120, 180, 210, 240, 270, 300, 330, 345, 360, 390, 420, 480, 525, 540, 570, 600, 630, 660, 720, 765, 780, 840]
+  .map(m => `<option value="${m}">${tzName(m)}</option>`).join('');
+setInterval(() => {
+  const utc = new Date().toISOString().substring(11, 19);
+  T('utcClock', utc); T('localClock', localHms(utc));
+}, 500);
 
 // All HTTP traffic goes through one queue: the ESP32 serves one request at a time best
 // All HTTP traffic goes through one queue: the ESP32 serves one request at a time best
@@ -788,7 +802,10 @@ function applyStatus(d) {
   T('audAna', 'Analog – line out → ADC GPIO' + adcPin);
   $('audDig').hidden = $('audDig').disabled = d.dig_ok === false;
 
-  T('boxLocalTime', d.local_time || '--:--');
+  if (d.utc_off !== undefined) {
+    V('tzSel', d.utc_off);
+    if (d.utc_off !== utcOff) { utcOff = d.utc_off; T('tzName', tzName(utcOff)); renderTrafficTable(); if (txState.events) renderTx(txState); }
+  }
   T('hdrSum', `${d.freq_khz} ${d.unit || 'kHz'} · ${mode}`);
   renderFreq(d);
   T('unitDisplay', d.unit || 'kHz');
@@ -1006,7 +1023,7 @@ function renderTrafficTable() {
   }
   $('trafficBody').innerHTML = rows.map(m => {
     const isCq = (m.msg || '').startsWith('CQ ');
-    return `<tr${isCq ? ' class="cq"' : ''}><td class="mono">${esc(m.time)}</td><td class="mono" style="color:${snrColor(m.snr)};font-weight:700">${m.snr > 0 ? '+' : ''}${m.snr}</td><td class="mono">${Number(m.dt).toFixed(1)}</td><td class="mono">${m.freq}</td><td><span class="call mono" data-call="${esc(m.call)}">${esc(m.call) || '--'}</span></td><td class="mono msg" data-call="${esc(m.call)}">${esc(m.msg)}${hasTx && isCq && m.call && m.call !== txState.call ? ` <button class="s" data-answer="${esc(m.call)}" ${txState.enabled ? '' : 'disabled '}title="Answer this CQ from the ESP32 (needs TX enabled in Settings)">Answer</button>` : ''}</td></tr>`;
+    return `<tr${isCq ? ' class="cq"' : ''}><td class="mono" title="${esc(m.time)} UTC">${esc(localHms(m.time))}</td><td class="mono" style="color:${snrColor(m.snr)};font-weight:700">${m.snr > 0 ? '+' : ''}${m.snr}</td><td class="mono">${Number(m.dt).toFixed(1)}</td><td class="mono">${m.freq}</td><td><span class="call mono" data-call="${esc(m.call)}">${esc(m.call) || '--'}</span></td><td class="mono msg" data-call="${esc(m.call)}">${esc(m.msg)}${hasTx && isCq && m.call && m.call !== txState.call ? ` <button class="s" data-answer="${esc(m.call)}" ${txState.enabled ? '' : 'disabled '}title="Answer this CQ from the ESP32 (needs TX enabled in Settings)">Answer</button>` : ''}</td></tr>`;
   }).join('');
 }
 $('trafficBody').addEventListener('click', e => {
@@ -1542,7 +1559,7 @@ function renderMap() {
       `SNR ${s.snr > 0 ? '+' : ''}${s.snr} dB (best ${s.best > 0 ? '+' : ''}${s.best}) · heard ${s.n}×<br>` +
       (peer ? `Working <b class="mono">${esc(s.to)}</b><br>` : '') +
       `${km.toLocaleString()} km · ${deg}° · ${ago < 1 ? 'just now' : ago < 120 ? ago + ' min ago' : Math.round(ago / 60) + ' h ago'}<br>` +
-      `<span class="mono muted">${esc(s.utc)} ${esc(s.msg)}</span>`;
+      `<span class="mono muted">${esc(localHms(s.utc))} (${esc(s.utc)} UTC) ${esc(s.msg)}</span>`;
   });
   const [hx, hy] = toXY(home);
   const hc = svgEl('circle', { class: 'home', cx: hx, cy: hy, 'data-call': 'home' }, g);
@@ -1649,7 +1666,7 @@ function renderTx(st) {
   if (document.activeElement !== $('txAuto')) $('txAuto').checked = auto > 0;
   $('txAuto').disabled = !canSend;
   T('txAutoText', auto ? `Auto QSO · ${st.auto_qsos}/10` : 'Auto QSO');
-  const ev = (st.events || []).join('\n') || 'No transmissions yet';
+  const ev = (st.events || []).map(e => localHms(e.slice(0, 8)) + e.slice(8)).join('\n') || 'No transmissions yet';
   if ($('txEvents').textContent !== ev) $('txEvents').textContent = ev;
   wsprRender(st);
 }
@@ -1666,7 +1683,8 @@ function wsprRender(st) {
   wsprRxRender(st);
 }
 function wsprRxRender(st) {
-  const rx = (st.wspr_rx || []).join('\n') || 'No WSPR spots received yet (time, SNR, dT, kHz, call, grid, dBm)';
+  // Spot lines start with the UTC time as HHMM
+  const rx = (st.wspr_rx || []).map(l => l.replace(/^(\d\d)(\d\d) /, (_, h, m) => localHms(`${h}:${m}`).slice(0, 5) + ' ')).join('\n') || 'No WSPR spots received yet (time, SNR, dT, kHz, call, grid, dBm)';
   if ($('wsprRx').textContent !== rx) $('wsprRx').textContent = rx;
 }
 async function wsprTune() {
