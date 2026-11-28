@@ -139,7 +139,17 @@ static bool monInitialized = false;
 extern "C" {
   float g_ft8_dspFrame[1104]; // 960 samples for FFT + 1103 floats (522+581) for LDPC tov/toc
 }
+#ifdef BOARD_V3S
+// The decoder runs on the other core and uses g_ft8_dspFrame while the STFT keeps going
+static float stftFrame[FT8_BLOCK_SAMPLES + 2];
+#define dspFrame stftFrame
+static void ft8DecodeTask(void *);
+static TaskHandle_t decTaskHandle = NULL;
+#else
 #define dspFrame g_ft8_dspFrame
+#endif
+
+static void ft8AbortDecode();   // stop a background decode before its monitor is reset
 
 // Waterfall buffer (36 rows x 120 cols = 4,320 bytes, shared by Web UI and LCD)
 #define WEB_WF_ROWS 36
@@ -204,7 +214,7 @@ static int16_t spikeThr = 300;         // threshold used for the current slot
 static bool spikeAB = false;
 static uint32_t spikeFixes = 0;        // samples changed in the current slot
 static uint32_t abSlots[2] = {0, 0}, abDecodes[2] = {0, 0};   // [0] filter off, [1] filter on
-static bool ft8IsDecoding = false;
+static volatile bool ft8IsDecoding = false;
 static uint32_t ft8LastDurationMs = 0;
 static int ft8LastDecodeCount = 0;
 static uint8_t ft8ViewMode = FT8_VIEW_LOG;   // FT8/FT4 open on the decoded message list
@@ -331,6 +341,7 @@ void ft8SyncSlotManual() {
     epochBaseSec = (nowSec / 15) * 15;
     epochBaseMs = millis();
   }
+  ft8AbortDecode();
   if (monInitialized) monitor_reset(&liveMon);
   slotDecoded = false;
   ft8AddLog("[INFO] FT8 slot timer aligned to :00");
@@ -702,6 +713,9 @@ void ft8Init() {
   bool adcOk = adcBuf && adcRaw && (digWanted ? digStart() : adcStart());
   if (digWanted) { adcRunning = true; Serial.printf("[FT8] digital audio input %s (I2S1 %d Hz, BCK %d WS %d DIN %d)\r\n", adcOk ? "running" : "FAILED", DIG_RATE, DIG_PIN_BCK, DIG_PIN_WS, FT8_ADC_PIN); }
   xTaskCreatePinnedToCore(adcTask, "ft8_adc", 2560, NULL, 5, NULL, 1);   // peak use ~1 KB (serial Z)
+#ifdef BOARD_V3S
+  xTaskCreatePinnedToCore(ft8DecodeTask, "ft8_dec", 12288, NULL, 1, &decTaskHandle, 0);
+#endif
   Serial.printf("[FT8] ADC capture %s (%d Hz timer, resample %d/%d -> %d Hz)\r\n",
                 adcOk ? "running" : HAS_FT8_ADC ? "FAILED" : "disabled (no audio input wired)", FT8_ADC_RATE, FT8_RS_UP, FT8_RS_DOWN, FT8_SAMPLE_RATE);
 
@@ -882,44 +896,65 @@ static void extractSenderCallsign(const char *msgText, char *outCall, size_t max
   }
 }
 
-// Run Costas sync search + LDPC decoding (FT8 or FT4, per mon->wf.protocol) on the current waterfall in `mon`
-static int ft8DecodeFromMonitor(monitor_t *mon, bool isTest) {
-  if (!mon || !mon->wf.mag || mon->wf.num_blocks < 40) return 0;
+#define FT8_JOB_RESULTS 32
 
-  ft8IsDecoding = true;
+struct Ft8Result { int8_t snr; bool ap; uint16_t freq; float dt; char text[40]; };
+
+// One decode of one monitor: what it needs from the radio and what it found
+struct Ft8Job {
+  monitor_t *mon;
+  bool isTest, background;
+  char timeStr[12];
+  int numBlocks, numCandidates, numTried, decoded, apDecodes, topScore, minLdpcErr, bestErrScore;
+  uint16_t topFreqHz, bestErrFreqHz;
+  float bestErrDt;
+  uint32_t durationMs, syncMs, ldpcUs, ldpcMaxUs;
+};
+
+typedef void (*Ft8Emit)(const Ft8Job *job, const Ft8Result *res);
+
+static volatile bool decAbort = false;
+
+static bool ft8PrepareJob(Ft8Job *job, monitor_t *mon, bool isTest) {
+  if (!mon || !mon->wf.mag || mon->wf.num_blocks < 40) return false;
+  *job = {};
+  job->mon = mon;
+  job->isTest = isTest;
+  job->numBlocks = mon->wf.num_blocks;
+  job->minLdpcErr = 999;
+  uint8_t utcH = 0, utcM = 0, utcS = 0;
+  ft8GetCurrentUTC(&utcH, &utcM, &utcS);
+  snprintf(job->timeStr, sizeof(job->timeStr), "%02u:%02u:%02u", utcH, utcM, utcS);
+  return true;
+}
+
+// Costas sync search + LDPC decoding (FT8 or FT4, per mon->wf.protocol). Touches only the job, the
+// monitor and the LDPC scratch buffer, so it can run outside the main loop.
+static void ft8Compute(Ft8Job *job, Ft8Emit emit) {
+  monitor_t *mon = job->mon;
+  const bool isTest = job->isTest;
   uint32_t t0 = millis();
 
   ftx_candidate_t candidates[FT8_MAX_CANDIDATES];
   int numCandidates = ftx_find_candidates(&mon->wf, FT8_MAX_CANDIDATES, candidates, FT8_MIN_SYNC_SCORE);
-  uint32_t syncMs = millis() - t0;
+  job->syncMs = millis() - t0;
+  job->numCandidates = numCandidates;
 #ifdef BOARD_V3S
-  netPumpAudio();
+  if (!job->background) netPumpAudio();
 #endif
 
   uint16_t seenHashes[32];
   int numSeen = 0;
-  int decodedNow = 0;
-  int numTried = 0, apDecodes = 0;
-  uint32_t ldpcUs = 0, ldpcMaxUs = 0;
 
-  uint8_t utcH = 0, utcM = 0, utcS = 0;
-  ft8GetCurrentUTC(&utcH, &utcM, &utcS);
-  char timeStr[12];
-  snprintf(timeStr, sizeof(timeStr), "%02u:%02u:%02u", utcH, utcM, utcS);
-
-  int topScore = (numCandidates > 0) ? candidates[0].score : 0;
   const float binHz = 1.0f / mon->symbol_period;   // 6.25 Hz (FT8) or 20.83 Hz (FT4)
-  uint16_t topFreqHz = (numCandidates > 0) ? (uint16_t)roundf((mon->min_bin + candidates[0].freq_offset) * binHz) : 0;
-  int minLdpcErr = 999;
-  uint16_t bestErrFreqHz = 0;
-  float bestErrDt = 0.0f;
-  int bestErrScore = 0;
+  job->topScore = (numCandidates > 0) ? candidates[0].score : 0;
+  job->topFreqHz = (numCandidates > 0) ? (uint16_t)roundf((mon->min_bin + candidates[0].freq_offset) * binHz) : 0;
 
-  for (int i = 0; i < numCandidates; i++) {
-    // Never exceed 1050 ms (live) or 1400 ms (test) so decoding never starves Web UI or next FT8 slot
+  for (int i = 0; i < numCandidates && !decAbort; i++) {
+    // Never exceed 1050 ms (live) or 1400 ms (test) so decoding ends before the next slot
     // (FT4 starts decoding at 6.14 s of its 7.5 s slot, so it gets less)
     if (millis() - t0 > (isTest ? 1400UL : mon->wf.protocol == FTX_PROTOCOL_FT4 ? 800UL : 1050UL)) break;
-    numTried++;
+    job->numTried++;
 
     const ftx_candidate_t *cand = &candidates[i];
     ftx_message_t msg;
@@ -927,18 +962,18 @@ static int ft8DecodeFromMonitor(monitor_t *mon, bool isTest) {
 
     uint32_t tc0 = micros();
 #ifdef BOARD_V3S
-    netPumpAudio();   // decoding runs in the main loop for about a second: keep web audio flowing
+    if (!job->background) netPumpAudio();   // a decode in the main loop takes about a second: keep web audio flowing
 #endif
     bool ok = ftx_decode_candidate_ap(&mon->wf, cand, FT8_LDPC_ITERATIONS,
                                       cand->score >= FT8_AP_MIN_SCORE ? FT8_AP_MAX_ERRORS : 0, &msg, &status);
     uint32_t tc = micros() - tc0;
-    ldpcUs += tc;
-    if (tc > ldpcMaxUs) ldpcMaxUs = tc;
-    if (status.ldpc_errors < minLdpcErr) {
-      minLdpcErr = status.ldpc_errors;
-      bestErrFreqHz = (uint16_t)roundf((mon->min_bin + cand->freq_offset + (float)cand->freq_sub / mon->wf.freq_osr) * binHz);
-      bestErrDt = (cand->time_offset + (float)cand->time_sub / mon->wf.time_osr) * mon->symbol_period - (isTest ? 0.0f : 0.5f);
-      bestErrScore = cand->score;
+    job->ldpcUs += tc;
+    if (tc > job->ldpcMaxUs) job->ldpcMaxUs = tc;
+    if (status.ldpc_errors < job->minLdpcErr) {
+      job->minLdpcErr = status.ldpc_errors;
+      job->bestErrFreqHz = (uint16_t)roundf((mon->min_bin + cand->freq_offset + (float)cand->freq_sub / mon->wf.freq_osr) * binHz);
+      job->bestErrDt = (cand->time_offset + (float)cand->time_sub / mon->wf.time_osr) * mon->symbol_period - (isTest ? 0.0f : 0.5f);
+      job->bestErrScore = cand->score;
     }
     if (!ok) {
       continue;
@@ -954,10 +989,10 @@ static int ft8DecodeFromMonitor(monitor_t *mon, bool isTest) {
     }
     if (duplicate) continue;
 
-    char text[40];
+    Ft8Result res;
     ftx_message_offsets_t offsets;
-    ftx_message_rc_t rc = ftx_message_decode(&msg, &callHashIf, text, &offsets);
-    if (rc != FTX_MESSAGE_RC_OK || text[0] == '\0') {
+    ftx_message_rc_t rc = ftx_message_decode(&msg, &callHashIf, res.text, &offsets);
+    if (rc != FTX_MESSAGE_RC_OK || res.text[0] == '\0') {
       continue;
     }
 
@@ -965,70 +1000,155 @@ static int ft8DecodeFromMonitor(monitor_t *mon, bool isTest) {
 
     // Compute SNR (dB), DT (s), and Audio Frequency (Hz)
     // SNR in 2500 Hz from the re-encoded tones along the decoded path (WSJT-X style)
-    int snrDb = (int)lroundf(ftx_message_snr(&mon->wf, cand, &msg));
+    res.snr = (int8_t)(int)lroundf(ftx_message_snr(&mon->wf, cand, &msg));
 
     float dtSec = (cand->time_offset + (float)cand->time_sub / mon->wf.time_osr) * mon->symbol_period - (isTest ? 0.0f : 0.5f);
-    uint16_t freqHz = (uint16_t)roundf((mon->min_bin + cand->freq_offset + (float)cand->freq_sub / mon->wf.freq_osr) * binHz);
+    res.dt = roundf(dtSec * 10.0f) / 10.0f;
+    res.freq = (uint16_t)roundf((mon->min_bin + cand->freq_offset + (float)cand->freq_sub / mon->wf.freq_osr) * binHz);
+    res.ap = status.used_ap;
 
-    char senderCall[16];
-    bool isCQ = false;
-    extractSenderCallsign(text, senderCall, sizeof(senderCall), &isCQ);
-
-    // Prepend newest message at index 0 of ft8Traffic[]
-    if (ft8TrafficCount < FT8_MAX_TRAFFIC) {
-      memmove(&ft8Traffic[1], &ft8Traffic[0], ft8TrafficCount * sizeof(FT8MessageEntry));
-      ft8TrafficCount++;
-    } else {
-      memmove(&ft8Traffic[1], &ft8Traffic[0], (FT8_MAX_TRAFFIC - 1) * sizeof(FT8MessageEntry));
-    }
-
-    FT8MessageEntry *entry = &ft8Traffic[0];
-    strncpy(entry->timeStr, timeStr, sizeof(entry->timeStr) - 1);
-    entry->timeStr[sizeof(entry->timeStr) - 1] = '\0';
-    entry->snr = (int8_t)snrDb;
-    entry->dt = roundf(dtSec * 10.0f) / 10.0f;
-    entry->freq = freqHz;
-    strncpy(entry->call, senderCall, sizeof(entry->call) - 1);
-    entry->call[sizeof(entry->call) - 1] = '\0';
-    strncpy(entry->msg, text, sizeof(entry->msg) - 1);
-    entry->msg[sizeof(entry->msg) - 1] = '\0';
-    entry->isCQ = isCQ;
-
-    decodedNow++;
-    ft8TotalDecoded++;
-    if (status.used_ap) apDecodes++;
-
-    Serial.printf("  %s | %+3ddB | %+4.1fs | %4uHz | %-8s | %s\r\n",
-                  timeStr, snrDb, entry->dt, freqHz, senderCall, text);
-    ft8AddLog("[%s] %s | %+ddB | %uHz | %s", isTest ? "TEST" : "FT8", senderCall, snrDb, freqHz, text);
-    if (!isTest) ft8TxOnDecode(text, snrDb);
-    if (!isTest) pskrOnDecode(text, snrDb, freqHz);
+    job->decoded++;
+    if (status.used_ap) job->apDecodes++;
+    emit(job, &res);
   }
 
-  ft8LastDurationMs = millis() - t0;
-  ft8LastDecodeCount = decodedNow;
+  job->durationMs = millis() - t0;
+}
+
+// Add one decoded message to the traffic list, the log and the reporters (main loop only)
+static void ft8ApplyResult(const Ft8Job *job, const Ft8Result *res) {
+  char senderCall[16];
+  bool isCQ = false;
+  extractSenderCallsign(res->text, senderCall, sizeof(senderCall), &isCQ);
+
+  // Prepend newest message at index 0 of ft8Traffic[]
+  if (ft8TrafficCount < FT8_MAX_TRAFFIC) {
+    memmove(&ft8Traffic[1], &ft8Traffic[0], ft8TrafficCount * sizeof(FT8MessageEntry));
+    ft8TrafficCount++;
+  } else {
+    memmove(&ft8Traffic[1], &ft8Traffic[0], (FT8_MAX_TRAFFIC - 1) * sizeof(FT8MessageEntry));
+  }
+
+  FT8MessageEntry *entry = &ft8Traffic[0];
+  strncpy(entry->timeStr, job->timeStr, sizeof(entry->timeStr) - 1);
+  entry->timeStr[sizeof(entry->timeStr) - 1] = '\0';
+  entry->snr = res->snr;
+  entry->dt = res->dt;
+  entry->freq = res->freq;
+  strncpy(entry->call, senderCall, sizeof(entry->call) - 1);
+  entry->call[sizeof(entry->call) - 1] = '\0';
+  strncpy(entry->msg, res->text, sizeof(entry->msg) - 1);
+  entry->msg[sizeof(entry->msg) - 1] = '\0';
+  entry->isCQ = isCQ;
+
+  ft8TotalDecoded++;
+
+  Serial.printf("  %s | %+3ddB | %+4.1fs | %4uHz | %-8s | %s\r\n",
+                job->timeStr, res->snr, entry->dt, res->freq, senderCall, res->text);
+  ft8AddLog("[%s] %s | %+ddB | %uHz | %s", job->isTest ? "TEST" : "FT8", senderCall, res->snr, res->freq, res->text);
+  if (!job->isTest) ft8TxOnDecode(res->text, res->snr);
+  if (!job->isTest) pskrOnDecode(res->text, res->snr, res->freq);
+}
+
+// Statistics and log lines of a finished decode (main loop only)
+static void ft8FinishJob(const Ft8Job *job) {
+  const bool isTest = job->isTest;
+  ft8LastDurationMs = job->durationMs;
+  ft8LastDecodeCount = job->decoded;
   ft8IsDecoding = false;
 
   if (!isTest && spikeAB) {
     abSlots[spikeThr > 0]++;
-    abDecodes[spikeThr > 0] += decodedNow;
+    abDecodes[spikeThr > 0] += job->decoded;
   }
   Serial.printf("[FT8 %s] spike filter %s: %lu samples changed\r\n", isTest ? "TEST" : "LIVE",
                 spikeThr > 0 ? "on" : "OFF", (unsigned long)spikeFixes);
   Serial.printf("[FT8 %s] %s %u kHz (BFO:%+d) | Decoded=%d (AP %d) in %lu ms (sync=%lu, ldpc=%lu/max%lu, cand=%d/%d, top=%d@%uHz, bestErr=%d@%uHz/DT%+4.1fs/sc%d, blk=%d, drop=%lu, Vpp=%d, RMS=%.1f)\r\n",
                 isTest ? "TEST" : "LIVE", getCurrentBand()->bandName, currentFrequency, currentBFO,
-                decodedNow, apDecodes, (unsigned long)ft8LastDurationMs, (unsigned long)syncMs, (unsigned long)(ldpcUs / 1000), (unsigned long)(ldpcMaxUs / 1000), numTried, numCandidates, topScore, topFreqHz,
-                minLdpcErr, bestErrFreqHz, bestErrDt, bestErrScore, mon->wf.num_blocks, (unsigned long)adcDroppedBlocks, lastAdcVpp, lastBlockRms);
-  if (decodedNow > 0 || isTest) {
+                job->decoded, job->apDecodes, (unsigned long)job->durationMs, (unsigned long)job->syncMs, (unsigned long)(job->ldpcUs / 1000), (unsigned long)(job->ldpcMaxUs / 1000), job->numTried, job->numCandidates, job->topScore, job->topFreqHz,
+                job->minLdpcErr, job->bestErrFreqHz, job->bestErrDt, job->bestErrScore, job->numBlocks, (unsigned long)adcDroppedBlocks, lastAdcVpp, lastBlockRms);
+  if (job->decoded > 0 || isTest) {
     ft8AddLog("[INFO] %s decode done: %d messages (%lu ms, %d blocks)",
-              isTest ? "TEST" : "LIVE", decodedNow, (unsigned long)ft8LastDurationMs, mon->wf.num_blocks);
+              isTest ? "TEST" : "LIVE", job->decoded, (unsigned long)job->durationMs, job->numBlocks);
   }
+}
+
+// Decode here and now, blocking the caller
+static int ft8DecodeFromMonitor(monitor_t *mon, bool isTest) {
+  Ft8Job job;
+  if (!ft8PrepareJob(&job, mon, isTest)) return 0;
+
+  ft8IsDecoding = true;
+  ft8Compute(&job, ft8ApplyResult);
+  ft8FinishJob(&job);
 
   // Discard ADC blocks queued during the decode (tail of this slot, not needed any more)
   adcReadBlock = adcWriteBlock;
 
-  return decodedNow;
+  return job.decoded;
 }
+
+#ifdef BOARD_V3S
+// Live decodes run in a low priority task on core 0, so the UI on core 1 never waits for them. The main
+// loop owns the job while the state is idle or done, the task while it is running.
+enum { DEC_IDLE, DEC_RUNNING, DEC_DONE };
+static volatile uint8_t decState = DEC_IDLE;
+static Ft8Job decJob;
+static Ft8Result decResults[FT8_JOB_RESULTS];
+
+static void ft8StoreResult(const Ft8Job *job, const Ft8Result *res) {
+  if (job->decoded <= FT8_JOB_RESULTS) decResults[job->decoded - 1] = *res;
+}
+
+static void ft8DecodeTask(void *) {
+  for (;;) {
+    ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    ft8Compute(&decJob, ft8StoreResult);
+    __atomic_store_n(&decState, DEC_DONE, __ATOMIC_RELEASE);
+  }
+}
+
+static bool ft8DecoderBusy(const monitor_t *mon) {
+  return __atomic_load_n(&decState, __ATOMIC_ACQUIRE) == DEC_RUNNING && decJob.mon == mon;
+}
+
+// Apply the results of a finished background decode. True when there are new messages or the
+// "decoding" mark has to go.
+static bool ft8CollectDecode() {
+  if (__atomic_load_n(&decState, __ATOMIC_ACQUIRE) != DEC_DONE) return false;
+  int n = min(decJob.decoded, FT8_JOB_RESULTS);
+  for (int i = 0; i < n; i++) ft8ApplyResult(&decJob, &decResults[i]);
+  ft8FinishJob(&decJob);
+  decState = DEC_IDLE;
+  return true;
+}
+
+static void ft8AbortDecode() {
+  if (decState == DEC_IDLE) return;
+  decAbort = true;
+  for (int i = 0; i < 2000 && __atomic_load_n(&decState, __ATOMIC_ACQUIRE) == DEC_RUNNING; i++) delay(1);
+  decAbort = false;
+  if (decState != DEC_DONE) return;
+  decState = DEC_IDLE;     // the results belong to the old setting: drop them
+  ft8IsDecoding = false;
+}
+
+// Start a live decode; its messages arrive later through ft8CollectDecode()
+static int ft8LiveDecode(monitor_t *mon) {
+  if (!decTaskHandle) return ft8DecodeFromMonitor(mon, false);
+  if (decState != DEC_IDLE || !ft8PrepareJob(&decJob, mon, false)) return 0;
+  decJob.background = true;
+  ft8IsDecoding = true;
+  __atomic_store_n(&decState, DEC_RUNNING, __ATOMIC_RELEASE);
+  xTaskNotifyGive(decTaskHandle);
+  return 0;
+}
+#else
+static bool ft8DecoderBusy(const monitor_t *) { return false; }
+static bool ft8CollectDecode() { return false; }
+static void ft8AbortDecode() {}
+static int ft8LiveDecode(monitor_t *mon) { return ft8DecodeFromMonitor(mon, false); }
+#endif
 
 static volatile bool g_webTestDecodePending = false;
 static volatile bool g_webRedrawPending = false;
@@ -1102,7 +1222,7 @@ static bool ft4Feed(const float *frame, uint32_t slot, uint16_t blockIndex) {
   static uint32_t curHalf = 0xFFFFFFFF, nextPos = 0;
   static int fill = 0;
   static bool usable = false, decoded = false;
-  if (!ft4Mon.wf.mag) return false;
+  if (!ft4Mon.wf.mag || ft8DecoderBusy(&ft4Mon)) return false;
   for (int i = 0; i < FT8_BLOCK_SAMPLES; i++) {
     uint32_t n = (uint32_t)blockIndex * FT8_BLOCK_SAMPLES + i;
     if (n >= 2 * FT4_SLOT_SAMPLES) break;
@@ -1126,7 +1246,7 @@ static bool ft4Feed(const float *frame, uint32_t slot, uint16_t blockIndex) {
   }
   if (!usable || decoded || ft4Mon.wf.num_blocks < FT4_DECODE_BLOCKS) return false;
   decoded = true;
-  ft8DecodeFromMonitor(&ft4Mon, false);
+  ft8LiveDecode(&ft4Mon);
   return true;
 }
 #endif
@@ -1135,7 +1255,7 @@ bool ft8TickWaterfall() {
   if (!monInitialized) ft8Init();
   webAudioService();
 
-  bool needRedraw = false;
+  bool needRedraw = ft8CollectDecode();
   if (g_webRedrawPending) {
     g_webRedrawPending = false;
     needRedraw = true;
@@ -1164,6 +1284,7 @@ bool ft8TickWaterfall() {
     uint16_t blkIndex = adcBlockIndex[rBuf];
 #endif
     if (blkSlot != monSlotId) {
+      if (ft8DecoderBusy(&liveMon)) break;   // the block waits in the ring until the last slot is decoded
       // Reload at most once per 4 slots: a reload resets the SI4732 volume, so reloading every slot kept the ADC level low.
       // GPIO34 normally sits only ~30..90 counts above the ADC floor, so only a dead input (mean ~0) counts as lost bias;
       // the ~1.7 s I2C patch load stalls this loop and leaves a gap in the slot's blocks.
@@ -1264,6 +1385,11 @@ bool ft8TickWaterfall() {
       monitor_reset(&liveMon);
     }
 
+#if HAS_FT4
+    // Before the FT8 waterfall: monitor_process() overwrites the frame with its FFT
+    if (ft4Mode && ft4Feed(dspFrame, blkSlot, blkIndex)) needRedraw = true;
+#endif
+
     // Feed live 960-sample frame into FT8 STFT waterfall if slot hasn't finished yet
     if ((!slotDecoded || webAudBorrowed) && liveMon.wf.num_blocks < liveMon.wf.max_blocks) {
       int blockIdx = liveMon.wf.num_blocks;
@@ -1274,18 +1400,14 @@ bool ft8TickWaterfall() {
         needRedraw = true;
       }
     }
-#if HAS_FT4
-    // After the FT8 waterfall: an FT4 decode reuses the dspFrame memory
-    if (ft4Mode && ft4Feed(dspFrame, blkSlot, blkIndex)) needRedraw = true;
-#endif
   }
 
   // Trigger live FT8 LDPC decoding at 84 blocks (13.44s) so the ~1.07s decode finishes at ~14.51s (before :00.0s of next slot)
   if (digActive && !ft4Mode && !slotDecoded && !webAudBorrowed) {
     if (liveMon.wf.num_blocks >= 84 || ((slotSec == 13 && subMs >= 440 || slotSec >= 14) && liveMon.wf.num_blocks >= 55)) {
       slotDecoded = true;
-      int cnt = ft8DecodeFromMonitor(&liveMon, false);
-      if (cnt > 0) {
+      int cnt = ft8LiveDecode(&liveMon);
+      if (cnt > 0 || ft8IsDecoding) {
         needRedraw = true;
       }
       ft8TxSlotDone();
@@ -1301,6 +1423,7 @@ bool ft8TickWaterfall() {
 
 void ft8RunTestDecode() {
   if (!monInitialized) ft8Init();
+  ft8AbortDecode();
 
   Serial.println("\r\n[FT8] Starting DSP decode (6000Hz, 93 blocks)...");
   ft8AddLog("[INFO] Decoding the WebSDR test vector (15s)...");
@@ -1333,6 +1456,7 @@ void ft8RunTestDecode() {
 
 void ft8ForceLiveDecode() {
   if (!monInitialized) return;
+  ft8AbortDecode();
   if (liveMon.wf.num_blocks >= 20) {
     ft8DecodeFromMonitor(&liveMon, false);
   }
@@ -1348,6 +1472,7 @@ uint8_t ft8GetViewMode() {
 
 void ft8SetDigitalMode(uint8_t digMode) {
   if (digMode > 2) digMode = FT8_DIG_OFF;
+  ft8AbortDecode();
   // FT8/FT4 run the SI4732 loud for the ADC, so silence the speaker when entering them and restore it when leaving
   if (digMode != ft8DigitalMode) ft8SpeakerMuted = (digMode != FT8_DIG_OFF);
   if (ft8DigitalMode == FT8_DIG_OFF && digMode != FT8_DIG_OFF) ft8ViewMode = FT8_VIEW_LOG;
