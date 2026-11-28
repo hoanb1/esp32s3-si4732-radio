@@ -69,6 +69,7 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 * **Brightness** - Display brightness level (10...255). The minimal one draws about 80mA of the battery power, the default one about 100mA, the max level about 120mA.
 * **Calibration** - SSB calibration offset (-2000...2000, per mode/band).
 * **Cal/PPM** - Receiver crystal error in 0.1 ppm steps (-1500...1500, + = receiver tunes high). Applied to AM and SSB tuning, so the dial frequency used for FT8/FT4 and PSK Reporter spots is corrected; FM is not changed. Also on the web page under Receiver.
+* **Auto Cal** - Sets **Cal/PPM** from a reference carrier. Choose 5, 10 or 15 MHz (time signal stations) or **Current** (the tuned AM or SSB frequency) and click. Click again to stop while it measures. When it finishes, choose **Save** or **Cancel**; the radio then returns to the previous frequency. It needs a clean carrier close to the dial frequency. Also on the web page.
 * **RDS** - Radio Data System options: PS - radio station name, CT - time, RT - text, PTY - genre, ALL (EU/US) - everything. Note that the time can be transmitted either in UTC or in local timezone, as well as be completely bogus. The clock is synchronized only once, so you can pick the right time source (switch the receiver power off and on to resync it again).
 * **UTC Offset** - Affects the displayed time, whether it was received via RDS or NTP.
 * **FM Region** - FM de-emphasis time constant by region (50µs for EU/JP/AU and 70µs for the US).
@@ -107,7 +108,7 @@ Initial configuration:
 * Enable the **AP Only** mode (the receiver will briefly display its 10.1.1.1 IP address).
 * Connect to the `ATS-Mini` access point from your phone or computer. There is no internet connection available on this access point. When connecting from a phone, it might be necessary to switch off the mobile data connection and any VPN/firewall software.
 * Open a browser and visit the following URL: <http://10.1.1.1>. The status web page should open. Alternatively, you can try the mDNS address <atsmini.local> in your browser.
-* Click the `Config` link. Here you can configure up to three access points the receiver will try to connect to, add optional login and password to protect the settings page, and set a time zone and other settings.
+* Click the `Config` link. Here you can configure up to three access points the receiver will try to connect to, add optional login and password to protect the settings page, and set a time zone and other settings. Clocks on the LCD and the web page use this time zone (**UTC Offset** in the menu, default UTC+7); FT8 timing and PSK Reporter stay in UTC.
 * After that, switch the Wi-Fi mode to **AP+Connect** or **Connect** (the receiver will briefly show its new dynamic IP address it got from a configured access point).
 * Now connect your phone/computer to the same access point and open the new URL to check whether the receiver connected to the internet.
 
