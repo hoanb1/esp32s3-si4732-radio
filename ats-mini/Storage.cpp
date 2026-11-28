@@ -4,6 +4,7 @@
 #include "Menu.h"
 #include <LittleFS.h>
 #include "nvs_flash.h"
+#include "AutoCal.h"
 
 // Time of inactivity to start writing preferences
 #define STORE_TIME    10000
@@ -26,6 +27,9 @@ void prefsRequestSave(uint32_t what, bool now)
 
 void prefsTickTime()
 {
+  // The radio is borrowed during Auto Cal: save afterwards
+  if(autoCalActive()) return;
+
   // Save configuration if requested
   if(itIsTimeToSave && ((millis() - storeTime) >= STORE_TIME))
   {

@@ -45,7 +45,8 @@
 #define CMD_PSKR      0x2D00 // |
 #define CMD_WIFIMODE  0x2E00 // |
 #define CMD_ABOUT     0x2F00 // |
-#define CMD_PPM       0x3000 //-+
+#define CMD_PPM       0x3000 // |
+#define CMD_AUTOCAL   0x3100 //-+
 
 // UI Layouts
 #define UI_DEFAULT  0
@@ -100,6 +101,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca);
 void doSelectDigit(int16_t enc);
 bool clickHandler(uint16_t cmd, bool shortPress);
 void selectBand(uint8_t idx, bool drawLoadingSSB = true);
+void setBandwidth();
 int getTotalBands();
 int getTotalModes();
 int getTotalMemories();

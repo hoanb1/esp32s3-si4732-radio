@@ -34,6 +34,7 @@ static volatile uint32_t adcDtMax = 0;
 #include <stdarg.h>
 #include <math.h>
 #include <ft8_lib.h>
+#include "AutoCal.h"
 #include <websdr_test1.h>
 
 #define FT8_SAMPLE_RATE     6000
@@ -42,7 +43,6 @@ static volatile uint32_t adcDtMax = 0;
 #define FT8_RS_DOWN         8
 #define FT8_RS_TAPS         96    // taps per polyphase branch (prototype = 288 taps at 48 kHz)
 #define FT8_RAW_RING        2048  // 128 ms of raw 16 kHz samples (the resampler drains it every 4 ms)
-#define FT8_BLOCK_SAMPLES   960   // 160 ms per FT8 symbol @ 6000 Hz
 #define FT8_RING_BLOCKS     4     // 4 x 160 ms = 640 ms ring buffer (absorbs WiFi/I2C jitter without dropping blocks)
 #define FT8_MAX_CANDIDATES  100
 #define FT8_LDPC_ITERATIONS 35
@@ -1150,7 +1150,7 @@ bool ft8TickWaterfall() {
   uint16_t subMs = 0;
   ft8GetCurrentUTC(&h, &m, &s, &subMs);
   uint8_t slotSec = s % 15;
-  bool digActive = (ft8DigitalMode != FT8_DIG_OFF) && (currentMode == USB || currentMode == LSB);
+  bool digActive = ft8DigitalMode != FT8_DIG_OFF && !autoCalActive() && (currentMode == USB || currentMode == LSB);
   bool ft4Mode = HAS_FT4 && digActive && ft8DigitalMode == FT8_DIG_FT4;
 
 
@@ -1246,6 +1246,7 @@ bool ft8TickWaterfall() {
       dspFrame[i] = diff * normScale;
     }
     lastBlockRms = sqrtf(sumSq / (float)FT8_BLOCK_SAMPLES);
+    if (autoCalActive()) autoCalFeed(dspFrame, FT8_BLOCK_SAMPLES, adcBlockCounter[rBuf]);
 
     // Done reading this ring buffer slot
     adcReadBlock = (rBuf + 1) % FT8_RING_BLOCKS;
@@ -1357,7 +1358,7 @@ void ft8SetDigitalMode(uint8_t digMode) {
 }
 
 uint8_t ft8GetDigitalMode() {
-  if (currentMode != USB) return FT8_DIG_OFF;
+  if (currentMode != USB || autoCalActive()) return FT8_DIG_OFF;
   return ft8DigitalMode;
 }
 
@@ -1456,8 +1457,9 @@ int ft8NearestBand(uint32_t khz) {
 // The speaker and GPIO34 share the SI4732 line out: with the speaker on, the user volume wins
 // (decoding is best near ft8AdcVolume); with it off, the ADC level is used.
 void ft8ApplyAudio() {
-  bool digital = ft8GetDigitalMode() != FT8_DIG_OFF;
-  bool speaker = !sleepOn() && !muteOn(MUTE_MAIN) && !muteOn(MUTE_SQUELCH) && !ft8SpeakerMuted;
+  // Auto Cal listens like the decoder does: fixed ADC level, speaker off
+  bool digital = autoCalActive() || ft8GetDigitalMode() != FT8_DIG_OFF;
+  bool speaker = !autoCalActive() && !sleepOn() && !muteOn(MUTE_MAIN) && !muteOn(MUTE_SQUELCH) && !ft8SpeakerMuted;
 
   // The SI4732 keeps producing audio for the ADC whatever the speaker does; MUTE_MAIN/SQUELCH are handled by muteOn().
   // In FT8/FT4 the SI4732 level is fixed for the ADC (at volume <= 36 the audio is below the ADC noise and nothing
@@ -1467,7 +1469,7 @@ void ft8ApplyAudio() {
     rx.digitalOutputSampleRate(DIG_RATE);
     ft8AddLog("[DIG] fmt=%ld rate=%ld mode=%u", (long)rx.getProperty(0x0102), (long)rx.getProperty(0x0104), (unsigned)currentMode);
   }
-  if (!muteOn(MUTE_MAIN) && !muteOn(MUTE_SQUELCH)) {
+  if (autoCalActive() || (!muteOn(MUTE_MAIN) && !muteOn(MUTE_SQUELCH))) {
     rx.setVolume(digital ? ft8AdcVolume : volume);
     rx.setAudioMute(false);
   }

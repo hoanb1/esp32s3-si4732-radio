@@ -5,6 +5,7 @@
 #include "Utils.h"
 #include "Menu.h"
 #include "Draw.h"
+#include "AutoCal.h"
 #include "Layout-FT8.h"
 
 // Full SSB patch for whole SSBRX full download (0x9D29, 15848 bytes)
@@ -179,7 +180,7 @@ bool muteOn(uint8_t mode, int x)
     digitalWrite(AUDIO_MUTE, HIGH);
 #endif
     // FT8/FT4 decode the SI4732 line out on GPIO34, so there only the speaker amplifier is muted
-    if((!isSSB() || mode != MUTE_TEMP) && ft8GetDigitalMode() == FT8_DIG_OFF) {
+    if((!isSSB() || mode != MUTE_TEMP) && ft8GetDigitalMode() == FT8_DIG_OFF && !autoCalActive()) {
       delay(50);
       rx.setAudioMute(true);
     }

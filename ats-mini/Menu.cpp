@@ -8,6 +8,7 @@
 #include "Layout-FT8.h"
 #include "PskReporter.h"
 #include "StationEdit.h"
+#include "AutoCal.h"
 
 //
 // Bands Menu
@@ -141,20 +142,21 @@ static bool menuAvailable(int idx)
 #define MENU_BRIGHTNESS   0
 #define MENU_CALIBRATION  1
 #define MENU_PPM          2
-#define MENU_RDS          3
-#define MENU_UTCOFFSET    4
-#define MENU_FM_REGION    5
-#define MENU_THEME        6
-#define MENU_UI           7
-#define MENU_ZOOM         8
-#define MENU_SCROLL       9
-#define MENU_SLEEP        10
-#define MENU_SLEEPMODE    11
-#define MENU_LOADEIBI     12
-#define MENU_WIFIMODE     13
-#define MENU_STATION      14
-#define MENU_PSKR         15
-#define MENU_ABOUT        16
+#define MENU_AUTOCAL      3
+#define MENU_RDS          4
+#define MENU_UTCOFFSET    5
+#define MENU_FM_REGION    6
+#define MENU_THEME        7
+#define MENU_UI           8
+#define MENU_ZOOM         9
+#define MENU_SCROLL       10
+#define MENU_SLEEP        11
+#define MENU_SLEEPMODE    12
+#define MENU_LOADEIBI     13
+#define MENU_WIFIMODE     14
+#define MENU_STATION      15
+#define MENU_PSKR         16
+#define MENU_ABOUT        17
 
 
 int8_t settingsIdx = MENU_BRIGHTNESS;
@@ -164,6 +166,7 @@ static const char *settings[] =
   "Brightness",
   "Calibration",
   "Cal/PPM",
+  "Auto Cal",
   "RDS",
   "UTC Offset",
   "FM Region",
@@ -474,7 +477,7 @@ const Bandwidth *getCurrentBandwidth()
   return(&bandwidths[currentMode][bands[bandIdx].bandwidthIdx > getLastBandwidth(currentMode) ? defaultBwIdx[currentMode] : bands[bandIdx].bandwidthIdx]);
 }
 
-static void setBandwidth()
+void setBandwidth()
 {
   uint8_t idx = getCurrentBandwidth()->idx;
 
@@ -1038,6 +1041,7 @@ static void clickSettings(int cmd, bool shortPress)
       if(isSSB()) currentCmd = CMD_CAL;
       break;
     case MENU_PPM:        currentCmd = CMD_PPM;       break;
+    case MENU_AUTOCAL:    currentCmd = CMD_AUTOCAL; autoCalMenuOpen(); break;
     case MENU_THEME:      currentCmd = CMD_THEME;     break;
     case MENU_UI:         currentCmd = CMD_UI;        break;
     case MENU_RDS:        currentCmd = CMD_RDS;       break;
@@ -1083,6 +1087,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_BRT:       doBrt(enca);break;
     case CMD_CAL:       doCal(enca);break;
     case CMD_PPM:       doPpm(enca);break;
+    case CMD_AUTOCAL:   autoCalMenuRotate(scrollDirection * enc);break;
     case CMD_THEME:     doTheme(scrollDirection * enc);break;
     case CMD_UI:        doUILayout(scrollDirection * enc);break;
     case CMD_RDS:       doRDSMode(scrollDirection * enc);break;
@@ -1114,6 +1119,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_MEMORY:   clickMemory(memoryIdx, shortPress);break;
     case CMD_WIFIMODE: clickWiFiMode(wifiModeIdx, shortPress);break;
     case CMD_STATION:  stationEditClick();break;
+    case CMD_AUTOCAL:  autoCalMenuClick();break;
     case CMD_VOLUME:   clickVolume(shortPress);break;
     case CMD_SQUELCH:  clickSquelch(shortPress);break;
     case CMD_SEEK:     clickSeek(shortPress);break;
@@ -1609,6 +1615,53 @@ static void drawPpm(int x, int y, int sx)
   spr.drawString("ppm", 40+x+(sx/2), 90+y, 2);
 }
 
+static void drawAutoCal(int x, int y, int sx)
+{
+  AutoCalInfo i = autoCalInfo();
+  if(i.state == AUTOCAL_IDLE)
+  {
+    drawList(settings[MENU_AUTOCAL], autoCalChoiceName, autoCalChoice(), AUTOCAL_CHOICES, NULL, x, y, sx);
+    return;
+  }
+
+  drawCommon(settings[MENU_AUTOCAL], x, y, sx);
+  spr.setTextDatum(MC_DATUM);
+  spr.setTextColor(TH.menu_param);
+  int cx = 40+x+(sx/2);
+  char text[16];
+
+  if(i.state == AUTOCAL_RUNNING)
+  {
+    drawZoomedMenu("Measuring");
+    snprintf(text, sizeof(text), "%u kHz", i.refKhz);
+    spr.drawString(text, cx, 35+y, 2);
+    snprintf(text, sizeof(text), "%d%%", i.progress);
+    spr.drawString(text, cx, 65+y, 4);
+    spr.drawString("Click: stop", cx, 94+y, 2);
+  }
+  else if(i.state == AUTOCAL_FAILED)
+  {
+    drawZoomedMenu("Failed");
+    spr.drawString("Failed", cx, 45+y, 4);
+    spr.drawString(i.error, cx, 75+y, 2);
+    spr.drawString("Click: exit", cx, 96+y, 2);
+  }
+  else
+  {
+    snprintf(text, sizeof(text), "%+.1f", i.newPpm10 / 10.0f);
+    drawZoomedMenu(text);
+    spr.drawString(i.good ? "Good, ppm" : "Fair, ppm", cx, 33+y, 2);
+    spr.drawString(text, cx, 55+y, 4);
+    for(int row = 0 ; row < 2 ; row++)
+    {
+      bool selected = (row == 0) == autoCalSaveSelected();
+      if(selected) spr.fillRoundRect(6+x, 70+y+row*18, 66+sx, 17, 2, TH.menu_hl_bg);
+      spr.setTextColor(selected ? TH.menu_hl_text : TH.menu_item);
+      spr.drawString(row == 0 ? "Save" : "Cancel", cx, 79+y+row*18, 2);
+    }
+  }
+}
+
 static void drawCal(int x, int y, int sx)
 {
   drawCommon(settings[MENU_CALIBRATION], x, y, sx);
@@ -1812,6 +1865,7 @@ void drawSideBar(uint16_t cmd, int x, int y, int sx)
     case CMD_SOFTMUTE:  drawSoftMuteMaxAtt(x, y, sx);break;
     case CMD_CAL:       drawCal(x, y, sx);       break;
     case CMD_PPM:       drawPpm(x, y, sx);       break;
+    case CMD_AUTOCAL:   drawAutoCal(x, y, sx);   break;
     case CMD_AVC:       drawAvc(x, y, sx);       break;
     case CMD_FM_REGION: drawFmRegion(x, y, sx);  break;
     case CMD_BRT:       drawBrt(x, y, sx);       break;

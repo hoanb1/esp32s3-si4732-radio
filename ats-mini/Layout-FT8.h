@@ -4,6 +4,8 @@
 #include "Common.h"
 #include <Arduino.h>
 
+#define FT8_BLOCK_SAMPLES   960   // 160 ms per FT8 symbol @ 6000 Hz
+
 // LCD View Modes in FT8 Layout
 #define FT8_VIEW_SPLIT      0
 #define FT8_VIEW_WATERFALL  1

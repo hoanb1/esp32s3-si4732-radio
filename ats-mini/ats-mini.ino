@@ -19,6 +19,7 @@
 #include "StationEdit.h"
 #include "Layout-FT8.h"
 #include "esp_bt.h"
+#include "AutoCal.h"
 
 SET_LOOP_TASK_STACK_SIZE(6144);
 
@@ -1079,7 +1080,7 @@ void loop()
   if((currentTime - elapsedCommand) > ELAPSED_COMMAND)
   {
     // if(getCpuFrequencyMhz()!=80) setCpuFrequencyMhz(80);
-    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_STATION)
+    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_STATION && currentCmd != CMD_AUTOCAL)
     {
       currentCmd = CMD_NONE;
       needRedraw = true;
@@ -1098,6 +1099,7 @@ void loop()
 
   // Tick real-time FT8 ADC waterfall & automatic 15s slot decoder
   needRedraw |= ft8TickWaterfall();
+  needRedraw |= autoCalTick();
 
   if((currentTime - elapsedRSSI) > MIN_ELAPSED_RSSI_TIME)
   {

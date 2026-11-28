@@ -11,6 +11,7 @@
 #include "Options.h"
 #include "WebUI.h"
 #include "WorldMap.h"
+#include "AutoCal.h"
 
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -777,6 +778,17 @@ static void runControlAction(const ControlRequest &cr)
         volume = (uint8_t)v;
         ft8ApplyAudio();
         prefsRequestSave(SAVE_SETTINGS);
+      }
+    } else if (action == "autocal") {
+      // op=start&ref=<kHz>|current, op=save, op=cancel; progress and result at /api/autocal
+      String op = getParamStr("op");
+      if (op == "save") autoCalSave();
+      else if (op == "cancel") autoCalCancel();
+      else if (op == "start") {
+        String ref = getParamStr("ref");
+        long khz = ref.toInt();
+        if (ref == "current") autoCalStart(0);
+        else if (khz > 0 && khz <= 30000) autoCalStart((uint16_t)khz);
       }
     } else if (action == "rx_ppm") {
       // Same as serial J: SI4732 crystal correction in 0.1 ppm, saved to NVS, then the tune is recomputed
@@ -1726,6 +1738,13 @@ static void webInit()
       if (!ntpIsAvailable()) ft8SetEpochTime(ep, ms);
     }
     request->send(200, "application/json", "{\"ok\":true}");
+  });
+
+  // /api/autocal - Auto Cal progress and result (started via /api/control?action=autocal)
+  server.on("/api/autocal", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    char json[256];
+    autoCalStatusJson(json, sizeof(json));
+    request->send(200, "application/json", json);
   });
 
   // /api/control - Radio & FT8 control actions
