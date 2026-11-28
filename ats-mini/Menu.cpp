@@ -193,8 +193,8 @@ static bool settingsAvailable(int idx)
   }
 }
 
-// Every band is always selectable: changeBand() adjusts the mode to suit the band
-static bool bandAvailable(int idx) { return(true); }
+// For lists with nothing to hide, such as bands: changeBand() adjusts the mode
+static bool allAvailable(int idx) { return(true); }
 
 // Index of the |enc|-th available item from idx in direction of enc, wrapping around;
 // enc = 0 moves to the nearest available item if idx itself is unavailable
@@ -1359,7 +1359,7 @@ static void drawScan(int x, int y, int sx)
 
 static void drawBand(int x, int y, int sx)
 {
-  drawList(menu[MENU_BAND], bandName, bandIdx, getTotalBands(), bandAvailable, x, y, sx);
+  drawList(menu[MENU_BAND], bandName, bandIdx, getTotalBands(), allAvailable, x, y, sx);
 }
 
 static void drawBandwidth(int x, int y, int sx)
@@ -1650,7 +1650,7 @@ static void drawAutoCal(int x, int y, int sx)
   AutoCalInfo i = autoCalInfo();
   if(i.state == AUTOCAL_IDLE)
   {
-    drawList(settings[MENU_AUTOCAL], autoCalChoiceName, autoCalChoice(), AUTOCAL_CHOICES, NULL, x, y, sx);
+    drawList(settings[MENU_AUTOCAL], autoCalChoiceName, autoCalChoice(), AUTOCAL_CHOICES, allAvailable, x, y, sx);
     return;
   }
 
