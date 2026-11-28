@@ -561,8 +561,8 @@ bool updateBFO(int newBFO, bool wrap)
 
     // Re-apply to remove noise
     doAgc(0);
-    // Update current frequency
-    currentFrequency = rxGetFrequency();
+    // Not read back from the chip: it reports the old frequency until the tune completes
+    currentFrequency = newFreq;
   }
 
   // Update current BFO
@@ -595,8 +595,8 @@ bool updateFrequency(int newFreq, bool wrap)
   // Set new frequency
   rxSetFrequency(newFreq);
 
-  // Update current frequency
-  currentFrequency = rxGetFrequency();
+  // Not read back from the chip: it reports the old frequency until the tune completes
+  currentFrequency = newFreq;
 
   // Clear BFO, if present; the ppm correction depends on frequency so re-apply it either way
   if(currentBFO) updateBFO(0, true);
