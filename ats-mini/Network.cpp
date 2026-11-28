@@ -1793,6 +1793,8 @@ static void webInit()
           buffer[written++] = ((index - hdrSize) & 1) ? (px >> 8) : (px & 0xFF);
           index++;
         }
+        // The length is known, so the filler is not called again after the last byte
+        if (index >= fileSize) screenshotDone();
         return written;
       }
     );
