@@ -68,6 +68,7 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 
 * **Brightness** - Display brightness level (10...255). The minimal one draws about 80mA of the battery power, the default one about 100mA, the max level about 120mA.
 * **Calibration** - SSB calibration offset (-2000...2000, per mode/band).
+* **Cal/PPM** - Receiver crystal error in 0.1 ppm steps (-1500...1500, + = receiver tunes high). Applied to AM and SSB tuning, so the dial frequency used for FT8/FT4 and PSK Reporter spots is corrected; FM is not changed. Also on the web page under Receiver.
 * **RDS** - Radio Data System options: PS - radio station name, CT - time, RT - text, PTY - genre, ALL (EU/US) - everything. Note that the time can be transmitted either in UTC or in local timezone, as well as be completely bogus. The clock is synchronized only once, so you can pick the right time source (switch the receiver power off and on to resync it again).
 * **UTC Offset** - Affects the displayed time, whether it was received via RDS or NTP.
 * **FM Region** - FM de-emphasis time constant by region (50µs for EU/JP/AU and 70µs for the US).
@@ -79,6 +80,8 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 * **Sleep Mode** - Locked - lock the encoder rotation during sleep; Unlocked - allow tuning the frequency in sleep mode; CPU Sleep - the maximum power saving mode. With the display being on, default brightness, and Wi-Fi the power consumption is about 170mA, without Wi-Fi 100mA, Locked/Unlocked modes draw about 70mA, CPU sleep mode draws about 40mA.
 * **Load EiBi** - download the EiBi [schedule](#schedule) (requires Wi-Fi internet connection).
 * **Wi-Fi** - Wi-Fi mode: Off (default), Access Point, Access Point + Connect, Connect, Sync Only. More details on that below.
+* **Station** - Callsign, grid locator and antenna text, entered with the encoder: rotate to pick a character, press to advance (`~` ends the text), long press to save. A second long press on an invalid entry discards it. The same values are on the web page.
+* **PSK Report** - Send FT8/FT4 decodes to [PSK Reporter](https://pskreporter.info) about every 5 minutes (off by default). Needs Wi-Fi, a callsign and a grid locator. Your callsign, locator and antenna text become public.
 * **About** - Informational screens (Help, Authors, System).
 
 ## Wi-Fi

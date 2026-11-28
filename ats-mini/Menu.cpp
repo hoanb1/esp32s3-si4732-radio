@@ -140,20 +140,21 @@ static bool menuAvailable(int idx)
 
 #define MENU_BRIGHTNESS   0
 #define MENU_CALIBRATION  1
-#define MENU_RDS          2
-#define MENU_UTCOFFSET    3
-#define MENU_FM_REGION    4
-#define MENU_THEME        5
-#define MENU_UI           6
-#define MENU_ZOOM         7
-#define MENU_SCROLL       8
-#define MENU_SLEEP        9
-#define MENU_SLEEPMODE    10
-#define MENU_LOADEIBI     11
-#define MENU_WIFIMODE     12
-#define MENU_STATION      13
-#define MENU_PSKR         14
-#define MENU_ABOUT        15
+#define MENU_PPM          2
+#define MENU_RDS          3
+#define MENU_UTCOFFSET    4
+#define MENU_FM_REGION    5
+#define MENU_THEME        6
+#define MENU_UI           7
+#define MENU_ZOOM         8
+#define MENU_SCROLL       9
+#define MENU_SLEEP        10
+#define MENU_SLEEPMODE    11
+#define MENU_LOADEIBI     12
+#define MENU_WIFIMODE     13
+#define MENU_STATION      14
+#define MENU_PSKR         15
+#define MENU_ABOUT        16
 
 
 int8_t settingsIdx = MENU_BRIGHTNESS;
@@ -162,6 +163,7 @@ static const char *settings[] =
 {
   "Brightness",
   "Calibration",
+  "Cal/PPM",
   "RDS",
   "UTC Offset",
   "FM Region",
@@ -633,6 +635,15 @@ void doCal(int16_t enc)
   if(isSSB()) updateBFO(currentBFO, true);
 }
 
+// Crystal correction in 0.1 ppm steps, applied while turning; loop() saves it after leaving the menu
+static void doPpm(int16_t enc)
+{
+  ssbPpmCal10 = clamp_range(ssbPpmCal10, enc, -15000, 15000);
+  ssbPpmDirty = true;
+  if(currentMode != FM) rxSetFrequency(currentFrequency);
+  if(isSSB()) applySSBBfo();
+}
+
 void doBrt(int16_t enc)
 {
   currentBrt = clamp_range(currentBrt, 5*enc, 10, 255);
@@ -1026,6 +1037,7 @@ static void clickSettings(int cmd, bool shortPress)
     case MENU_CALIBRATION:
       if(isSSB()) currentCmd = CMD_CAL;
       break;
+    case MENU_PPM:        currentCmd = CMD_PPM;       break;
     case MENU_THEME:      currentCmd = CMD_THEME;     break;
     case MENU_UI:         currentCmd = CMD_UI;        break;
     case MENU_RDS:        currentCmd = CMD_RDS;       break;
@@ -1070,6 +1082,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_SETTINGS:  doSettings(scrollDirection * enc);break;
     case CMD_BRT:       doBrt(enca);break;
     case CMD_CAL:       doCal(enca);break;
+    case CMD_PPM:       doPpm(enca);break;
     case CMD_THEME:     doTheme(scrollDirection * enc);break;
     case CMD_UI:        doUILayout(scrollDirection * enc);break;
     case CMD_RDS:       doRDSMode(scrollDirection * enc);break;
@@ -1582,6 +1595,20 @@ static void drawSoftMuteMaxAtt(int x, int y, int sx)
   spr.drawString("dB", 40+x+(sx/2), 90+y, 4);
 }
 
+static void drawPpm(int x, int y, int sx)
+{
+  drawCommon(settings[MENU_PPM], x, y, sx);
+  drawZoomedMenu(settings[MENU_PPM]);
+  spr.setTextDatum(MC_DATUM);
+
+  char value[12];
+  snprintf(value, sizeof(value), "%+.1f", ssbPpmCal10 / 10.0f);
+  spr.setTextColor(TH.menu_param);
+  spr.drawString(currentMode == FM ? "Not FM" : "AM/SSB", 40+x+(sx/2), 35+y, 2);
+  spr.drawString(value, 40+x+(sx/2), 65+y, 4);
+  spr.drawString("ppm", 40+x+(sx/2), 90+y, 2);
+}
+
 static void drawCal(int x, int y, int sx)
 {
   drawCommon(settings[MENU_CALIBRATION], x, y, sx);
@@ -1784,6 +1811,7 @@ void drawSideBar(uint16_t cmd, int x, int y, int sx)
     case CMD_AGC:       drawAgc(x, y, sx);       break;
     case CMD_SOFTMUTE:  drawSoftMuteMaxAtt(x, y, sx);break;
     case CMD_CAL:       drawCal(x, y, sx);       break;
+    case CMD_PPM:       drawPpm(x, y, sx);       break;
     case CMD_AVC:       drawAvc(x, y, sx);       break;
     case CMD_FM_REGION: drawFmRegion(x, y, sx);  break;
     case CMD_BRT:       drawBrt(x, y, sx);       break;

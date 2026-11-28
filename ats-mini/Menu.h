@@ -44,7 +44,8 @@
 #define CMD_STATION   0x2C00 // |
 #define CMD_PSKR      0x2D00 // |
 #define CMD_WIFIMODE  0x2E00 // |
-#define CMD_ABOUT     0x2F00 //-+
+#define CMD_ABOUT     0x2F00 // |
+#define CMD_PPM       0x3000 //-+
 
 // UI Layouts
 #define UI_DEFAULT  0

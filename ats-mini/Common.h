@@ -189,6 +189,7 @@ void netInit(uint8_t netMode, bool showStatus = true);
 void netStop();
 bool ntpIsAvailable();
 extern int16_t ssbPpmCal10;
+extern bool ssbPpmDirty;
 void applySSBBfo();
 void rxSetFrequency(uint16_t khz);
 uint16_t rxGetFrequency();

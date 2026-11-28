@@ -410,7 +410,7 @@ main{padding:6px;gap:6px}
       <button onclick="sendCtrl('bfo_reset')">Reset BFO</button>
       <button onclick="sendCtrl('save_cal')" title="Store the current BFO offset as this band's calibration">Save BFO as band cal</button>
       <span class="note">Cal <b id="calVal" class="mono">0 Hz</b></span></div>
-    <div class="fr"><span class="lb" title="SI4732 crystal correction (same as serial J)">RX crystal</span><input type="number" id="rxPpm" step="0.1" min="-1500" max="1500"> ppm <button onclick="sendCtrl('rx_ppm',{val:$('rxPpm').value})">Set</button></div>
+    <div class="fr"><span class="lb" title="Receiver crystal correction for AM and SSB, + = receiver tunes high">Cal/PPM</span><input type="number" id="rxPpm" step="0.1" min="-1500" max="1500"> ppm <button onclick="sendCtrl('rx_ppm',{val:$('rxPpm').value})">Set</button></div>
     <div class="fr"><span class="lb">Audio from Si4732</span>
       <select id="audIn" class="f1" onchange="setAudIn(this.value)"><option value="0" id="audAna">Analog – line out → ADC GPIO34</option><option value="1" id="audDig">Digital – I2S (DCLK 19, DFS 22, DOUT → 34)</option></select></div>
     <div class="fr"><span class="lb"></span><span id="audInMsg" class="f1" style="font-size:12px;opacity:.7"></span></div>
