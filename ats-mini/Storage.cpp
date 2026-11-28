@@ -16,6 +16,10 @@ static uint32_t itIsTimeToSave = 0;       // Preferences to save, or 0 for none
 static bool savingPrefsFlag    = false;   // TRUE: Saving preferences
 static uint32_t storeTime      = millis();
 
+// A deferred save in progress: what is left to write and the next band or memory to write
+static uint32_t writing = 0;
+static int writeIdx     = 0;
+
 // To store any change to preferences, we need at least STORE_TIME
 // milliseconds of inactivity.
 void prefsRequestSave(uint32_t what, bool now)
@@ -25,18 +29,67 @@ void prefsRequestSave(uint32_t what, bool now)
   itIsTimeToSave |= what;
 }
 
+static void prefsSaveStep();
+
 void prefsTickTime()
 {
   // The radio is borrowed during Auto Cal: save afterwards
   if(autoCalActive()) return;
 
   // Save configuration if requested
-  if(itIsTimeToSave && ((millis() - storeTime) >= STORE_TIME))
+  if(!writing && itIsTimeToSave && ((millis() - storeTime) >= STORE_TIME))
   {
-    prefsSave(itIsTimeToSave);
+    writing = itIsTimeToSave;
+    writeIdx = 0;
     storeTime = millis();
     itIsTimeToSave = 0;
   }
+
+  if(writing) prefsSaveStep();
+}
+
+// Write one piece of a deferred save per main loop pass: writing everything at once stalls the
+// user interface for up to 600 ms
+static void prefsSaveStep()
+{
+  if(writing & SAVE_SETTINGS)
+  {
+    prefsSave(SAVE_SETTINGS);
+    writing &= ~SAVE_SETTINGS;
+  }
+  else if(writing & SAVE_BANDS)
+  {
+    prefs.begin("bands", false, STORAGE_PARTITION);
+    if(!writeIdx) prefs.putUChar("Version", VER_BANDS);
+    prefsSaveBand(writeIdx++, false);
+    prefs.end();
+    if(writeIdx >= getTotalBands())
+    {
+      writing &= ~(SAVE_BANDS | SAVE_CUR_BAND);
+      writeIdx = 0;
+    }
+  }
+  else if(writing & SAVE_CUR_BAND)
+  {
+    prefsSave(SAVE_CUR_BAND);
+    writing &= ~SAVE_CUR_BAND;
+  }
+  else if(writing & SAVE_MEMORIES)
+  {
+    prefs.begin("memories", false, STORAGE_PARTITION);
+    if(!writeIdx) prefs.putUChar("Version", VER_MEMORIES);
+    prefsSaveMemory(writeIdx++, false);
+    prefs.end();
+    if(writeIdx >= getTotalMemories())
+    {
+      writing &= ~SAVE_MEMORIES;
+      writeIdx = 0;
+    }
+  }
+  else
+    writing = 0;
+
+  savingPrefsFlag = true;
 }
 
 // Return true if preferences have been written
