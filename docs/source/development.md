@@ -29,7 +29,7 @@ arduino-cli lib update-index
 For the V3S board (ESP32-S3), build through the Makefile, which also selects the partition table with two firmware slots needed for updates over Wi-Fi:
 
 ```shell
-PROFILE=v3s PORT=/dev/ttyACM0 make upload
+PROFILE=v3s PORT=/dev/ttyACM0 make -C ats-mini upload
 ```
 
 A plain `arduino-cli compile --profile v3s` still produces working firmware, but with the old single-slot table, so it cannot be updated over Wi-Fi.

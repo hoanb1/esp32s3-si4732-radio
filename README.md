@@ -9,7 +9,7 @@ A fork of the ATS Mini firmware for SI4732 receivers, with FT8/FT4 decoding and 
 | `v3s` | ESP32-S3 N16R8 (8 MB PSRAM, 16 MB flash) | receive only |
 | `classic` | ESP32-WROOM, 4 MB flash | receive, plus FT8/WSPR transmit with an external Si5351, PA, filter and relay (amateur licence required) |
 
-Wiring is defined in [`ats-mini/Board.h`](ats-mini/Board.h). Build with `arduino-cli compile --profile <profile> ats-mini`; for `v3s` use `PROFILE=v3s make build`, which also selects the partition table needed for updates over Wi-Fi.
+Wiring is defined in [`ats-mini/Board.h`](ats-mini/Board.h). Build with `arduino-cli compile --profile <profile> ats-mini`; for `v3s` use `PROFILE=v3s make -C ats-mini build`, which also selects the partition table needed for updates over Wi-Fi.
 
 Based on the following sources:
 
