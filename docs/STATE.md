@@ -1,18 +1,37 @@
-# STATE (2026-11-28)
+# STATE (2026-11-29)
 
-ESP32 + SI4732 receiver ("ATS-Mini" firmware fork). Two build profiles (`ats-mini/sketch.yaml`, pins in `ats-mini/Board.h`):
+ESP32 + SI4732 receiver ("ATS-Mini" firmware fork). Latest release: [v2.34](https://github.com/hoanb1/esp32s3-si4732-radio/releases/tag/v2.34) (tag at `3ad4d71`, binaries built by CI).
 
-| Profile | Board | Radio features |
-|---|---|---|
-| `v3s` | ESP32-S3 N16R8 (PSRAM) | receive only, FT8/FT4 decode from analog audio on GPIO11 (ADC2), web UI |
-| `classic` | ESP32-WROOM (no PSRAM) | receive plus FT8/WSPR transmit via Si5351 CLK2 and a relay on GPIO26 |
+Sessions: comms `local_45e5a0c4-745e-4885-b7aa-3a2a8658994b`, PM `local_4007313e-e324-4ec3-87f8-f24c11142071`.
+
+Two build profiles (`ats-mini/sketch.yaml`, pins in `ats-mini/Board.h`):
+
+| Profile | Board | Radio features | Partitions |
+|---|---|---|---|
+| `v3s` | ESP32-S3 N16R8 (PSRAM) | receive only, FT8/FT4 decode from analog audio on GPIO11 (ADC2), web UI and audio, update over Wi-Fi | `partitions_v3s.csv` (two app slots) |
+| `classic` | ESP32-D0WD-V3 (no PSRAM) | receive plus FT8/WSPR transmit via Si5351 CLK2 and a relay on GPIO26 | `partitions.csv` |
 
 Si5351 outputs: CLK0 = optional 32768 Hz reference for the SI4732, CLK2 = transmit.
 
 Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3 webui/build_webui.py`.
 
-## Open
-- Live FT8/FT4 decoding on the V3S board depends on antenna and band; verify after changes to the audio path.
-- `partitions.csv` uses 4 MB of the 16 MB flash on the V3S; V3S SI4732 ppm is not calibrated.
-- Transmit hardware (PA, LPF, relay) and enclosure dimensions are not verified, see `docs/enclosure-wiring.md`.
-- Boot log shows `task_wdt: task not found` messages.
+## Board status
+- **V3S:** needs the wire SI4732 `LOUT` to `IO11` (`docs/source/mods.md`). Tested with a local build of `3ad4d71`: Wi-Fi update, kept settings, bands, sleep/wake, FT8 test recording, web audio and waterfall, remote listen-only guard. The published CI binaries were not flashed.
+- **Classic:** 2.34 builds but was not flashed or run on hardware, including transmit. The board in use was left untouched.
+- **Web access:** no login by default. Requests with proxy or Cloudflare tunnel headers are listen-only; the public view still shows callsign and grid.
+
+## Not verified
+- FT8/FT4 on air, FT4 test recording on 2.34, live PSK Reporter upload.
+- Access point and Wi-Fi setup flows, login-protected paths, Auto Cal save, EiBi load, audio by ear, physical screen and encoder.
+- Update rollback: on an earlier build one clean rollback and one unexplained hang (recovered by USB reset).
+- Transmit hardware (PA, LPF, relay) and enclosure dimensions, see `docs/enclosure-wiring.md`.
+
+## Backlog for v2.35
+- Redesign mockups for the LCD and the web page.
+- LCD updates over DMA.
+- CW, RTTY and PSK31.
+- A 12 kHz listening stream.
+- Despike: revisit the V3S ADC spike filter (`despikeRaw` in `Layout-FT8.cpp`).
+- Deferred refactoring: the largest files (`Network.cpp`, `Layout-FT8.cpp`, `Menu.cpp`, `Ft8Tx.cpp`).
+- Remote web view: stop polling `/api/autocal` (403 every 2 s), hide BFO buttons and other blocked controls.
+- Docs: "Public access" in `manual.md` predates the listen-only guard; `flash.md` and the changelog do not mention keeping settings on the first V3S install (see the v2.34 release notes); fold `changelog/` fragments into `CHANGELOG.md`.
