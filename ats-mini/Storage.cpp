@@ -167,7 +167,7 @@ bool prefsLoadBand(uint8_t idx, bool openPrefs)
 
 //
 // Set the global USB/LSB offsets to the average of the non-zero per-band values stored by older
-// firmware. Runs once; the "SsbCalMig" key marks it done.
+// firmware. The "SsbCalMig" key marks it done; it is only set once the old values have been read.
 //
 void prefsMigrateSsbCal()
 {
@@ -178,22 +178,26 @@ void prefsMigrateSsbCal()
 
   SsbCalAverage usb, lsb;
   prefs.begin("bands", true, STORAGE_PARTITION);
-  if(prefs.getUChar("Version", 0) == VER_BANDS)
+  if(prefs.getUChar("Version", 0) != VER_BANDS)
   {
-    for(int i=0 ; i<getTotalBands() ; i++)
-    {
-      SavedBand value;
-      char name[32];
-      sprintf(name, "Band-%d", i);
-      if(prefs.getBytes(name, &value, sizeof(value)) != sizeof(value)) continue;
-      usb.add(value.usbCal);
-      lsb.add(value.lsbCal);
-    }
+    // Not readable now: leave the offsets alone and try again on the next boot
+    prefs.end();
+    return;
+  }
+  for(int i=0 ; i<getTotalBands() ; i++)
+  {
+    SavedBand value;
+    char name[32];
+    sprintf(name, "Band-%d", i);
+    if(prefs.getBytes(name, &value, sizeof(value)) != sizeof(value)) continue;
+    usb.add(value.usbCal);
+    lsb.add(value.lsbCal);
   }
   prefs.end();
 
-  usbOffsetHz = constrain(usb.value(), -MAX_CAL, MAX_CAL);
-  lsbOffsetHz = constrain(lsb.value(), -MAX_CAL, MAX_CAL);
+  // A late migration must not overwrite offsets the user has set meanwhile
+  if(!usbOffsetHz) usbOffsetHz = constrain(usb.value(), -MAX_CAL, MAX_CAL);
+  if(!lsbOffsetHz) lsbOffsetHz = constrain(lsb.value(), -MAX_CAL, MAX_CAL);
 
   prefs.begin("settings", false, STORAGE_PARTITION);
   prefs.putShort("UsbOfs", usbOffsetHz);

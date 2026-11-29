@@ -1,4 +1,5 @@
 #include "Layout-FT8.h"
+#include "Json.h"
 #include "DigitalFreqs.h"
 #include "Common.h"
 #include "Themes.h"
@@ -296,11 +297,10 @@ String ft8GetLogsJson() {
   bool first = true;
   for (uint32_t seq = head > FT8_MAX_LOGS ? head - FT8_MAX_LOGS : 0; seq != head; seq++) {
     if (!webLogGet(seq, line, sizeof(line))) continue;
-    String s = line;
-    s.replace("\\", "\\\\");
-    s.replace("\"", "\\\"");
     if (!first) out += ",";
-    out += "\"" + s + "\"";
+    out += "\"";
+    jsonEscapeAppend(out, line);
+    out += "\"";
     first = false;
   }
   out += "]";

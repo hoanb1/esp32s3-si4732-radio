@@ -4,7 +4,24 @@
 #include <stddef.h>
 #include <stdint.h>
 
-// Neither helper escapes: both remove what would break a quoted JSON string
+// Append src to out as the inside of a quoted JSON string: " and \ get a backslash, control
+// characters become \u00XX. out is a String or anything else with += for char and const char *.
+template <class S> static inline void jsonEscapeAppend(S &out, const char *src)
+{
+  static const char hex[] = "0123456789abcdef";
+  for(; src && *src; src++) {
+    uint8_t c = (uint8_t)*src;
+    if(c < 0x20) {
+      char u[7] = { '\\', 'u', '0', '0', hex[c >> 4], hex[c & 15], 0 };
+      out += u;
+    } else {
+      if(c == '"' || c == '\\') out += '\\';
+      out += (char)c;
+    }
+  }
+}
+
+// The two helpers below do not escape: both remove what would break a quoted JSON string
 
 // In place: such characters become spaces (the length is kept)
 static inline void jsonBlank(char *s)

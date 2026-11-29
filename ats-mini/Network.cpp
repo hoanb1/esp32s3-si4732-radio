@@ -724,15 +724,16 @@ static bool wifiInitAP()
   return(true);
 }
 
-// Read the saved networks (the "network" preferences must be open)
-static void readWifiSlots(String *ssids, String *passes)
+// Read the saved networks (p must be open on the "network" preferences). Web handlers run in the
+// network task and pass their own object: the global prefs belongs to loop().
+static void readWifiSlots(Preferences &p, String *ssids, String *passes)
 {
   for (int i = 0; i < MAX_WIFI_SLOTS; i++) {
     char kS[16], kP[16];
     snprintf(kS, sizeof(kS), "wifissid%d", i + 1);
     snprintf(kP, sizeof(kP), "wifipass%d", i + 1);
-    ssids[i] = prefs.getString(kS, "");
-    passes[i] = prefs.getString(kP, "");
+    ssids[i] = p.getString(kS, "");
+    passes[i] = p.getString(kP, "");
   }
 }
 
@@ -758,7 +759,7 @@ static bool wifiConnect()
 
   String savedSsid[MAX_WIFI_SLOTS];
   String savedPass[MAX_WIFI_SLOTS];
-  readWifiSlots(savedSsid, savedPass);
+  readWifiSlots(prefs, savedSsid, savedPass);
   prefs.end();
 
   // The default FAST_SCAN joins the first matching AP it hears, which on a mesh is often not the
@@ -1286,7 +1287,9 @@ static void processControlQueue()
 class FlashResponse : public AsyncWebServerResponse
 {
   public:
-    FlashResponse(int code, const char *type, const uint8_t *data, size_t len) : _data(data)
+    // owned: data is a malloc'd per-request copy, freed with the response
+    FlashResponse(int code, const char *type, const uint8_t *data, size_t len, bool owned = false)
+      : _data(data), _owned(owned)
     {
       _code = code;
       _contentType = type;
@@ -1294,7 +1297,11 @@ class FlashResponse : public AsyncWebServerResponse
       addHeader("Connection", "close", false);
       flashRespActive++;
     }
-    ~FlashResponse() { flashRespActive--; }
+    ~FlashResponse()
+    {
+      if (_owned) free((void *)_data);
+      flashRespActive--;
+    }
 
     bool _sourceValid() const override { return true; }
 
@@ -1332,7 +1339,8 @@ class FlashResponse : public AsyncWebServerResponse
         size_t inFlight = _writtenLength - _ackedLength;
         if (inFlight >= FLASH_RESP_MAX_IN_FLIGHT) break;
         if (left > FLASH_RESP_MAX_IN_FLIGHT - inFlight) left = FLASH_RESP_MAX_IN_FLIGHT - inFlight;
-        size_t n = client->add(src, left, _state == RESPONSE_HEADERS ? ASYNC_WRITE_FLAG_COPY : 0);
+        // Heap data is copied as well: lwIP may still hold it when a dropped request frees it
+        size_t n = client->add(src, left, _state == RESPONSE_HEADERS || _owned ? ASYNC_WRITE_FLAG_COPY : 0);
         if (!n) break;
         if (_state == RESPONSE_HEADERS) _headSent += n; else _sentLength += n;
         _writtenLength += n;
@@ -1346,6 +1354,7 @@ class FlashResponse : public AsyncWebServerResponse
 
   private:
     const uint8_t *_data;
+    bool _owned;
     String _head;
     size_t _headSent = 0;
 };
@@ -1818,7 +1827,11 @@ static void webInit()
       memcpy(json + len - 1, tail, sizeof(tail));
       len += sizeof(tail) - 2;
     }
-    AsyncWebServerResponse *response = new FlashResponse(200, "application/json", (const uint8_t *)json, (size_t)len);
+    // json is reused by the next request while this one is still being sent
+    uint8_t *copy = (uint8_t *)malloc((size_t)len);
+    if (!copy) { sendBusy(request); return; }
+    memcpy(copy, json, (size_t)len);
+    AsyncWebServerResponse *response = new FlashResponse(200, "application/json", copy, (size_t)len, true);
     response->addHeader("Cache-Control", "no-store");
     request->send(response);
   });
@@ -2003,20 +2016,21 @@ static void webInit()
 
   // /api/wifi/list - Return all 8 saved WiFi slots + connected SSID
   server.on("/api/wifi/list", HTTP_GET, [] (AsyncWebServerRequest *request) {
-    prefs.begin("network", true, STORAGE_PARTITION);
+    Preferences p;
+    p.begin("network", true, STORAGE_PARTITION);
     String out = "{\"connected_ssid\":\"";
-    if (WiFi.status() == WL_CONNECTED) out += WiFi.SSID();
+    if (WiFi.status() == WL_CONNECTED) jsonEscapeAppend(out, WiFi.SSID().c_str());
     out += "\",\"networks\":[";
     String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
-    readWifiSlots(ssids, passes);
+    readWifiSlots(p, ssids, passes);
     for (int i = 0; i < MAX_WIFI_SLOTS; i++) {
-      String s = ssids[i];
-      s.replace("\"", "\\\"");
       if (i > 0) out += ",";
-      out += "{\"ssid\":\"" + s + "\",\"has_password\":" + (passes[i] != "" ? "true" : "false") + "}";
+      out += "{\"ssid\":\"";
+      jsonEscapeAppend(out, ssids[i].c_str());
+      out += String("\",\"has_password\":") + (passes[i] != "" ? "true" : "false") + "}";
     }
     out += "]}";
-    prefs.end();
+    p.end();
     request->send(200, "application/json", out);
   });
 
@@ -2026,11 +2040,11 @@ static void webInit()
     String out = "[";
     for (int i = 0; i < lastScannedCount; i++) {
       if (i > 0) out += ",";
-      String s = lastScannedAPs[i].ssid;
-      s.replace("\"", "\\\"");
-      char item[128];
-      snprintf(item, sizeof(item), "{\"ssid\":\"%s\",\"rssi\":%d,\"ch\":%d,\"enc\":%s}",
-               s.c_str(), (int)lastScannedAPs[i].rssi, (int)lastScannedAPs[i].ch,
+      out += "{\"ssid\":\"";
+      jsonEscapeAppend(out, lastScannedAPs[i].ssid);
+      char item[64];
+      snprintf(item, sizeof(item), "\",\"rssi\":%d,\"ch\":%d,\"enc\":%s}",
+               (int)lastScannedAPs[i].rssi, (int)lastScannedAPs[i].ch,
                lastScannedAPs[i].enc ? "true" : "false");
       out += item;
     }
@@ -2041,9 +2055,10 @@ static void webInit()
   // /api/wifi/save - Save up to 8 WiFi networks and optionally reconnect immediately
   server.on("/api/wifi/save", HTTP_POST, [] (AsyncWebServerRequest *request) {
     if (!webLoginOk(request)) return request->requestAuthentication();
-    prefs.begin("network", false, STORAGE_PARTITION);
+    Preferences nvs;
+    nvs.begin("network", false, STORAGE_PARTITION);
     String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
-    readWifiSlots(ssids, passes);
+    readWifiSlots(nvs, ssids, passes);
     bool haveSSID = false;
     for (int i = 0; i < MAX_WIFI_SLOTS; i++) {
       char pS[16], pP[16], kS[16], kP[16];
@@ -2054,12 +2069,12 @@ static void webInit()
       if (request->hasParam(pS, true)) {
         String s = request->getParam(pS, true)->value();
         String p = request->hasParam(pP, true) ? request->getParam(pP, true)->value() : "";
-        prefs.putString(kS, s);
-        prefs.putString(kP, wifiPassToSave(ssids, passes, i, s, p));
+        nvs.putString(kS, s);
+        nvs.putString(kP, wifiPassToSave(ssids, passes, i, s, p));
         if (s != "") haveSSID = true;
       }
     }
-    prefs.end();
+    nvs.end();
 
     bool reconnect = request->hasParam("reconnect", true) && request->getParam("reconnect", true)->value() == "1";
     if (reconnect && haveSSID) {
@@ -2099,22 +2114,23 @@ void webSetConfig(AsyncWebServerRequest *request)
 
   if(!webLoginOk(request)) return request->requestAuthentication();
 
-  prefs.begin("network", false, STORAGE_PARTITION);
+  Preferences nvs;
+  nvs.begin("network", false, STORAGE_PARTITION);
 
   if(request->hasParam("username", true) && request->hasParam("password", true))
   {
     loginUsername = request->getParam("username", true)->value();
     String pass = request->getParam("password", true)->value();
     // Blank keeps the stored password; a blank username removes the login
-    if(pass == "" && loginUsername != "") pass = prefs.getString("loginpassword", "");
+    if(pass == "" && loginUsername != "") pass = nvs.getString("loginpassword", "");
     loginPassword = pass;
 
-    prefs.putString("loginusername", loginUsername);
-    prefs.putString("loginpassword", loginPassword);
+    nvs.putString("loginusername", loginUsername);
+    nvs.putString("loginpassword", loginPassword);
   }
 
   String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
-  readWifiSlots(ssids, passes);
+  readWifiSlots(nvs, ssids, passes);
   bool haveSSID = false;
   for(int j=0 ; j<MAX_WIFI_SLOTS ; j++)
   {
@@ -2126,8 +2142,8 @@ void webSetConfig(AsyncWebServerRequest *request)
     {
       String ssid = request->getParam(nameSSID, true)->value();
       String pass = request->getParam(namePASS, true)->value();
-      prefs.putString(nameSSID, ssid);
-      prefs.putString(namePASS, wifiPassToSave(ssids, passes, j, ssid, pass));
+      nvs.putString(nameSSID, ssid);
+      nvs.putString(namePASS, wifiPassToSave(ssids, passes, j, ssid, pass));
       haveSSID |= ssid != "";
     }
   }
@@ -2152,7 +2168,7 @@ void webSetConfig(AsyncWebServerRequest *request)
   zoomMenu        = request->hasParam("zoom", true);
   prefsSave |= SAVE_SETTINGS;
 
-  prefs.end();
+  nvs.end();
 
   prefsRequestSave(prefsSave, true);
   request->redirect("/config");
@@ -2315,10 +2331,11 @@ static const String webMemoryPage()
 
 const String webConfigPage()
 {
-  prefs.begin("network", true, STORAGE_PARTITION);
+  Preferences nvs;
+  nvs.begin("network", true, STORAGE_PARTITION);
   String wifiRows = "";
   String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
-  readWifiSlots(ssids, passes);
+  readWifiSlots(nvs, ssids, passes);
   for (int i = 0; i < MAX_WIFI_SLOTS; i++) {
     char kS[16], kP[16];
     snprintf(kS, sizeof(kS), "wifissid%d", i + 1);
@@ -2327,7 +2344,7 @@ const String webConfigPage()
     wifiRows += "<TR><TD CLASS='LABEL'>SSID</TD><TD>" + webInputField(kS, ssids[i]) + "</TD></TR>";
     wifiRows += "<TR><TD CLASS='LABEL'>Password</TD><TD>" + webPasswordField(kP, passes[i] != "") + "</TD></TR>";
   }
-  prefs.end();
+  nvs.end();
 
   return webPage(
 "<H1>ATS-Mini Multi-WiFi & System Config</H1>"
