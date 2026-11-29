@@ -1,0 +1,1 @@
+- V3S: the radio restarts by itself when it stops responding for two minutes; a new firmware that hangs this way is rolled back.

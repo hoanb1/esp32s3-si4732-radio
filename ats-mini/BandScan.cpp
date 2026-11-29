@@ -12,6 +12,7 @@
 #include "BandScan.h"
 #include "Si5351Ctl.h"
 #include "Button.h"
+#include "Ota.h"
 
 extern ButtonTracker pb1;
 uint32_t consumeEncoderCounts();
@@ -161,6 +162,7 @@ static void scanRange(uint32_t from, uint32_t to)
 // A push on the knob or a stop from the web ends the sweep
 static bool scanAborted(bool &byButton)
 {
+  otaLoopAlive();   // the sweep blocks loop()
   if(pb1.update(digitalRead(ENCODER_PUSH_BUTTON) == LOW, 0).isPressed)
   {
     // Wait for the release, so that loop() does not see a click

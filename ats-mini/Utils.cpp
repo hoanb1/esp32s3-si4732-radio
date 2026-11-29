@@ -10,6 +10,7 @@
 
 // Full SSB patch for whole SSBRX full download (0x9D29, 15848 bytes)
 #include "patch_full.h"
+#include "Ota.h"
 #include <sys/time.h>
 
 extern ButtonTracker pb1;
@@ -284,6 +285,8 @@ bool sleepOn(int x)
       // Unmute squelch
       if(muteOn(MUTE_SQUELCH) && !muteOn(MUTE_MAIN)) muteOn(MUTE_FORCE, false);
 
+      otaLoopPause();   // millis() runs on during light sleep
+
       while(true)
       {
         esp_sleep_enable_ext0_wakeup((gpio_num_t)ENCODER_PUSH_BUTTON, LOW);
@@ -312,6 +315,7 @@ bool sleepOn(int x)
         if(wasLongPressed) break;
 #endif
       }
+      otaLoopAlive();
       // Reenable the pin as well as the display
       rtc_gpio_pullup_dis((gpio_num_t)ENCODER_PUSH_BUTTON);
       rtc_gpio_pulldown_dis((gpio_num_t)ENCODER_PUSH_BUTTON);

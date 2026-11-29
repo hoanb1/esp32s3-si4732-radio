@@ -7,6 +7,7 @@
 #include <WiFi.h>
 #include <Update.h>
 #include <esp_ota_ops.h>
+#include <esp_timer.h>
 #include <hal/wdt_hal.h>
 #include <soc/rtc.h>
 
@@ -22,6 +23,8 @@
 #define OTA_DEADLINE_MS   180000  // pending and still not confirmed: roll back
 #define OTA_HANG_MS       240000  // watchdog for a pending image that stops running
 #define OTA_REBOOT_MS     15000   // watchdog for a restart that hangs while shutting down
+#define LOOP_HANG_MS      120000  // loop() silent this long: restart (longer than any blocking job)
+#define LOOP_CHECK_US     5000000
 #define OTA_IMAGE_MAGIC   0xE9
 #define OTA_CHIP_ESP32S3  9       // chip id at byte 12 of the image header
 #define OTA_DESC_MAGIC    0xABCD5432u // application descriptor at byte 32 (bootloaders have none)
@@ -31,6 +34,7 @@ static AsyncWebServerRequest *otaOwner = NULL;  // the upload being written
 static AsyncWebServerRequest *otaDone = NULL;   // the upload that succeeded
 static volatile uint32_t otaRestartAt = 0;
 static bool otaWebUp = false;
+static volatile uint32_t loopBeatAt = 0;  // 0: not watched (start-up, light sleep)
 
 // Tells the Arduino core not to confirm a new image at start-up: otaTickTime() does it
 extern "C" bool verifyRollbackLater() { return true; }
@@ -58,6 +62,36 @@ static void otaWatchdog(uint32_t ms)
                        WDT_STAGE_ACTION_RESET_RTC);
   wdt_hal_enable(&rtc);
   wdt_hal_write_protect_enable(&rtc);
+}
+
+// Runs in the esp_timer task, so it still works when loop() is stuck. A confirmed
+// firmware restarts; a pending one restarts too, which rolls it back.
+static void loopCheck(void *)
+{
+  uint32_t beat = loopBeatAt;
+  // Signed: loop() may beat between the two reads
+  if (!beat || (int32_t)(millis() - beat) < LOOP_HANG_MS) return;
+  otaWatchdog(OTA_REBOOT_MS);
+  Serial.println("[WDT] loop() hang: restarting");
+  abort();   // the next start reports a panic reset
+}
+
+void otaLoopAlive()
+{
+  static esp_timer_handle_t timer = NULL;
+  loopBeatAt = millis() | 1;
+  if (timer) return;
+
+  esp_timer_create_args_t args = {};
+  args.callback = loopCheck;
+  args.name = "loopwdt";
+  if (esp_timer_create(&args, &timer) == ESP_OK)
+    esp_timer_start_periodic(timer, LOOP_CHECK_US);
+}
+
+void otaLoopPause()
+{
+  loopBeatAt = 0;
 }
 
 void otaBootGuard()

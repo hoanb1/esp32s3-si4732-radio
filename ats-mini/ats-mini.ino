@@ -643,6 +643,8 @@ bool updateFrequency(int newFreq, bool wrap)
 // This function is called by the seek function process.
 bool checkStopSeeking()
 {
+  otaLoopAlive();   // a seek blocks loop()
+
   // Returns true if the user rotates the encoder or triggers a web event
   if(seekStop || webEncDelta != 0 || webBtnEvent != 0) {
     webEncDelta = 0;
@@ -882,6 +884,7 @@ static bool v3sRestSync()
 //
 void loop()
 {
+  otaLoopAlive();
   uint32_t currentTime = millis();
   uint32_t loopStart = micros();
   bool needRedraw = false;

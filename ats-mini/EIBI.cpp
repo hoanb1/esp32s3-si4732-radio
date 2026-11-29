@@ -2,6 +2,7 @@
 #include "Draw.h"
 #include "EIBI.h"
 #include "Button.h"
+#include "Ota.h"
 
 #include <WiFi.h>
 #include <WiFiClient.h>
@@ -396,6 +397,8 @@ bool eibiLoadSchedule()
 
   for(byteCnt = charCnt = lineCnt = 0 ; http.connected() && (totalLen<0 || byteCnt<totalLen) ; )
   {
+    otaLoopAlive();   // a slow download blocks loop()
+
     if(pb1.update(digitalRead(ENCODER_PUSH_BUTTON) == LOW, 0).isPressed)
     {
       // Wait till the button is released, otherwise the main loop will register a click

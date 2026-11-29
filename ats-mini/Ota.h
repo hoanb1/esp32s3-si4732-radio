@@ -13,9 +13,15 @@ void otaRegisterRoutes(AsyncWebServer &server);
 void otaBootGuard();
 // Call from loop(): restarts after an update, confirms or rolls back a newly installed firmware
 void otaTickTime();
+// Loop watchdog: call from loop() and from jobs that block it; no call for 2 minutes restarts
+void otaLoopAlive();
+// Stops the loop watchdog (light sleep) until the next otaLoopAlive()
+void otaLoopPause();
 #else
 inline void otaBootGuard() {}
 inline void otaTickTime() {}
+inline void otaLoopAlive() {}
+inline void otaLoopPause() {}
 #endif
 
 #endif // OTA_H
