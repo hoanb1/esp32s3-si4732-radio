@@ -71,7 +71,7 @@ static const V3sItem v3sSystemItems[] =
 {
   {"Calibration", VI_TARGET, ACT_PAGE, PG_CAL},
   {"FM", VI_RDS, ACT_PAGE, PG_FM},
-  {"Sleep", VI_POWER, ACT_SLEEPNOW, 0},
+  {"Sleep now", VI_POWER, ACT_SLEEPNOW, 0},
   {"About", VI_INFO, ACT_ABOUT, 0},
 };
 static const V3sItem v3sDspItems[] =
@@ -512,6 +512,8 @@ static const char *v3sItemOff(const V3sItem &it)
   bool edit = it.act == ACT_EDIT;
 
   if(it.act == ACT_SCAN) return(digital ? "stop decoder first" : nullptr);
+  // Station seek needs AM or FM; in SSB it would only move one step
+  if(it.act == ACT_SEEK && !digital && isSSB() && seekMode() == SEEK_DEFAULT) return("use Scan");
   if(it.act == ACT_SEEK ||
      (edit && (it.arg == CMD_STEP || it.arg == CMD_BANDWIDTH || it.arg == CMD_AGC || it.arg == CMD_SQUELCH)))
     return(digital ? "decoder on" : nullptr);
@@ -655,6 +657,7 @@ void v3sBack()
   switch(cmd)
   {
     case CMD_ABOUT:    v3sShowPage(PG_SYSTEM); break;
+    case CMD_SEEK:
     case CMD_SCAN:     v3sShowPage(PG_RECEIVER); break;
     case CMD_FREQ:
       if(v3sDigitSel) v3sDigitSel = false;

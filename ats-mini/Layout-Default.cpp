@@ -23,6 +23,12 @@ static void drawSignalRow()
 
   const char *name = getStationName();
   if((uint8_t)*name == 0xFF) name++;
+  // A calling frequency name alone would read as "decoder on"
+  if(ft8GetDigitalMode() == FT8_DIG_OFF)
+  {
+    if(!strcmp(name, "FT8")) name = "FT8 dial";
+    else if(!strcmp(name, "SSTV")) name = "SSTV dial";
+  }
   if(*name) v3sIcon(VI_TOWER13, 83, 94, V3C_TEXT);
   int w = *name ? v3sText(99, 105, name, VF_13X, V3C_TEXT, V3_LEFT, 218) : 0;
   const char *rds = rdsLine();

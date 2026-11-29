@@ -21,6 +21,9 @@ uint32_t consumeEncoderCounts();
 #define TUNE_TIMEOUT_MS    500
 #define REDRAW_MS          300
 #define PEAK_ABOVE_FLOOR     6   // dB
+// SSB/CW: weak HF signals are only a few dB above a floor that often reads 0
+#define PEAK_ABOVE_FLOOR_SSB 2   // dB
+#define SSB_SETTLE_MS       30   // wait before each of the two RSSI reads
 
 static uint8_t scanRssi[BANDSCAN_POINTS];
 static uint8_t scanSnr[BANDSCAN_POINTS];
@@ -91,10 +94,12 @@ static void findPeaks()
 
   // FM stations are wider than one step
   int span = info.mode == FM ? 2 : 1;
+  bool ssb = info.mode == LSB || info.mode == USB;
+  int above = ssb ? PEAK_ABOVE_FLOOR_SSB : PEAK_ABOVE_FLOOR;
   for(int i = 0; i < info.done; i++)
   {
     uint8_t v = scanRssi[i];
-    if(v < floor + PEAK_ABOVE_FLOOR) continue;
+    if(v < floor + above) continue;
 
     bool top = true;
     for(int d = 1; top && d <= span; d++)
@@ -191,7 +196,8 @@ static void scanSweep(bool &byButton)
     rx.setGpio(1, 0, 0);
     rx.setBandwidth(4, 1);    // 1.0 kHz, power line filter on
     rx.setAmSoftMuteMaxAttenuation(0);
-    rx.setAutomaticGainControl(0, 0);
+    rx.setAutomaticGainControl(0, 0);   // AGC on, no attenuation
+    rx.setTuneFrequencyFast(0);         // left on by SSB: RSSI would not be valid
     muteOn(MUTE_TEMP, true);  // the power up may have unmuted
   }
 
@@ -212,9 +218,17 @@ static void scanSweep(bool &byButton)
     }
     while(!rx.getTuneCompleteTriggered() && millis() - tuned < TUNE_TIMEOUT_MS);
 
-    rx.getCurrentReceivedSignalQuality();
-    scanRssi[info.done] = rx.getCurrentRSSI();
-    scanSnr[info.done] = rx.getCurrentSNR();
+    // SSB and CW: let the detector settle and keep the better of two reads
+    uint8_t level = 0, quality = 0;
+    for(int i = ssb ? 2 : 1; i; i--)
+    {
+      if(ssb) delay(SSB_SETTLE_MS);
+      rx.getCurrentReceivedSignalQuality();
+      level = max(level, rx.getCurrentRSSI());
+      quality = max(quality, rx.getCurrentSNR());
+    }
+    scanRssi[info.done] = level;
+    scanSnr[info.done] = quality;
     info.done++;
     info.ms = millis() - start;
 

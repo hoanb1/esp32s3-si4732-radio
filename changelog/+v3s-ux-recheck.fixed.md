@@ -1,0 +1,1 @@
+Hold in Seek goes back to Receiver, SSB Seek points to Scan, saving a station twice is refused, FT8/SSTV calling frequencies read "dial" when no decoder runs, and the System sleep row is named "Sleep now".

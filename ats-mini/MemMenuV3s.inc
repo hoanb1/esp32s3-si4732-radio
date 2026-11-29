@@ -146,6 +146,20 @@ static void v3sMemDone(const char *msg, bool good)
   v3sNote(msg, good);
 }
 
+// Note naming the memory that already holds the current station, nullptr if none
+static const char *v3sMemDuplicate()
+{
+  static char msg[32];
+  uint32_t freq = freqToHz(currentFrequency, currentMode) + currentBFO;
+  for(int i = 0 ; i < getTotalMemories() ; i++)
+    if(memories[i].freq == freq && memories[i].mode == currentMode)
+    {
+      snprintf(msg, sizeof(msg), "Already saved in slot %d", i + 1);
+      return(msg);
+    }
+  return(nullptr);
+}
+
 static void v3sMemAction(const V3sItem &it)
 {
   int idx = v3sMemTarget.preset ? builtinPresetFind(v3sMemTarget.id) : -1;
@@ -155,6 +169,7 @@ static void v3sMemAction(const V3sItem &it)
     case ACT_MEMSAVE:
       // Only an empty slot is filled without asking
       if(v3sMemTarget.preset || memories[v3sMemTarget.slot].freq) v3sOpenPage(PG_REPOK);
+      else if(const char *dup = v3sMemDuplicate()) v3sNote(dup, false);
       else
       {
         memorySaveStation(v3sMemTarget.slot);
