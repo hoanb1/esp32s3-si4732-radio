@@ -435,7 +435,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
 <div id="secWf">
 <div class="card hidden" id="scanCard">
     <div class="ch"><span><svg class="ic" aria-hidden="true"><use href="#i-antenna"/></svg><h2>Band scan</h2></span>
-     <span class="row"><input id="scanFrom" inputmode="decimal" placeholder="From" aria-label="Scan from"><input id="scanTo" inputmode="decimal" placeholder="To" aria-label="Scan to"><span id="scanUnit" class="note">MHz</span>
+     <span class="row"><input type="text" id="scanFrom" inputmode="decimal" placeholder="From" aria-label="Scan from"><input type="text" id="scanTo" inputmode="decimal" placeholder="To" aria-label="Scan to"><span id="scanUnit" class="note">MHz</span>
       <button id="scanBtn" class="s" onclick="startScan()"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Scan</span></button>
       <button id="scanStopBtn" class="s hidden" onclick="sendCtrl('scan_stop')"><svg class="ic" aria-hidden="true"><use href="#i-squelch"/></svg><span>Stop</span></button></span></div>
     <span class="note" id="scanNote">The speaker is muted while scanning.</span>
