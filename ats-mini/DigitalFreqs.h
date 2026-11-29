@@ -31,12 +31,4 @@ static inline uint16_t sstvDialKhz(int row)
   return row == 2 ? 7171 : row == 4 ? 14230 : 0;
 }
 
-// True if khz is an FT8 or FT4 dial frequency
-static inline bool isDigitalDial(uint16_t khz)
-{
-  for(const DigitalFreq &d : DIGITAL_FREQS)
-    if(khz == d.ft8Khz || khz == d.ft4Khz) return(true);
-  return(false);
-}
-
 #endif // DIGITAL_FREQS_H

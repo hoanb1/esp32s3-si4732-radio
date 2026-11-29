@@ -24,7 +24,6 @@
 #include "FreqUnit.h"
 
 #include <WiFi.h>
-#include <WiFiUdp.h>
 #include <AsyncTCP.h>
 #include <ESPAsyncWebServer.h>
 #include <ping/ping_sock.h>
@@ -33,7 +32,6 @@ extern "C" {
 #include <lwip/priv/tcp_priv.h>
 #include <lwip/tcpip.h>
 }
-#include <NTPClient.h>
 #include <ESPmDNS.h>
 #include <esp_sntp.h>
 #include <esp_system.h>
@@ -304,10 +302,6 @@ static bool wsHeapOk(size_t bytes, size_t reserve = WS_HEAP_RESERVE, size_t slac
 #define WS_HEAP_RESERVE_STATUS 2500   // status frame = heartbeat: nearly always sent
 #define WS_SLACK_STATUS        256
 
-// NTP Client to get UTC time
-WiFiUDP ntpUDP;
-NTPClient ntpClient(ntpUDP, "pool.ntp.org");
-
 static bool wifiInitAP();
 static bool wifiConnect();
 static void webInit();
@@ -321,8 +315,6 @@ static const String webStyleSheet();
 static const String webPage(const String &body);
 static const String webUtcOffsetSelector();
 static const String webThemeSelector();
-static const String webRadioPage();
-static const String webMemoryPage();
 static const String webConfigPage();
 
 static void performWifiScan()
@@ -2008,15 +2000,7 @@ static void webInit()
     sendFlashGz(request, "image/svg+xml", WORLDMAP_SVG_GZ, WORLDMAP_SVG_GZ_LEN, WORLDMAP_ETAG);
   });
 
-  // Legacy status / memory / config pages
-  server.on("/status", HTTP_ANY, [] (AsyncWebServerRequest *request) {
-    request->send(200, "text/html; charset=utf-8", webRadioPage());
-  });
-
-  server.on("/memory", HTTP_ANY, [] (AsyncWebServerRequest *request) {
-    request->send(200, "text/html; charset=utf-8", webMemoryPage());
-  });
-
+  // Device settings page (Wi-Fi, web login)
   server.on("/config", HTTP_ANY, [] (AsyncWebServerRequest *request) {
     if(!webLoginOk(request)) return request->requestAuthentication();
     request->send(200, "text/html; charset=utf-8", webConfigPage());
@@ -2405,7 +2389,9 @@ void webSetConfig(AsyncWebServerRequest *request)
   }
 
   scrollDirection = request->hasParam("scroll", true)? -1 : 1;
+#ifndef BOARD_V3S
   zoomMenu        = request->hasParam("zoom", true);
+#endif
   prefsSave |= SAVE_SETTINGS;
 
   nvs.end();
@@ -2514,74 +2500,6 @@ static String webFreqText(uint32_t hz, bool isFm, bool mhz)
   return(String(big) + sub + (mhz? " MHz " : " kHz "));
 }
 
-static const String webRadioPage()
-{
-  String ip = "";
-  String ssid = "";
-  uint32_t hz = currentMode == FM? currentFrequency * 10000UL : currentFrequency * 1000UL + currentBFO;
-  String freq = webFreqText(hz, currentMode == FM, freqUnitMhz());
-
-  if(WiFi.status()==WL_CONNECTED)
-  {
-    ip = WiFi.localIP().toString();
-    ssid = WiFi.SSID();
-  }
-  else
-  {
-    ip = WiFi.softAPIP().toString();
-    ssid = String(apSSID);
-  }
-
-  return webPage(
-"<H1>Amberwave Pocket Receiver</H1>"
-"<P ALIGN='CENTER'>"
-  "<A HREF='/'>FT8 WebSDR</A>&nbsp;|&nbsp;<A HREF='/memory'>Memory</A>&nbsp;|&nbsp;<A HREF='/config'>Config</A>"
-"</P>"
-"<TABLE COLUMNS=2>"
-"<TR><TD CLASS='LABEL'>IP Address</TD><TD><A HREF='http://" + ip + "'>" + ip + "</A> (" + ssid + ")</TD></TR>"
-"<TR><TD CLASS='LABEL'>MAC Address</TD><TD>" + String(getMACAddress()) + "</TD></TR>"
-"<TR><TD CLASS='LABEL'>Firmware</TD><TD>" + String(getVersion(true)) + "</TD></TR>"
-"<TR><TD CLASS='LABEL'>Band</TD><TD>" + String(getCurrentBand()->bandName) + "</TD></TR>"
-"<TR><TD CLASS='LABEL'>Frequency</TD><TD>" + freq + String(bandModeDesc[currentMode]) + "</TD></TR>"
-"<TR><TD CLASS='LABEL'>Signal Strength</TD><TD>" + String(rssi) + "dBuV</TD></TR>"
-"<TR><TD CLASS='LABEL'>Signal to Noise</TD><TD>" + String(snr) + "dB</TD></TR>"
-"<TR><TD CLASS='LABEL'>Battery Voltage</TD><TD>" + String(batteryMonitor()) + "V</TD></TR>"
-"</TABLE>"
-);
-}
-
-static const String webMemoryPage()
-{
-  String items = "";
-  for(int j=0 ; j<MEMORY_COUNT ; j++)
-  {
-    char text[64];
-    sprintf(text, "<TR><TD CLASS='LABEL' WIDTH='10%%'>%02d</TD><TD>", j+1);
-    items += text;
-
-    if(!memories[j].freq)
-      items += "&nbsp;---&nbsp;</TD></TR>";
-    else
-    {
-      uint32_t hz = memories[j].freq;
-      String freq = webFreqText(hz, memories[j].mode == FM, freqUnitIsMhz(memories[j].band, hz / 1000));
-      char name[PRESET_NAME_LEN];
-      memoryName(j, name, sizeof(name));
-      jsonBlank(name);
-      for (char *c = name; *c; c++) if (*c == '<' || *c == '>' || *c == '&') *c = ' ';
-      items += freq + bandModeDesc[memories[j].mode] + " " + name + "</TD></TR>";
-    }
-  }
-
-  return webPage(
-"<H1>Amberwave Pocket Receiver Memory</H1>"
-"<P ALIGN='CENTER'>"
-  "<A HREF='/'>FT8 WebSDR</A>&nbsp;|&nbsp;<A HREF='/config'>Config</A>"
-"</P>"
-"<TABLE COLUMNS=2>" + items + "</TABLE>"
-);
-}
-
 const String webConfigPage()
 {
   Preferences nvs;
@@ -2603,7 +2521,6 @@ const String webConfigPage()
 "<H1>Amberwave Multi-WiFi & System Config</H1>"
 "<P ALIGN='CENTER'>"
   "<A HREF='/'>FT8 WebSDR</A>"
-  "&nbsp;|&nbsp;<A HREF='/memory'>Memory</A>"
 "</P>"
 "<FORM ACTION='/setconfig' METHOD='POST'>"
   "<TABLE COLUMNS=2>" +
@@ -2616,8 +2533,10 @@ const String webConfigPage()
   "<TR><TD CLASS='LABEL'>Theme</TD><TD><SELECT NAME='theme'>" + webThemeSelector() + "</SELECT></TD></TR>"
   "<TR><TD CLASS='LABEL'>Reverse Scrolling</TD><TD><INPUT TYPE='CHECKBOX' NAME='scroll' VALUE='on'" +
     (scrollDirection<0? " CHECKED ":"") + "></TD></TR>"
+#ifndef BOARD_V3S
   "<TR><TD CLASS='LABEL'>Zoomed Menu</TD><TD><INPUT TYPE='CHECKBOX' NAME='zoom' VALUE='on'" +
-    (zoomMenu? " CHECKED ":"") + "></TD></TR>"
+    String(zoomMenu? " CHECKED ":"") + "></TD></TR>"
+#endif
   "<TR><TH COLSPAN=2 CLASS='HEADING'><INPUT TYPE='SUBMIT' VALUE='Save & Reconnect'></TH></TR>"
   "</TABLE>"
 "</FORM>"
