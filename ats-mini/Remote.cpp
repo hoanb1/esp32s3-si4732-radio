@@ -111,6 +111,31 @@ void readSerialString(char *bufStr, uint8_t bufLen)
   }
 }
 
+// The digits already waiting in the input buffer (does not block); have: at least one was read
+static uint32_t readSerialDigits(bool *have = nullptr)
+{
+  uint32_t v = 0;
+  while (Serial.available() > 0 && isDigit(Serial.peek())) {
+    v = v * 10 + (uint32_t)(Serial.read() - '0');
+    if (have) *have = true;
+  }
+  return v;
+}
+
+// The rest of a command line: up to CR/LF, a full buffer or timeoutMs
+static void readSerialLine(char *buf, size_t size, uint32_t timeoutMs)
+{
+  size_t n = 0;
+  uint32_t t0 = millis();
+  while (millis() - t0 < timeoutMs && n < size - 1) {
+    if (Serial.available() <= 0) { delay(1); continue; }
+    char ch = Serial.read();
+    if (ch == '\r' || ch == '\n') break;
+    buf[n++] = ch;
+  }
+  buf[n] = 0;
+}
+
 static bool expectNewline()
 {
   char ch;
@@ -434,10 +459,7 @@ int remoteDoCommand(char key)
     case 'T':
     {
       delay(15);
-      uint32_t ep = 0;
-      while (Serial.available() > 0 && isDigit(Serial.peek())) {
-        ep = ep * 10 + (uint32_t)(Serial.read() - '0');
-      }
+      uint32_t ep = readSerialDigits();
       if (ep >= 1700000000UL) {
         ft8SetEpochTime(ep);
         Serial.printf("[TIME] Synced UTC Epoch: %lu\r\n", (unsigned long)ep);
@@ -466,10 +488,7 @@ int remoteDoCommand(char key)
     case 'Q': // Test carrier on the LCD backlight pin (its wiring radiates): Q<kHz> starts, Q0 restores the backlight
     {
       delay(15);
-      uint32_t khz = 0;
-      while (Serial.available() > 0 && isDigit(Serial.peek())) {
-        khz = khz * 10 + (uint32_t)(Serial.read() - '0');
-      }
+      uint32_t khz = readSerialDigits();
       ledcDetach(PIN_LCD_BL);
       if (khz > 0) {
         bool ok = ledcAttach(PIN_LCD_BL, khz * 1000UL, 2);
@@ -486,30 +505,14 @@ int remoteDoCommand(char key)
     case 'H': // ADC spike filter: H<n> threshold (0 = off), HA alternate on/off per slot, H prints the A/B tally
     {
       char line[16];
-      size_t n = 0;
-      uint32_t t0 = millis();
-      while (millis() - t0 < 50 && n < sizeof(line) - 1) {
-        if (Serial.available() <= 0) { delay(1); continue; }
-        char ch = Serial.read();
-        if (ch == '\r' || ch == '\n') break;
-        line[n++] = ch;
-      }
-      line[n] = 0;
+      readSerialLine(line, sizeof(line), 50);
       ft8SpikeCommand(line);
       break;
     }
     case 'K': // FT8 transmitter on the ESP32 APLL: K alone prints the commands
     {
       char line[48];
-      size_t n = 0;
-      uint32_t t0 = millis();
-      while (millis() - t0 < 100 && n < sizeof(line) - 1) {
-        if (Serial.available() <= 0) { delay(1); continue; }
-        char ch = Serial.read();
-        if (ch == '\r' || ch == '\n') break;
-        line[n++] = ch;
-      }
-      line[n] = 0;
+      readSerialLine(line, sizeof(line), 100);
       ft8TxCommand(line);
       break;
     }
@@ -524,10 +527,7 @@ int remoteDoCommand(char key)
     case 'P': // Debug: P<Hz> sets SI4732 REFCLK_FREQ and re-tunes (no argument: re-tune only)
     {
       delay(15);
-      uint32_t hz = 0;
-      while (Serial.available() > 0 && isDigit(Serial.peek())) {
-        hz = hz * 10 + (uint32_t)(Serial.read() - '0');
-      }
+      uint32_t hz = readSerialDigits();
       if (hz >= 31130 && hz <= 34406) rx.setRefClock(hz);
       rxSetFrequency(currentFrequency);
       Serial.printf("[TEST] REFCLK=%lu, re-tuned %u kHz\r\n", (unsigned long)hz, currentFrequency);
@@ -539,11 +539,7 @@ int remoteDoCommand(char key)
       bool neg = Serial.peek() == '-';
       if (neg) Serial.read();
       bool have = false;
-      int32_t v = 0;
-      while (Serial.available() > 0 && isDigit(Serial.peek())) {
-        v = v * 10 + (Serial.read() - '0');
-        have = true;
-      }
+      int32_t v = (int32_t)readSerialDigits(&have);
       if (have) {
         ssbPpmCal10 = (int16_t)(neg ? -v : v);
         ssbPpmSave();
