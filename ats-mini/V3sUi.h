@@ -56,7 +56,7 @@ void v3sIcon(V3sIconId icon, int x, int y, uint16_t color);
 void v3sBattery(int x, int y, int w, int h, int percent);
 void v3sStatusBar();                                  // Top bar of the main screen
 void v3sInfoPanel();                                  // Step, BW, volume, AGC and signal history
-void v3sFrequency(uint8_t hl);                        // Seven-segment dial frequency
+void v3sFrequency(uint8_t hl);                        // Dial frequency
 void v3sDial(uint32_t freq);                          // Tuning scale
 void v3sTabBar(uint8_t active);                       // Bottom tabs
 void v3sSignalSample(uint8_t level);                  // One point of the signal history

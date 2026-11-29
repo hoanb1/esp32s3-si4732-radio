@@ -7,6 +7,7 @@
 #include "Layout-FT8.h"
 #include "StationEdit.h"
 #include "PerfMon.h"
+#include "FreqFont.h"
 
 //
 // Move a color up (steps > 0) or down the RGB332 grid by whole levels
@@ -295,6 +296,43 @@ void drawRadioText(int y, int ymax)
 //
 // Draw frequency
 //
+// Draw one digit of the anti-aliased frequency font, blended with what is under it
+//
+void drawFreqDigit(int x, int y, const FreqDigits &set, char digit, uint16_t color)
+{
+  if(digit < '0' || digit > '9') return;
+  const uint8_t *bits = set.bits + (digit - '0') * ((set.w * set.h + 1) / 2);
+
+  int i = 0;
+  for(int row = y ; row < y + set.h ; row++)
+    for(int col = x ; col < x + set.w ; col++, i++)
+    {
+      uint8_t a = (i & 1) ? bits[i >> 1] & 0x0F : bits[i >> 1] >> 4;
+      if(!a) continue;
+      spr.drawPixel(col, row, a == 15 ? color : spr.alphaBlend(a * 17, color, spr.readPixel(col, row)));
+    }
+}
+
+// Frequency text of digits and '.', right edge at x, vertical middle at y.
+// 32 px per digit and 12 px per dot, which the digit selector underlines rely on
+static void drawBigFrequency(const char *text, int x, int y, uint16_t color)
+{
+  for(int i = strlen(text) - 1 ; i >= 0 ; i--)
+  {
+    if(text[i] == '.')
+    {
+      x -= 12;
+      spr.fillRoundRect(x + 3, y + 17, 7, 7, 1, color);
+    }
+    else
+    {
+      x -= 32;
+      drawFreqDigit(x + 2, y - 24, freqDigits48, text[i], color);
+    }
+  }
+}
+
+//
 void drawFrequency(uint32_t freq, int x, int y, int ux, int uy, uint8_t hl)
 {
   struct Line { int x, y, w; };
@@ -347,7 +385,9 @@ void drawFrequency(uint32_t freq, int x, int y, int ux, int uy, uint8_t hl)
     li = hl<ITEM_COUNT(hlDigitsFM)? &hlDigitsFM[hl] : 0;
 
     // FM frequency
-    spr.drawFloat(freq/100.00, 2, x, y, 7);
+    char text[16];
+    snprintf(text, sizeof(text), "%lu.%02lu", (unsigned long)(freq / 100), (unsigned long)(freq % 100));
+    drawBigFrequency(text, x, y, TH.freq_text);
     spr.setTextDatum(ML_DATUM);
     spr.setTextColor(TH.funit_text);
     spr.drawString("MHz", ux, uy);
@@ -363,7 +403,7 @@ void drawFrequency(uint32_t freq, int x, int y, int ux, int uy, uint8_t hl)
       char text[32];
       freq = freq * 1000 + currentBFO;
       sprintf(text, "%3.3lu", freq / 1000);
-      spr.drawString(text, x, y, 7);
+      drawBigFrequency(text, x, y, TH.freq_text);
       spr.setTextDatum(ML_DATUM);
       sprintf(text, ".%3.3lu", freq % 1000);
       spr.drawString(text, 4+x, 17+y, 4);
@@ -371,7 +411,9 @@ void drawFrequency(uint32_t freq, int x, int y, int ux, int uy, uint8_t hl)
     else
     {
       // AM frequency
-      spr.drawNumber(freq, x, y, 7);
+      char text[16];
+      snprintf(text, sizeof(text), "%lu", (unsigned long)freq);
+      drawBigFrequency(text, x, y, TH.freq_text);
       spr.setTextDatum(ML_DATUM);
       spr.drawString(".000", 4+x, 17+y, 4);
     }
