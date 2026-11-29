@@ -45,21 +45,28 @@ static void onImage(void *)
   snprintf(path, sizeof(path), "%s-%d.ppm", prefix.c_str(), ++images);
   FILE *f = fopen(path, "wb");
   fprintf(f, "P6\n%d %d\n255\n", mi.width, mi.height);
-  double err = 0;
-  size_t i = 0;
+  std::vector<uint8_t> out;
   for (int y = 0; y < mi.height; y++)
     for (int x = 0; x < mi.width; x++) {
       uint16_t p = decoder.pixels()[y * sstv::MAX_WIDTH + x];
       uint8_t rgb[3] = { (uint8_t)((p >> 8 & 0xF8) | p >> 13), (uint8_t)((p >> 3 & 0xFC) | (p >> 9 & 3)),
                          (uint8_t)((p << 3 & 0xF8) | (p >> 2 & 7)) };
       fwrite(rgb, 1, 3, f);
-      for (int k = 0; k < 3; k++, i++)
-        if (i < ref.size()) err += pow((double)rgb[k] - ref[i], 2);
+      out.insert(out.end(), rgb, rgb + 3);
     }
   fclose(f);
-  double psnr = ref.empty() ? 0 : 10 * log10(255.0 * 255.0 / (err / ref.size() + 1e-9));
-  printf("image=%d mode=\"%s\" lines=%d syncs=%d offset=%.0f slant=%.0f psnr=%.1f file=%s\n", images, mi.name,
-         decoder.lines(), decoder.syncCount(), decoder.offsetHz(), decoder.slantPpm(), psnr, path);
+  // A picture joined mid-way starts further down the reference: take the best matching row shift
+  double psnr = 0;
+  int shift = 0, row = mi.width * 3;
+  for (int s = 0; !ref.empty() && s < mi.height - 16; s++) {
+    int rows = decoder.lines() < mi.height - s ? decoder.lines() : mi.height - s;
+    double err = 0;
+    for (int i = 0; i < rows * row; i++) err += pow((double)out[i] - ref[i + s * row], 2);
+    double p = 10 * log10(255.0 * 255.0 / (err / (rows * row) + 1e-9));
+    if (p > psnr) psnr = p, shift = s;
+  }
+  printf("image=%d mode=\"%s\" lines=%d syncs=%d offset=%.0f slant=%.0f psnr=%.1f shift=%d file=%s\n", images, mi.name,
+         decoder.lines(), decoder.syncCount(), decoder.offsetHz(), decoder.slantPpm(), psnr, shift, path);
 }
 
 int main(int argc, char **argv)

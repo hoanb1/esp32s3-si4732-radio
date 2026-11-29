@@ -6,8 +6,9 @@
 // Portable C++ (no Arduino dependencies), tested on the host by tools/sstv_test.cpp.
 //
 // Quadrature FM demodulator -> instantaneous frequency stream -> VIS header
-// detection (also gives the tuning offset) -> line sync tracking. Lines are drawn
-// as they arrive; when the image is complete a straight line is fitted through all
+// detection (also gives the tuning offset) -> line sync tracking. Without a header
+// (tuned in mid-picture, or a header lost in noise) a train of line syncs at the
+// period of a known mode starts the picture instead. Lines are drawn as they arrive; when the image is complete a straight line is fitted through all
 // sync pulses and the whole image is redrawn with it (slant correction).
 //
 
@@ -41,7 +42,7 @@ public:
   // freqBuf: FREQ_CAPACITY samples (or less: long images are then cut short);
   // image: MAX_WIDTH * MAX_HEIGHT RGB565 pixels. Both stay owned by the caller
   void begin(int16_t *freqBuf, size_t freqCap, uint16_t *image);
-  void reset();                       // Drop the current image and wait for the next VIS
+  void reset();                       // Drop the current image and wait for the next one
   void process(const int16_t *samples, size_t count);
 
   // Called when an image ends (complete, or cut short by a new header after 32+ lines)
@@ -52,9 +53,9 @@ public:
   Mode mode() const { return curMode; }          // Of the current or last image
   int lines() const { return nextLine; }         // Lines drawn
   int syncCount() const { return nSync; }
-  float offsetHz() const { return offset; }      // Tuning offset from the VIS leader
+  float offsetHz() const { return offset; }      // Tuning offset from the VIS leader or the syncs
   float slantPpm() const { return ppm; }         // Line period error of the last fit
-  uint32_t headers() const { return nHeaders; }  // VIS headers accepted
+  uint32_t headers() const { return nHeaders; }  // Pictures started (header or sync train)
   uint32_t revision() const { return rev; }      // Bumped whenever the image changes
   const uint16_t *pixels() const { return img; }
 
@@ -64,7 +65,9 @@ private:
 
   int16_t demod(int16_t x);
   void searchHeader();
-  void startImage(Mode m, float off, uint32_t headerEnd);
+  void searchSyncs(int16_t f);
+  void matchSyncs();
+  void startImage(Mode m, float off, uint32_t from, double firstSync);
   void finishImage();
   void stepLines();
   bool findSync(double predicted, double window, double *found) const;
@@ -85,7 +88,18 @@ private:
   uint32_t candEnd = 0;
   Mode candMode = MODE_NONE;
 
+  // Line sync search (only while no picture is being received)
+  struct Pulse { uint32_t centre; uint16_t width; float freq; };
+  static const int PULSES = 24;
+  static const int SMOOTH = 12;       // 2 ms
+  Pulse pulses[PULSES];
+  int nPulses = 0;                    // Pulses stored since the last clear
+  int16_t smooth[SMOOTH];
+  int32_t smoothSum = 0;
+  uint32_t lowStart = 0, lowEnd = 0;  // Current low run; lowStart 0: none
+
   // Image
+  bool fromSyncs = false;             // Started without a header
   int16_t *freq = nullptr;
   size_t cap = 0, len = 0;
   uint16_t *img = nullptr;
@@ -93,7 +107,7 @@ private:
   Mode curMode = MODE_NONE;
   float offset = 0, ppm = 0;
   double startPos = 0;                // Predicted sync start of line 0 in freq[]
-  int nextLine = 0, nSync = 0;
+  int nextLine = 0, nSync = 0, lastSynced = 0;
   uint32_t nHeaders = 0, rev = 0;
   float syncPos[MAX_HEIGHT];          // Measured sync start per line, < 0: not found
   uint8_t chroma[2][MAX_WIDTH];       // Robot36: last Cr and Cb
