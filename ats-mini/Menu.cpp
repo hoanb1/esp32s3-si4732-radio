@@ -1271,14 +1271,13 @@ static void clickTabs(uint8_t tab)
     case V3_TABS + 2: currentCmd = CMD_VOLUME; break;
     case V3_TABS + 3: v3sTileOpen(CMD_AGC); break;
     case V3_TAB_TUNE:
-      // Leaves FT8/FT4/SSTV; on the radio screen the knob then picks the digit to tune
-      if(ft8GetDigitalMode() == FT8_DIG_OFF)
-        currentCmd = CMD_FREQ;
-      else
+      // Leaves FT8/FT4/SSTV; the knob then tunes, digit by digit
+      if(ft8GetDigitalMode() != FT8_DIG_OFF)
       {
         digitalOff();
         prefsRequestSave(SAVE_ALL);
       }
+      currentCmd = CMD_FREQ;
       break;
     case V3_TAB_VOLUME:
       currentCmd = CMD_VOLUME;

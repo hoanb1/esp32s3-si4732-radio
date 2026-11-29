@@ -18,6 +18,7 @@
 uint8_t v3sTabFocus = V3_TAB_MENU;
 uint8_t v3sTabSel = V3_TAB_MENU;
 uint8_t v3sVolumeLeft = 0;
+bool v3sTabHint = false;
 
 static const V3sFont *const fonts[] =
 {
@@ -239,7 +240,7 @@ void v3sFrequency(uint8_t hl)
   bool selectOn = hl & 0x80;
   hl &= 0x7F;
   // Dimmed while the knob is on the bottom tabs
-  uint16_t ink = currentCmd == CMD_TABS ? V3C_MUTED : V3C_AMBER;
+  uint16_t ink = currentCmd == CMD_TABS && v3sTabHint ? V3C_MUTED : V3C_AMBER;
 
   // Big digits: "7.906" MHz or "7 906" kHz. SSB adds the Hz as small digits
   uint32_t hz = fm ? currentFrequency * 10000UL
@@ -389,7 +390,7 @@ void v3sTabBar()
   bool focus = knob && v3sTabFocus < V3_TABS;
   if(knob) active = focus ? v3sTabFocus : V3_TABS;
 
-  if(knob)
+  if(knob && v3sTabHint)
   {
     // Say what the knob does now
     spr.fillRect(0, 124, 320, 23, V3C_PANEL); // The whole dial strip
