@@ -27,7 +27,6 @@
 #define V3C_TICK      (TH.tick)
 #define V3C_BAR_BG    (TH.bar_bg)
 #define V3C_NEEDLE    (TH.needle)
-#define V3C_WF_BG     (TH.wf_bg)
 // Older names
 #define V3C_LIME      V3C_ACCENT2
 #define V3C_AMBER     V3C_ACCENT

@@ -13,7 +13,6 @@
 
 #define RECEIVER_DESC  "ESP32-SI4732 Receiver"
 #define RECEIVER_NAME  "Amberwave"
-#define FIRMWARE_URL   "https://github.com/esp32-si4732/ats-mini"
 #define FORK_URL       "https://github.com/hoanb1/amberwave"
 #define MANUAL_URL     "https://esp32-si4732.github.io/ats-mini/manual.html"
 #define AUTHORS_LINE1  "Authors: PU2CLR (Ricardo Caratti),"

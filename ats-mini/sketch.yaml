@@ -11,7 +11,6 @@ profiles:
       - TFT_eSPI (2.5.43)
       - Async TCP (3.5.0)
       - ESP Async WebServer (3.12.1)
-      - NTPClient (3.2.1)
       - Etherkit Si5351 (2.2.0)
       - dir: ../libraries/ft8_lib
 
@@ -27,7 +26,6 @@ profiles:
       - TFT_eSPI (2.5.43)
       - Async TCP (3.5.0)
       - ESP Async WebServer (3.12.1)
-      - NTPClient (3.2.1)
       - Etherkit Si5351 (2.2.0)
       - dir: ../libraries/ft8_lib
 

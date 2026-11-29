@@ -60,9 +60,7 @@ volatile int16_t webEncDelta = 0;
 volatile uint8_t webBtnEvent = 0;
 
 long elapsedRSSI = millis();
-long elapsedButton = millis();
 
-long lastStrengthCheck = millis();
 long lastRDSCheck = millis();
 long lastNTPCheck = millis();
 long lastScheduleCheck = millis();
@@ -472,11 +470,9 @@ void useBand(const Band *band)
 
   if(band->bandMode==FM)
   {
-    // rx.setMaxDelaySetFrequency(60);
     rx.setFM(band->minimumFreq, band->maximumFreq, band->currentFreq, getCurrentStep()->step);
     rx.setRefClock(rxRefClockHz());
     rxSetFrequency(band->currentFreq);
-    // rx.setTuneFrequencyAntennaCapacitor(0);
     rx.setSeekFmLimits(band->minimumFreq, band->maximumFreq);
 
     // More sensitive seek thresholds
@@ -492,7 +488,6 @@ void useBand(const Band *band)
   }
   else
   {
-    // rx.setMaxDelaySetFrequency(80);
     if(band->bandMode==AM)
     {
       rx.setAM(band->minimumFreq, band->maximumFreq, band->currentFreq, getCurrentStep()->step);
@@ -523,7 +518,6 @@ void useBand(const Band *band)
     }
 
     // Set the tuning capacitor for SW or MW/LW
-    // rx.setTuneFrequencyAntennaCapacitor((band->bandType == MW_BAND_TYPE || band->bandType == LW_BAND_TYPE) ? 0 : 1);
 
     // G8PTN: Enable GPIO1 as output
     rx.setGpioCtl(1, 0, 0);
@@ -889,8 +883,6 @@ void loop()
   if(ft8TxRadioDown()) return;   // SI4732 is in reset for TX: no I2C access until it is restarted
   pskrPoll();
 
-  // if(encCount && getCpuFrequencyMhz()!=240) setCpuFrequencyMhz(240);
-
   // Set when a click comes from remote control (serial or web), not the knob
   bool remoteClick = false;
 
@@ -1206,7 +1198,6 @@ void loop()
   // Disable commands control
   if((currentTime - elapsedCommand) > ELAPSED_COMMAND)
   {
-    // if(getCpuFrequencyMhz()!=80) setCpuFrequencyMhz(80);
 #if defined(BOARD_V3S)
     // An editor with an unsaved value stays open until pushed or held;
     // the volume has its own, shorter timeout above
