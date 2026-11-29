@@ -3,6 +3,7 @@
 #include "Utils.h"
 #include "Menu.h"
 #include "Draw.h"
+#include "FreqFont.h"
 #include "Storage.h"
 #include "V3sUi.h"
 
@@ -202,28 +203,10 @@ void v3sInfoPanel()
   spr.drawFastHLine(8, 119, SIG_POINTS, V3C_LINE);
 }
 
-// One seven-segment digit in a w x h cell with stroke t
-static void segDigit(int x, int y, int w, int h, int t, char c, uint16_t color)
-{
-  static const uint8_t segments[10] = { 0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F };
-  if(c < '0' || c > '9') return;
-  uint8_t s = segments[c - '0'];
-  int half = (h - t) / 2;
-  int upper = half + 1 - t, lower = h - t - (half + t - 1);
-
-  if(s & 0x01) spr.fillRect(x + t, y, w - 2 * t, t, color);
-  if(s & 0x02) spr.fillRect(x + w - t, y + t, t, upper, color);
-  if(s & 0x04) spr.fillRect(x + w - t, y + half + t - 1, t, lower, color);
-  if(s & 0x08) spr.fillRect(x + t, y + h - t, w - 2 * t, t, color);
-  if(s & 0x10) spr.fillRect(x, y + half + t - 1, t, lower, color);
-  if(s & 0x20) spr.fillRect(x, y + t, t, upper, color);
-  if(s & 0x40) spr.fillRect(x + t, y + half, w - 2 * t, t, color);
-}
-
 // hl: digit selected by the encoder (see getFreqInputPos), top bit: digit selector on, 100: none
 void v3sFrequency(uint8_t hl)
 {
-  const int left = 90, right = 250;
+  const int right = 250;
   char text[16];
   int decimals;
 
@@ -239,20 +222,11 @@ void v3sFrequency(uint8_t hl)
     decimals = 3;
   }
 
-  // Largest digit pitch that fits (37 px for four digits)
+  // The digit size for this many digits: pitch 37 px (4 digits) down to 19 px (8)
+  static const FreqDigits *const sizes[] = { &freqDigits37, &freqDigits31, &freqDigits25, &freqDigits21, &freqDigits19 };
   int n = strlen(text) - 1;
-  int pitch = 37, w, dotW, t, h, total;
-  for(;; pitch--)
-  {
-    w = pitch * 28 / 37;
-    dotW = pitch * 11 / 37;
-    total = (n - 1) * pitch + w + dotW;
-    if(total <= right - left || pitch <= 12) break;
-  }
-  t = (pitch * 6 + 18) / 37;
-  if(t < 3) t = 3;
-  h = w * 12 / 5;
-  if(h > 50) h = 50;
+  const FreqDigits &set = *sizes[constrain(n - 4, 0, 4)];
+  int w = set.w, h = set.h, pitch = w + 2, dotW = pitch * 7 / 20;
   int y = 67 - h / 2;
 
   // Digit places count from the right
@@ -262,13 +236,13 @@ void v3sFrequency(uint8_t hl)
   {
     if(text[i] == '.')
     {
-      int dot = t < 4 ? 4 : t;
+      int dot = h / 8 + 1;
       int gapL = digitX(decimals) + w, gapR = digitX(decimals - 1);
-      spr.fillRect((gapL + gapR - dot) / 2, y + h - dot, dot, dot, V3C_AMBER);
+      spr.fillRoundRect((gapL + gapR - dot + 1) / 2, y + h - dot, dot, dot, 1, V3C_AMBER);
     }
     else
     {
-      segDigit(digitX(place), y, w, h, t, text[i], V3C_AMBER);
+      drawFreqDigit(digitX(place), y, set, text[i], V3C_AMBER);
       place++;
     }
   }
