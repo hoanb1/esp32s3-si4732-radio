@@ -2023,26 +2023,26 @@ void ft8PrintDiag() {
 // V3S FT8/FT4 screen (docs/design/v2.35)
 //
 
-// Waterfall colours: dark green -> lime -> amber
+// Waterfall colours of the current theme: floor -> accent2 -> accent
 static uint16_t wfRamp[32];
 
 static void ft8InitRamp() {
-  static const uint8_t stops[5][3] = {
-    { 0x08, 0x14, 0x0C }, { 0x25, 0x50, 0x2C }, { 0x8B, 0xC5, 0x3F }, { 0xC6, 0xF4, 0x32 }, { 0xFF, 0xC2, 0x2E },
-  };
+  const uint16_t stops[5] = { TH.wf_bg, TH.wf_low, TH.wf_mid, TH.accent2, TH.accent };
   for (int i = 0; i < 32; i++) {
     int pos = i * 4 * 256 / 31;
     int s = pos >> 8, f = pos & 255;
     if (s > 3) { s = 3; f = 256; }
-    uint8_t c[3];
-    for (int k = 0; k < 3; k++) c[k] = stops[s][k] + (stops[s + 1][k] - stops[s][k]) * f / 256;
-    wfRamp[i] = V3RGB(c[0], c[1], c[2]);
+    uint16_t a = stops[s], b = stops[s + 1];
+    int r = (a >> 11) + (((b >> 11) - (a >> 11)) * f) / 256;
+    int g = ((a >> 5) & 63) + ((((b >> 5) & 63) - ((a >> 5) & 63)) * f) / 256;
+    int bl = (a & 31) + (((b & 31) - (a & 31)) * f) / 256;
+    wfRamp[i] = (r << 11) | (g << 5) | bl;
   }
 }
 
 // webWf rows (newest first) scaled into the w x h box
 static void ft8DrawWaterfall(int x0, int y0, int w, int h) {
-  if (!wfRamp[31]) ft8InitRamp();
+  ft8InitRamp(); // The theme may have changed
   uint16_t *fb = (uint16_t *)spr.getPointer();
   if (!fb) return;
   uint8_t column[320];

@@ -8,25 +8,30 @@
 
 #include <stdint.h>
 #include "Board.h"
+#include "Themes.h"
 
 #if defined(BOARD_V3S)
 
-#define V3RGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
-
-#define V3C_BG        V3RGB(0x00, 0x00, 0x00)
-#define V3C_PANEL     V3RGB(0x14, 0x1B, 0x22)
-#define V3C_LINE      V3RGB(0x3D, 0x4D, 0x5C)
-#define V3C_TEXT      V3RGB(0xFF, 0xFF, 0xFF)
-#define V3C_MUTED     V3RGB(0xB9, 0xC6, 0xCF)
-#define V3C_LIME      V3RGB(0xC6, 0xF4, 0x32)
-#define V3C_AMBER     V3RGB(0xFF, 0xC2, 0x2E)
-#define V3C_GOOD      V3RGB(0x7E, 0xE7, 0x87)
-#define V3C_RED       V3RGB(0xFF, 0x54, 0x36)
-#define V3C_OFF       V3RGB(0x37, 0x44, 0x4F)
-#define V3C_TICK      V3RGB(0x84, 0x97, 0xA5)
-#define V3C_BAR_BG    V3RGB(0x2B, 0x37, 0x42)
-#define V3C_WF_BG     V3RGB(0x08, 0x14, 0x0C)
-#define V3C_SELECT    V3RGB(0x2C, 0x3A, 0x12)
+// Colour tokens of the current theme (Themes.cpp). Draw with these only
+#define V3C_BG        (TH.bg)
+#define V3C_PANEL     (TH.panel)
+#define V3C_LINE      (TH.line)
+#define V3C_TEXT      (TH.text)
+#define V3C_MUTED     (TH.text_muted)
+#define V3C_ACCENT    (TH.accent)
+#define V3C_ACCENT2   (TH.accent2)
+#define V3C_GOOD      (TH.good)
+#define V3C_WARN      (TH.warn)
+#define V3C_BAD       (TH.bad)
+#define V3C_OFF       (TH.off)
+#define V3C_TICK      (TH.tick)
+#define V3C_BAR_BG    (TH.bar_bg)
+#define V3C_NEEDLE    (TH.needle)
+#define V3C_WF_BG     (TH.wf_bg)
+// Older names
+#define V3C_LIME      V3C_ACCENT2
+#define V3C_AMBER     V3C_ACCENT
+#define V3C_RED       V3C_BAD
 
 enum V3sFontId
 {

@@ -1,6 +1,9 @@
 #ifndef THEMES_H
 #define THEMES_H
 
+#include <stdint.h>
+#include "Board.h"
+
 // This is our current theme
 #define TH (theme[themeIdx])
 
@@ -64,6 +67,24 @@ typedef struct __attribute__ ((packed))
   uint16_t scan_grid;
   uint16_t scan_snr;
   uint16_t scan_rssi;
+
+#if defined(BOARD_V3S)
+  // Further tokens of the V3S screens; bg, text and text_muted are above
+  uint16_t panel;     // Bars and boxes
+  uint16_t line;      // Borders and separators
+  uint16_t accent;    // Frequency and highlighted values
+  uint16_t accent2;   // Badges, tabs, icons and the focus bar; bg is the text on it
+  uint16_t good;
+  uint16_t warn;
+  uint16_t bad;
+  uint16_t off;       // Unavailable items
+  uint16_t tick;      // Minor scale marks and old messages
+  uint16_t bar_bg;    // Empty part of progress bars
+  uint16_t needle;    // Dial pointer
+  uint16_t wf_bg;     // Waterfall floor, then two steps up to accent2 and accent
+  uint16_t wf_low;
+  uint16_t wf_mid;
+#endif
 } ColorTheme;
 
 extern uint8_t themeIdx;
@@ -71,5 +92,10 @@ int getTotalThemes();
 
 extern ColorTheme theme[];
 bool switchThemeEditor(int8_t state = 2);
+
+#if defined(BOARD_V3S)
+#define THEME_SET 2 // Bump when the theme list is reordered and map the old one
+uint8_t themeFromOldList(uint8_t idx);
+#endif
 
 #endif // THEMES_H

@@ -335,8 +335,8 @@ void v3sDial(uint32_t freq)
     }
   }
 
-  spr.fillTriangle(154, 124, 166, 124, 160, 130, V3C_RED);
-  spr.fillRect(159, 128, 2, 6, V3C_RED);
+  spr.fillTriangle(154, 124, 166, 124, 160, 130, V3C_NEEDLE);
+  spr.fillRect(159, 128, 2, 6, V3C_NEEDLE);
 }
 
 // Tab shown as active: the one that leads to the current command.

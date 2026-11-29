@@ -2,6 +2,50 @@
 #include "Themes.h"
 #include "Draw.h"
 
+#if defined(BOARD_V3S)
+
+#define RGB(c) ((uint16_t)((((c) >> 8) & 0xF800) | (((c) >> 5) & 0x07E0) | (((c) >> 3) & 0x001F)))
+
+// One palette per theme: every field the screens draw with comes from these tokens.
+// The same colours are in webui/index.html, selected by the theme name
+#define V3THEME(name, bg, panel, line, text, dim, accent, accent2, good, warn, bad, off, tick, barbg, needle, wfbg, wflow, wfmid) \
+  { name, \
+    RGB(bg), RGB(text), RGB(dim), RGB(bad),                           /* bg, text, muted, warn */ \
+    RGB(dim), RGB(good), RGB(bad), RGB(barbg),                        /* S-meter */ \
+    RGB(warn), RGB(dim), RGB(bad), RGB(good),                         /* save, stereo, RF */ \
+    RGB(text), RGB(text), RGB(good), RGB(bad), RGB(bg), RGB(warn),    /* battery */ \
+    RGB(dim), RGB(dim), RGB(dim),                                     /* band, mode */ \
+    RGB(bg), RGB(line), RGB(dim), RGB(bad), RGB(bg),                  /* boxes */ \
+    RGB(bg), RGB(accent2), RGB(text), RGB(text), RGB(accent2), RGB(bg), RGB(text), /* menu */ \
+    RGB(accent), RGB(dim), RGB(needle), RGB(accent2),                 /* frequency */ \
+    RGB(dim), RGB(text), RGB(needle), RGB(tick),                      /* RDS, scale */ \
+    RGB(line), RGB(accent), RGB(good),                                /* scan */ \
+    RGB(panel), RGB(line), RGB(accent), RGB(accent2), RGB(good), RGB(warn), RGB(bad), \
+    RGB(off), RGB(tick), RGB(barbg), RGB(needle), RGB(wfbg), RGB(wflow), RGB(wfmid) }
+
+ColorTheme theme[] =
+{
+  //       name         bg        panel     line      text      dim       accent    accent2   good      warn      bad       off       tick      bar bg    needle    waterfall: floor, low, mid
+  V3THEME("Amber",     0x000000, 0x141B22, 0x3D4D5C, 0xFFFFFF, 0xB9C6CF, 0xFFC22E, 0xC6F432, 0x7EE787, 0xFFC22E, 0xFF5436, 0x37444F, 0x8497A5, 0x2B3742, 0xFF5436, 0x08140C, 0x25502C, 0x8BC53F),
+  V3THEME("Lime",      0x000000, 0x101010, 0x8A8A8A, 0xFFFFFF, 0xE8E8E8, 0xD8FF30, 0xD8FF30, 0x40FF60, 0xFFD000, 0xFF4020, 0x404040, 0xB0B0B0, 0x383838, 0xFFFFFF, 0x000000, 0x206010, 0x80C020),
+  V3THEME("Ocean",     0x03101C, 0x0C2438, 0x2F5878, 0xFFFFFF, 0xAFCBE0, 0x70E4FF, 0x48B8F8, 0x72E8A8, 0xFFC850, 0xFF6A58, 0x22425C, 0x6F94B0, 0x1C3850, 0xFF6A58, 0x041828, 0x104868, 0x2088C8),
+  V3THEME("Night red", 0x000000, 0x180402, 0x581810, 0xFF6050, 0xC84434, 0xFF4830, 0xE83828, 0xFF7868, 0xFF8040, 0xFF2010, 0x381008, 0x903020, 0x30100A, 0xFF8878, 0x100000, 0x401008, 0x902018),
+  V3THEME("Mono",      0xFFFFFF, 0xE4E4E4, 0x707070, 0x000000, 0x383838, 0x000000, 0x000000, 0x202020, 0x484848, 0x000000, 0xC0C0C0, 0x606060, 0xC8C8C8, 0x000000, 0xF4F4F4, 0xC0C0C0, 0x707070),
+};
+
+#undef V3THEME
+#undef RGB
+
+// Nearest theme for an index into the earlier list of nine:
+// Default, Bluesky, eInk, Pager, Orange, Night, Phosphor, Space, Magenta
+uint8_t themeFromOldList(uint8_t idx)
+{
+  static const uint8_t map[] = { 0, 2, 4, 4, 0, 3, 1, 2, 0 };
+  return(idx < sizeof(map) ? map[idx] : 0);
+}
+
+#else
+
 ColorTheme theme[] =
 {
   {
@@ -436,6 +480,8 @@ ColorTheme theme[] =
     0xFD95, // scan_rssi
   },
 };
+
+#endif // BOARD_V3S
 
 uint8_t themeIdx = 0;
 int getTotalThemes() { return(ITEM_COUNT(theme)); }

@@ -321,6 +321,9 @@ void prefsSave(uint32_t items)
     prefs.putUChar("SsbSoftMute", SsbSoftMuteIdx); // SSB soft mute
     prefs.putUShort("Sleep",      currentSleep);   // Sleep delay
     prefs.putUChar("Theme",       themeIdx);       // Color theme
+#if defined(BOARD_V3S)
+    prefs.putUChar("ThemeSet",    THEME_SET);      // List the theme index refers to
+#endif
     prefs.putUChar("RDSMode",     rdsModeIdx);     // RDS mode
     prefs.putUChar("SleepMode",   sleepModeIdx);   // Sleep mode
     prefs.putUChar("ZoomMenu",    zoomMenu);       // TRUE: Zoom menu
@@ -396,6 +399,11 @@ bool prefsLoad(uint32_t items)
     SsbSoftMuteIdx = prefs.getUChar("SsbSoftMute", SsbSoftMuteIdx); // SSB soft mute
     currentSleep   = prefs.getUShort("Sleep", currentSleep);    // Sleep delay
     themeIdx       = prefs.getUChar("Theme", themeIdx);         // Color theme
+#if defined(BOARD_V3S)
+    if(prefs.isKey("Theme") && !prefs.isKey("ThemeSet"))
+      themeIdx = themeFromOldList(themeIdx);
+#endif
+    if(themeIdx >= getTotalThemes()) themeIdx = 0;
     rdsModeIdx     = prefs.getUChar("RDSMode", rdsModeIdx);     // RDS mode
     sleepModeIdx   = prefs.getUChar("SleepMode", sleepModeIdx); // Sleep mode
     zoomMenu       = prefs.getUChar("ZoomMenu", zoomMenu);      // TRUE: Zoom menu

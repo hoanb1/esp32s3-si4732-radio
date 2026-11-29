@@ -2445,7 +2445,8 @@ void webSetConfig(AsyncWebServerRequest *request)
   if(request->hasParam("theme", true))
   {
     String theme = request->getParam("theme", true)->value();
-    themeIdx = theme.toInt();
+    long idx = theme.toInt();
+    if(idx >= 0 && idx < getTotalThemes()) themeIdx = idx;
     prefsSave |= SAVE_SETTINGS;
   }
 

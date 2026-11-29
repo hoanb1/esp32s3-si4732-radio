@@ -6,7 +6,16 @@
 <meta name="theme-color" content="#000000">
 <title>Amberwave</title>
 <style>
-:root{--bg:#000;--card:#141b22;--inset:#0b1015;--border:#3d4d5c;--line:#26323d;--btn:#1b242d;--accent:#c6f432;--freq:#ffc22e;--green:#7ee787;--amber:#ffc22e;--red:#ff5436;--text:#fff;--muted:#b9c6cf;--s1:4px;--s2:8px;--s3:12px;--s4:16px}
+:root{--bg:#000;--card:#141b22;--inset:#0b1015;--border:#3d4d5c;--line:#26323d;--btn:#1b242d;--accent:#c6f432;--freq:#ffc22e;--green:#7ee787;--amber:#ffc22e;--red:#ff5436;--text:#fff;--muted:#b9c6cf;--on-accent:#000;--needle:#ff5436;--tick:#8497a5;--snr0:#fff;--snr1:#00fc00;--snr2:#2f9bff;--snr3:#7a7a7a;--s1:4px;--s2:8px;--s3:12px;--s4:16px}
+/* Same palettes as the radio's LCD (ats-mini/Themes.cpp), picked by theme name; :root is Amber */
+:root[data-theme=lime]{--card:#101010;--inset:#080808;--border:#8a8a8a;--line:#383838;--btn:#1c1c1c;--accent:#d8ff30;--freq:#d8ff30;--green:#40ff60;--amber:#ffd000;--red:#ff4020;--muted:#e8e8e8;--needle:#ff4020;--tick:#b0b0b0}
+:root[data-theme=ocean]{--bg:#03101c;--card:#0c2438;--inset:#071a2a;--border:#2f5878;--line:#1c3850;--btn:#123048;--accent:#48b8f8;--freq:#70e4ff;--green:#72e8a8;--amber:#ffc850;--red:#ff6a58;--muted:#afcbe0;--needle:#ff6a58;--tick:#6f94b0}
+:root[data-theme=night-red]{--card:#180402;--inset:#0c0201;--border:#581810;--line:#381008;--btn:#240704;--accent:#e83828;--freq:#ff4830;--green:#ff7868;--amber:#ff8040;--red:#ff2010;--text:#ff6050;--muted:#c84434;--needle:#ff8878;--tick:#903020;--snr0:#ff9080;--snr1:#ff6050;--snr2:#d04030;--snr3:#903020}
+:root[data-theme=mono]{color-scheme:light;--bg:#fff;--card:#e4e4e4;--inset:#f4f4f4;--border:#707070;--line:#c0c0c0;--btn:#fff;--accent:#000;--freq:#000;--green:#202020;--amber:#484848;--red:#000;--text:#000;--muted:#383838;--on-accent:#fff;--needle:#000;--tick:#606060;--snr0:#000;--snr1:#202020;--snr2:#404040;--snr3:#606060}
+/* Night red keeps the pictures (map, waterfall, SSTV) red too, for dark-adapted eyes */
+:root[data-theme=night-red] :is(#stationMap,#waterfall,#sstvCanvas,#sstvList,.legend-dot){filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-50deg) brightness(.8)}
+:root[data-theme=mono] #stationMap{--text:#fff;--muted:#ccc;--card:#222;--border:#777;--btn:#222;--inset:#111;--accent:#fff;--on-accent:#000;color:var(--text)}
+:root[data-theme=mono] .legend-dot{outline:1px solid #000}
 *{box-sizing:border-box;margin:0;padding:0}
 html{-webkit-text-size-adjust:100%;scrollbar-color:var(--border) var(--bg)}
 body{font:14px/1.4 Manrope,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
@@ -23,16 +32,16 @@ body:not(.notx) .rxonly{display:none}
 #bar h1 em{font-style:normal;color:var(--accent)}
 #tabs{display:flex;gap:2px;margin:0 auto;padding:3px;border:1px solid var(--border);border-radius:999px;background:var(--inset)}
 #tabs button{border:0;background:none;border-radius:999px;padding:6px var(--s4);font-size:.82rem}
-#tabs button.on{background:var(--accent);color:#000}
+#tabs button.on{background:var(--accent);color:var(--on-accent)}
 #status{display:flex;flex-wrap:wrap;align-items:center;gap:var(--s1) var(--s2)}
 .badge{padding:2px var(--s2);border-radius:999px;font-size:.72rem;font-weight:600;background:var(--btn);border:1px solid var(--border);display:inline-flex;align-items:center;gap:var(--s1);white-space:nowrap}
 #status .badge{background:none;border-color:transparent;padding:2px}
 .badge.ok,#status .badge.ok{color:var(--green)}
-.badge.ok{background:rgba(126,231,135,.12);border-color:rgba(126,231,135,.45)}
+.badge.ok{background:color-mix(in srgb,var(--green) 12%,transparent);border-color:color-mix(in srgb,var(--green) 45%,transparent)}
 .badge.warn,#status .badge.warn{color:var(--amber)}
-.badge.warn{background:rgba(255,194,46,.14);border-color:rgba(255,194,46,.45)}
+.badge.warn{background:color-mix(in srgb,var(--amber) 14%,transparent);border-color:color-mix(in srgb,var(--amber) 45%,transparent)}
 .badge.err,#status .badge.err{color:var(--red)}
-.badge.err{background:rgba(255,84,54,.14);border-color:rgba(255,84,54,.45)}
+.badge.err{background:color-mix(in srgb,var(--red) 14%,transparent);border-color:color-mix(in srgb,var(--red) 45%,transparent)}
 .dot{width:7px;height:7px;border-radius:50%;background:currentColor;display:inline-block}
 /* Page grid: one ordered column; two columns on wide screens */
 main{max-width:1280px;margin:0 auto;padding:var(--s2);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);align-items:start}
@@ -90,8 +99,8 @@ details.card[open]>summary{margin-bottom:var(--s2)}
 button{background:var(--btn);color:var(--text);border:1px solid var(--border);padding:6px var(--s2);border-radius:9px;cursor:pointer;font:inherit;font-size:.78rem;font-weight:700;display:inline-flex;align-items:center;justify-content:center;gap:var(--s1);user-select:none;touch-action:manipulation}
 button:hover{border-color:var(--accent)}
 button:active{transform:translateY(1px)}
-button.pri,button.on{background:var(--accent);border-color:var(--accent);color:#000}
-button.on .ic{color:#000}
+button.pri,button.on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+button.on .ic{color:var(--on-accent)}
 button.dng{color:var(--red)}
 #askDlg{margin:auto;box-sizing:border-box;width:min(360px,calc(100vw - 32px));height:fit-content;overflow:hidden;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:var(--s4)}
 #askDlg::backdrop{background:#000a}
@@ -99,7 +108,7 @@ button.dng{color:var(--red)}
 #askDlg p{margin:0 0 var(--s3)}
 #askBtns{display:flex;flex-wrap:wrap;gap:var(--s2)}
 #askBtns button{flex:1;min-height:40px}
-#askBtns button.dng{background:var(--red);border-color:var(--red);color:#000}
+#askBtns button.dng{background:var(--red);border-color:var(--red);color:var(--on-accent)}
 button.dng:hover{border-color:var(--red)}
 button:disabled{opacity:.35;cursor:not-allowed}
 button.s{padding:3px var(--s2);font-size:.72rem}
@@ -110,13 +119,13 @@ input[type=range]{accent-color:var(--accent);cursor:pointer;flex:1;min-width:80p
 .seg button{flex:1 1 38px;max-width:76px;padding:5px 2px;border-radius:999px}
 .sw{display:inline-flex;align-items:center;gap:6px;padding:4px var(--s3);border-radius:999px;border:1px solid var(--border);background:var(--btn);font-size:.76rem;font-weight:700;cursor:pointer;user-select:none}
 .sw input{accent-color:var(--accent);cursor:pointer}
-.sw:has(input:checked){background:var(--accent);border-color:var(--accent);color:#000}
-.sw:has(input:checked) input{accent-color:#000}
-.sw.tx:has(input:checked){background:rgba(255,84,54,.16);border-color:var(--red);color:var(--red)}
+.sw:has(input:checked){background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.sw:has(input:checked) input{accent-color:var(--on-accent)}
+.sw.tx:has(input:checked){background:color-mix(in srgb,var(--red) 16%,transparent);border-color:var(--red);color:var(--red)}
 .sw.tx input{accent-color:var(--red)}
 /* Radio: hero card */
 .bandrow{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap}
-#modeBadge{background:var(--accent);color:#000;font-weight:800;border-radius:8px;padding:3px var(--s3)}
+#modeBadge{background:var(--accent);color:var(--on-accent);font-weight:800;border-radius:8px;padding:3px var(--s3)}
 .bandsel{font-size:.95rem;font-weight:800;border-color:var(--accent);color:var(--accent);max-width:190px;cursor:pointer}
 .bandsel option{background:var(--card);color:var(--text);font-size:.9rem;font-weight:600}
 .hgrid{display:grid;grid-template-columns:170px minmax(0,1fr);gap:var(--s3)}
@@ -144,7 +153,7 @@ input[type=range]{accent-color:var(--accent);cursor:pointer;flex:1;min-width:80p
 .dgt{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0}
 .fdot{align-self:center;width:calc(var(--dh)*.11);height:var(--dh);position:relative;font-size:0}
 .fdot::after{content:'';position:absolute;left:0;bottom:calc(var(--dh)*.03);width:100%;aspect-ratio:1;border-radius:50%;background:var(--freq)}
-.freq .dc:not(.off):hover .dg,.freq .dg:focus-visible{background:rgba(255,84,54,.18);color:var(--red);outline:none}
+.freq .dc:not(.off):hover .dg,.freq .dg:focus-visible{background:color-mix(in srgb,var(--red) 18%,transparent);color:var(--red);outline:none}
 .freq .dc.sm{margin-top:calc(var(--dh)*.34)}
 .freq .dc.sm .dg{height:calc(var(--dh)*.66);width:calc(var(--dh)*.4)}
 .fgap{width:calc(var(--dh)*.14);font-size:0}.fgap.sm{width:calc(var(--dh)*.1)}
@@ -164,7 +173,7 @@ input[type=range]{accent-color:var(--accent);cursor:pointer;flex:1;min-width:80p
 .chip{background:var(--inset);border:1px solid var(--border);border-radius:6px;padding:1px var(--s2);font-size:.72rem}
 /* Audio */
 .vu{height:10px;background:var(--inset);border:1px solid var(--border);border-radius:5px;overflow:hidden;flex:1;min-width:60px}
-.vu div{height:100%;width:0;background:linear-gradient(90deg,#7ee787 0%,#ffc22e 75%,#ff5436 100%)}
+.vu div{height:100%;width:0;background:linear-gradient(90deg,var(--green) 0%,var(--amber) 75%,var(--red) 100%)}
 #waRow{flex-direction:row;align-items:center;flex-wrap:wrap}
 #waRow>.ic{color:var(--green)}
 #waOk{color:var(--green);font-size:.74rem;font-weight:700;display:inline-flex;align-items:center;gap:3px}
@@ -176,12 +185,12 @@ table{width:100%;border-collapse:collapse;font-size:.8rem}
 th,td{padding:4px var(--s2);text-align:left;border-bottom:1px solid var(--line);white-space:nowrap}
 td:last-child{white-space:normal}
 th{background:var(--btn);color:var(--muted);position:sticky;top:0;font-size:.7rem;text-transform:uppercase}
-tr.cq{background:rgba(126,231,135,.14);font-weight:700}
-tr.bm{cursor:pointer}tr.bm:hover td{background:rgba(198,244,50,.1)}
+tr.cq{background:color-mix(in srgb,var(--green) 14%,transparent);font-weight:700}
+tr.bm{cursor:pointer}tr.bm:hover td{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 tr.grp td{background:var(--inset);color:var(--muted);font-size:.68rem;text-transform:uppercase}
 td.act{width:1%;padding:2px 6px}
 td.act button{background:transparent;border:none;color:var(--muted);padding:2px 7px;font-weight:800}
-td.act button:hover{background:var(--red);color:#fff}
+td.act button:hover{background:var(--red);color:var(--on-accent)}
 .call{color:var(--accent);font-weight:700;cursor:pointer;text-decoration:underline dotted}
 .empty{text-align:center;color:var(--muted);padding:var(--s4)!important;white-space:normal}
 /* Waterfall (one node, moved between tabs) */
@@ -196,7 +205,7 @@ td.act button:hover{background:var(--red);color:#fff}
 .slot-fill{height:100%;width:0;background:var(--green);transition:width .3s linear}
 .slot-fill.dec{background:var(--muted)}
 .plan{font-size:.76rem;padding:6px var(--s2);border-radius:7px;background:var(--inset);border:1px solid var(--border);color:var(--muted)}
-.plan.warn{border-color:rgba(255,224,0,.45);color:var(--amber)}
+.plan.warn{border-color:color-mix(in srgb,var(--amber) 45%,transparent);color:var(--amber)}
 .logs{background:var(--inset);border:1px solid var(--border);border-radius:10px;padding:6px var(--s2);overflow-y:auto;font-size:.74rem;color:var(--muted);white-space:pre-wrap;word-break:break-word}
 /* Map */
 #stationMap{position:relative;height:min(62vh,440px);border:1px solid var(--border);border-radius:10px;background:var(--inset);overflow:hidden;touch-action:none;cursor:grab;user-select:none}
@@ -225,7 +234,7 @@ h2 .ic,.ch>span>.ic,.lb>.ic{margin-right:5px}
 .acts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:var(--s1)}
 .acts button{padding:9px 4px;white-space:nowrap}
 .acts .ic{color:var(--accent);width:1.35em;height:1.35em}
-.acts button.on .ic{color:#000}
+.acts button.on .ic{color:var(--on-accent)}
 #txBands button{flex:1 1 32px;padding:5px 0}
 details.help>summary{cursor:pointer;color:var(--muted);font-size:.74rem;list-style:none}
 details.help>summary::-webkit-details-marker{display:none}
@@ -242,7 +251,7 @@ details.help>summary::-webkit-details-marker{display:none}
 #memCard tr.gone td:nth-child(2){color:var(--muted)}
 #memCard td.act{white-space:nowrap}
 #memCard td.act button{display:inline-flex;align-items:center;gap:3px}
-#memCard td.act button.go:hover{background:var(--accent);color:#000}
+#memCard td.act button.go:hover{background:var(--accent);color:var(--on-accent)}
 #memCard tr.ed td{display:table-cell;white-space:normal;background:var(--inset)}
 .edf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s1) var(--s2);margin-bottom:var(--s2)}
 .edf label{display:flex;flex-direction:column;font-size:.68rem;color:var(--muted)}
@@ -864,9 +873,10 @@ function drawSpec(row, n) {
   }
   const peak = Math.max(...v);
   specCtx.clearRect(0, 0, W, H);
+  const bar = css('--accent'), needle = css('--needle');
   v.forEach((m, i) => {
     const h = Math.max(2, Math.round(m / 255 * H));
-    specCtx.fillStyle = m === peak && m > 40 ? '#ff5436' : '#c6f432';
+    specCtx.fillStyle = m === peak && m > 40 ? needle : bar;
     specCtx.fillRect(i * W / bars, H - h, W / bars - 2, h);
   });
 }
@@ -1156,6 +1166,16 @@ function renderBandwidthButtons(modeId, activeIdx) {
   if (sel !== document.activeElement && sel.value !== String(activeIdx)) sel.value = activeIdx;
 }
 
+const css = v => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+// The page uses the radio's theme; names without a palette here keep the default look
+function applyTheme(name) {
+  const root = document.documentElement, slug = String(name).toLowerCase().replace(/\W+/g, '-');
+  if (root.dataset.theme === slug) return;
+  root.dataset.theme = slug;
+  document.querySelector('meta[name=theme-color]').content = css('--bg');
+  scaleSig = '';
+  if (curStatus.band_max) drawTuningScale(curStatus);
+}
 const scaleCanvas = $('scaleCanvas');
 const scaleCtx = scaleCanvas.getContext('2d');
 let scaleSig = '';
@@ -1167,10 +1187,10 @@ function drawTuningScale(d) {
   const isFm = d.mode_id === 0;
   const fCur = Number(d.raw_freq || 0), fMin = Number(d.band_min || 0), fMax = Number(d.band_max || 0);
   const cx = Math.floor(w / 2), ppu = isFm ? 2.4 : 2.0; // px per 10 kHz (FM) or per 1 kHz
-  ctx.fillStyle = '#0b1015';
+  ctx.fillStyle = css('--inset');
   ctx.fillRect(0, 0, w, h);
   ctx.lineWidth = 1;
-  ctx.strokeStyle = '#3d4d5c';
+  ctx.strokeStyle = css('--border');
   ctx.beginPath();
   ctx.moveTo(0, 6.5); ctx.lineTo(w, 6.5);
   ctx.moveTo(0, h - 1.5); ctx.lineTo(w, h - 1.5);
@@ -1181,7 +1201,7 @@ function drawTuningScale(d) {
   const f0 = Math.max(fMin, Math.floor((fCur - span) / 10) * 10);
   const f1 = Math.min(fMax, Math.ceil((fCur + span) / 10) * 10);
   const minor = new Path2D(), major = new Path2D();
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = css('--text');
   for (let f = f0; f <= f1; f += 10) {
     const x = Math.round(cx + (f - fCur) * ppu) + 0.5;
     if (x < 0 || x > w) continue;
@@ -1193,9 +1213,9 @@ function drawTuningScale(d) {
       minor.moveTo(x, 6); minor.lineTo(x, 18);
     }
   }
-  ctx.strokeStyle = '#6b7c8a'; ctx.stroke(minor);
-  ctx.strokeStyle = '#b9c6cf'; ctx.stroke(major);
-  ctx.strokeStyle = ctx.fillStyle = '#ff5436';
+  ctx.strokeStyle = css('--tick'); ctx.stroke(minor);
+  ctx.strokeStyle = css('--muted'); ctx.stroke(major);
+  ctx.strokeStyle = ctx.fillStyle = css('--needle');
   ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, h); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(cx - 6, 0); ctx.lineTo(cx + 6, 0); ctx.lineTo(cx, 8); ctx.closePath(); ctx.fill();
@@ -1300,7 +1320,7 @@ function applyStatus(d) {
   T('sqlValTxt', d.squelch); V('sqlSlider', d.squelch);
   if (d.softmute !== undefined) { T('smValTxt', d.softmute); V('smSlider', d.softmute); }
   if (d.brt !== undefined) { T('brtValTxt', d.brt); V('brtSlider', d.brt); }
-  if (d.theme_name) { T('themeNameTxt', d.theme_name); T('sumTheme', d.theme_name); }
+  if (d.theme_name) { T('themeNameTxt', d.theme_name); T('sumTheme', d.theme_name); applyTheme(d.theme_name); }
   if (d.bw !== undefined) T('sdBw', d.bw);
   if (d.volume !== undefined) T('sdVol', d.volume);
   if (d.agc !== undefined) T('sdAgc', d.agc ? agcText(d.agc) : 'Auto');
@@ -1672,7 +1692,7 @@ function renderTrafficTable() {
   }
   $('trafficBody').innerHTML = rows.map(m => {
     const isCq = (m.msg || '').startsWith('CQ ');
-    return `<tr${isCq ? ' class="cq"' : ''}><td class="mono" title="${esc(m.time)} UTC">${esc(localHms(m.time))}</td><td class="mono" style="color:${snrColor(m.snr)};font-weight:700">${m.snr > 0 ? '+' : ''}${m.snr}</td><td class="mono">${Number(m.dt).toFixed(1)}</td><td class="mono">${m.freq}</td><td><span class="call mono" data-call="${esc(m.call)}">${esc(m.call) || '--'}</span></td><td class="mono msg" data-call="${esc(m.call)}">${esc(m.msg)}${hasTx && isCq && m.call && m.call !== txState.call ? ` <button class="s" data-answer="${esc(m.call)}" ${txState.enabled ? '' : 'disabled '}title="Answer this CQ from the ESP32 (needs TX enabled in Settings)">Answer</button>` : ''}</td></tr>`;
+    return `<tr${isCq ? ' class="cq"' : ''}><td class="mono" title="${esc(m.time)} UTC">${esc(localHms(m.time))}</td><td class="mono" style="color:var(--snr${snrClass(m.snr)});font-weight:700">${m.snr > 0 ? '+' : ''}${m.snr}</td><td class="mono">${Number(m.dt).toFixed(1)}</td><td class="mono">${m.freq}</td><td><span class="call mono" data-call="${esc(m.call)}">${esc(m.call) || '--'}</span></td><td class="mono msg" data-call="${esc(m.call)}">${esc(m.msg)}${hasTx && isCq && m.call && m.call !== txState.call ? ` <button class="s" data-answer="${esc(m.call)}" ${txState.enabled ? '' : 'disabled '}title="Answer this CQ from the ESP32 (needs TX enabled in Settings)">Answer</button>` : ''}</td></tr>`;
   }).join('');
 }
 $('trafficBody').addEventListener('click', e => {
@@ -2124,7 +2144,8 @@ function clearMap() {
   try { localStorage.setItem(MAP_KEY + 'Clr', String(mapClearedAt)); } catch (e) {}
   saveStations(); renderMap();
 }
-function snrColor(s) { return s >= 0 ? '#ffffff' : s >= -12 ? '#00fc00' : s >= -18 ? '#2f9bff' : '#7a7a7a'; }
+function snrClass(s) { return s >= 0 ? 0 : s >= -12 ? 1 : s >= -18 ? 2 : 3; }
+function snrColor(s) { return ['#ffffff', '#00fc00', '#2f9bff', '#7a7a7a'][snrClass(s)]; }
 
 // Equirectangular map, 2 SVG units per degree (same projection as /map.svg); centered on the home longitude
 const SVGNS = 'http://www.w3.org/2000/svg';
