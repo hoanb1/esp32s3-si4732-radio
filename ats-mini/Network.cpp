@@ -1204,7 +1204,9 @@ static void processControlQueue()
 class FlashResponse : public AsyncWebServerResponse
 {
   public:
-    FlashResponse(int code, const char *type, const uint8_t *data, size_t len) : _data(data)
+    // owned: data is a malloc'd per-request copy, freed with the response
+    FlashResponse(int code, const char *type, const uint8_t *data, size_t len, bool owned = false)
+      : _data(data), _owned(owned)
     {
       _code = code;
       _contentType = type;
@@ -1212,7 +1214,11 @@ class FlashResponse : public AsyncWebServerResponse
       addHeader("Connection", "close", false);
       flashRespActive++;
     }
-    ~FlashResponse() { flashRespActive--; }
+    ~FlashResponse()
+    {
+      if (_owned) free((void *)_data);
+      flashRespActive--;
+    }
 
     bool _sourceValid() const override { return true; }
 
@@ -1250,7 +1256,8 @@ class FlashResponse : public AsyncWebServerResponse
         size_t inFlight = _writtenLength - _ackedLength;
         if (inFlight >= FLASH_RESP_MAX_IN_FLIGHT) break;
         if (left > FLASH_RESP_MAX_IN_FLIGHT - inFlight) left = FLASH_RESP_MAX_IN_FLIGHT - inFlight;
-        size_t n = client->add(src, left, _state == RESPONSE_HEADERS ? ASYNC_WRITE_FLAG_COPY : 0);
+        // Heap data is copied as well: lwIP may still hold it when a dropped request frees it
+        size_t n = client->add(src, left, _state == RESPONSE_HEADERS || _owned ? ASYNC_WRITE_FLAG_COPY : 0);
         if (!n) break;
         if (_state == RESPONSE_HEADERS) _headSent += n; else _sentLength += n;
         _writtenLength += n;
@@ -1264,6 +1271,7 @@ class FlashResponse : public AsyncWebServerResponse
 
   private:
     const uint8_t *_data;
+    bool _owned;
     String _head;
     size_t _headSent = 0;
 };
@@ -1687,7 +1695,11 @@ static void webInit()
       memcpy(json + len - 1, tail, sizeof(tail));
       len += sizeof(tail) - 2;
     }
-    AsyncWebServerResponse *response = new FlashResponse(200, "application/json", (const uint8_t *)json, (size_t)len);
+    // json is reused by the next request while this one is still being sent
+    uint8_t *copy = (uint8_t *)malloc((size_t)len);
+    if (!copy) { sendBusy(request); return; }
+    memcpy(copy, json, (size_t)len);
+    AsyncWebServerResponse *response = new FlashResponse(200, "application/json", copy, (size_t)len, true);
     response->addHeader("Cache-Control", "no-store");
     request->send(response);
   });
