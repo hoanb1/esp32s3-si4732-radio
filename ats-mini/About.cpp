@@ -299,7 +299,8 @@ void drawAbout()
 void aboutRegisterWeb(AsyncWebServer &server)
 {
   server.on("/api/about", HTTP_GET, [] (AsyncWebServerRequest *request) {
-    String ip = (WiFi.status() == WL_CONNECTED ? WiFi.localIP() : WiFi.softAPIP()).toString();
+    String ip;   // left empty for remote visitors
+    if(!webIsRemote(request)) ip = (WiFi.status() == WL_CONNECTED ? WiFi.localIP() : WiFi.softAPIP()).toString();
     char json[512];
     // Call and grid are validated on save: no characters that need JSON escapes
     int len = snprintf(json, sizeof(json),

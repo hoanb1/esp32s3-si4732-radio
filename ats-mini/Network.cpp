@@ -239,7 +239,7 @@ GuardedWebServer server(80);
 //
 #define WS_MAX_PAGES 3
 static AsyncWebSocket ws("/ws");
-struct WsPage { uint32_t id; AsyncWebSocketClient *client; bool audio; uint32_t logSeq; uint32_t wfSeq; };
+struct WsPage { uint32_t id; AsyncWebSocketClient *client; bool audio; bool remote; uint32_t logSeq; uint32_t wfSeq; };
 static WsPage wsPages[WS_MAX_PAGES];
 static portMUX_TYPE wsMux = portMUX_INITIALIZER_UNLOCKED;
 // The AsyncTCP task may destroy a client at any moment. The loop task uses a page's client pointer only
@@ -1460,18 +1460,57 @@ static int buildStatusJson(char *json, size_t cap)
 //
 // /ws WebSocket: page bookkeeping (AsyncTCP task) and sending (loop task)
 //
+//
+// Remote visitors are not told the network name or the addresses
+//
+
+// Empties the "ip" and "ssid" values of a status JSON in place, returns the new length
+// (the SSID is cleaned of quotes and backslashes, so the next quote ends a value)
+static int jsonHideNetwork(char *json, int len)
+{
+  static const char *const keys[] = { "\"ip\":\"", "\"ssid\":\"" };
+  for (const char *key : keys) {
+    char *value = strstr(json, key);
+    if (!value) continue;
+    value += strlen(key);
+    char *end = strchr(value, '"');
+    if (!end) continue;
+    memmove(value, end, json + len + 1 - end);
+    len -= end - value;
+  }
+  return len;
+}
+
+// A log line that names the network or carries an IPv4 address. The log ring cuts long lines but
+// never wraps them, so the line that holds a name or address also starts with these words
+static bool logLineHasNetwork(const char *line)
+{
+  static const char *const words[] = { "[WiFi]", "[NET]", "Wi-Fi", "WiFi", "Hotspot" };
+  for (const char *word : words)
+    if (strstr(line, word)) return true;
+  if (!strncmp(line, "  - '", 5)) return true;   // scan results
+  for (const char *p = line; *p; p++) {
+    unsigned a, b, c, d;
+    if (isdigit((unsigned char)*p) && sscanf(p, "%3u.%3u.%3u.%3u", &a, &b, &c, &d) == 4) return true;
+  }
+  return false;
+}
+
 static void wsOnEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type,
                       void *arg, uint8_t *data, size_t len)
 {
   if (type == WS_EVT_CONNECT) {
     bool added = false;
+    // arg is the upgrade request; it has handed its connection to the client, so check the peer there
+    bool remote = webIsRemote((AsyncWebServerRequest *)arg) ||
+                  (client->client() && client->client()->remoteIP() == TUNNEL_HOST);
     portENTER_CRITICAL(&wsMux);
     for (int i = 0; i < WS_MAX_PAGES && !added; i++) {
       if (!wsPages[i].id) {
         uint32_t head = webLogHead();
         uint32_t wf = ft8GetWebWaterfallRowCount();
         // Replay the recent log lines and the whole waterfall (each tick clamps to what the radio keeps)
-        wsPages[i] = { client->id(), client, false, head > WEBLOG_LINES ? head - WEBLOG_LINES : 0, wf > 200 ? wf - 200 : 0 };
+        wsPages[i] = { client->id(), client, false, remote, head > WEBLOG_LINES ? head - WEBLOG_LINES : 0, wf > 200 ? wf - 200 : 0 };
         added = true;
       }
     }
@@ -1602,8 +1641,17 @@ static void wsTick()
     static std::shared_ptr<std::vector<uint8_t>> beat;
     if (!statusOk && !beat && wsHeapOk(1, 1500, 128)) beat = std::make_shared<std::vector<uint8_t>>(1, (uint8_t)'.');
     // (without statusOk only the rows/logs below go out)
-    std::shared_ptr<std::vector<uint8_t>> status;
-    if (statusOk) status = std::make_shared<std::vector<uint8_t>>((uint8_t *)json, (uint8_t *)json + len);
+    std::shared_ptr<std::vector<uint8_t>> status, remoteStatus;
+    if (statusOk) {
+      bool local = false, remote = false;
+      for (int i = 0; i < WS_MAX_PAGES; i++)
+        if (pages[i].id) (pages[i].remote ? remote : local) = true;
+      if (local) status = std::make_shared<std::vector<uint8_t>>((uint8_t *)json, (uint8_t *)json + len);
+      if (remote && (!local || wsHeapOk(len, WS_HEAP_RESERVE_STATUS, WS_SLACK_STATUS))) {
+        int hidden = jsonHideNetwork(json, len);   // after the local copy was taken
+        remoteStatus = std::make_shared<std::vector<uint8_t>>((uint8_t *)json, (uint8_t *)json + hidden);
+      }
+    }
     uint32_t wfHead = ft8GetWebWaterfallRowCount();
     const uint8_t *wf = ft8GetWebWaterfallBuffer();
     for (int i = 0; i < WS_MAX_PAGES; i++) {
@@ -1622,7 +1670,8 @@ static void wsTick()
         }
       } else stallId[i] = 0;
       if (!c || !c->canSend() || c->queueLen() > 0) continue;   // still sending the last tick: it gets the next one
-      if (status) c->text(status);
+      const auto &frame = pages[i].remote ? remoteStatus : status;
+      if (frame) c->text(frame);
       else if (beat) c->text(beat);
       if (!(c = wsLive(i, pages[i].id))) continue;
       // A page gets one kind of waterfall rows, history included, so it never changes its look: the
@@ -1676,7 +1725,8 @@ static void wsTick()
       uint32_t seq = pages[i].logSeq;
       if (head - seq > WEBLOG_LINES) seq = head - WEBLOG_LINES;   // fell behind: skip the lost lines
       for (int n = 0; n < 4 && seq != head && (c = wsLive(i, pages[i].id)) && c->canSend() && c->queueLen() < 2; n++, seq++)
-        if (wsHeapOk(WEBLOG_LINE_LEN) && webLogGet(seq, line, sizeof(line))) c->text(line);
+        if (wsHeapOk(WEBLOG_LINE_LEN) && webLogGet(seq, line, sizeof(line)) &&
+            !(pages[i].remote && logLineHasNetwork(line))) c->text(line);
       portENTER_CRITICAL(&wsMux);
       if (wsPages[i].id == pages[i].id) wsPages[i].logSeq = seq;
       portEXIT_CRITICAL(&wsMux);
@@ -1761,6 +1811,7 @@ static void webInit()
     static char json[1408 + sizeof(tail)];
     int len = buildStatusJson(json, 1408);
     if (webIsRemote(request) && len > 0 && json[len - 1] == '}') {
+      len = jsonHideNetwork(json, len);
       memcpy(json + len - 1, tail, sizeof(tail));
       len += sizeof(tail) - 2;
     }
