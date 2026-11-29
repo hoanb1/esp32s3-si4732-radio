@@ -22,6 +22,7 @@
 #include "Layout-FT8.h"
 #include "esp_bt.h"
 #include "AutoCal.h"
+#include "V3sUi.h"
 
 SET_LOOP_TASK_STACK_SIZE(6144);
 
@@ -837,6 +838,9 @@ bool processRssiSnr()
   // G8PTN: Based on 1.2s interval, update RSSI & SNR
   if(!(updateCounter++ & 7))
   {
+#if defined(BOARD_V3S)
+    v3sSignalSample(newRSSI);
+#endif
     // Show RSSI status only if this condition has changed
     if(newRSSI != rssi)
     {
@@ -876,12 +880,16 @@ void loop()
 
   // if(encCount && getCpuFrequencyMhz()!=240) setCpuFrequencyMhz(240);
 
+  // Set when a click comes from remote control (serial or web), not the knob
+  bool remoteClick = false;
+
   // Receive and execute serial command
   if(Serial.available()>0)
   {
     int revent = remoteDoCommand(Serial.read());
     needRedraw |= !!(revent & REMOTE_CHANGED);
     pb1st.wasClicked |= !!(revent & REMOTE_CLICK);
+    remoteClick |= !!(revent & REMOTE_CLICK);
     int direction = revent >> REMOTE_DIRECTION;
     encCount = direction? direction : encCount;
     encCountAccel = direction? direction : encCountAccel;
@@ -900,7 +908,7 @@ void loop()
   {
     uint8_t ev = webBtnEvent;
     webBtnEvent = 0;
-    if(ev == 1) pb1st.wasClicked = true;
+    if(ev == 1) pb1st.wasClicked = remoteClick = true;
     else if(ev == 2) pb1st.wasShortPressed = true;
     else if(ev == 3) pb1st.isLongPressed = true;
     else if(ev == 4) { seekStop = false; needRedraw |= doSeek(1, 1); currentTime = millis(); prefsRequestSave(SAVE_CUR_BAND); }
@@ -983,6 +991,13 @@ void loop()
           // Current frequency may have changed
           prefsRequestSave(SAVE_CUR_BAND);
           break;
+#if defined(BOARD_V3S)
+        case CMD_TABS:
+          // Move the highlight along the bottom tabs
+          v3sTabFocus = (v3sTabFocus + V3_TABS + (encCount > 0 ? 1 : -1)) % V3_TABS;
+          needRedraw = true;
+          break;
+#endif
         default:
           // Side bar menus / settings
           needRedraw |= doSideBar(currentCmd, encCount, encCountAccel);
@@ -1066,6 +1081,15 @@ void loop()
       {
         // Activate menu
         currentCmd = CMD_MENU;
+#if defined(BOARD_V3S)
+        // The V3S screens have bottom tabs: the knob picks one first, "Menu" preselected.
+        // The S-meter layout has none, and a remote click opens the menu directly.
+        if(!remoteClick && (ft8GetDigitalMode() != FT8_DIG_OFF || uiLayoutIdx != UI_SMETER))
+        {
+          v3sTabFocus = V3_TAB_MENU;
+          currentCmd = CMD_TABS;
+        }
+#endif
         needRedraw = true;
       }
     }
@@ -1156,7 +1180,7 @@ void loop()
   if(needRedraw) background_timer = currentTime;
   if((currentTime - background_timer) > BACKGROUND_REFRESH_TIME)
   {
-    if(currentCmd == CMD_NONE) needRedraw = true;
+    if(currentCmd == CMD_NONE || currentCmd == CMD_TABS) needRedraw = true;
     background_timer = currentTime;
   }
 
