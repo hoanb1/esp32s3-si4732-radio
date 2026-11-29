@@ -208,7 +208,6 @@ static int32_t v3sEditGet(uint16_t cmd)
     case CMD_RDS:       return(rdsModeIdx);
     case CMD_UTCOFFSET: return(utcOffsetIdx);
     case CMD_THEME:     return(themeIdx);
-    case CMD_ZOOM:      return(zoomMenu);
     case CMD_SCROLL:    return(scrollDirection);
     case CMD_SLEEP:     return(currentSleep);
     case CMD_SLEEPMODE: return(sleepModeIdx);
@@ -275,7 +274,6 @@ static void v3sEditRestore(uint16_t cmd, int32_t v)
     case CMD_RDS:       rdsModeIdx = v; doRDSMode(0); break;
     case CMD_UTCOFFSET: utcOffsetIdx = v; doUTCOffset(0); break;
     case CMD_THEME:     themeIdx = v; break;
-    case CMD_ZOOM:      zoomMenu = v; break;
     case CMD_SCROLL:    scrollDirection = v; break;
     case CMD_SLEEP:     currentSleep = v; break;
     case CMD_SLEEPMODE: sleepModeIdx = v; break;
@@ -633,7 +631,7 @@ static int v3sChoiceCount(uint16_t cmd)
     case CMD_THEME:     return(getTotalThemes());
     case CMD_SLEEPMODE: return(ITEM_COUNT(sleepModeDesc));
     case CMD_WIFIMODE:  return(ITEM_COUNT(wifiModeDesc));
-    case CMD_ZOOM: case CMD_SCROLL: case CMD_PSKR: return(2);
+    case CMD_SCROLL: case CMD_PSKR: return(2);
     default:            return(0);
   }
 }
@@ -684,7 +682,6 @@ static void v3sChoiceName(uint16_t cmd, int i, V3sRow &r)
     case CMD_THEME:     name = theme[i].name; break;
     case CMD_SLEEPMODE: name = sleepModeDesc[i]; break;
     case CMD_WIFIMODE:  name = wifiModeDesc[i]; break;
-    case CMD_ZOOM:      name = i ? "On" : "Off"; break;
     case CMD_SCROLL:    name = i ? "Reverse" : "Normal"; break;
     case CMD_PSKR:      name = i ? "On" : "Off"; break;
   }

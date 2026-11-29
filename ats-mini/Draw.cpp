@@ -553,27 +553,6 @@ void drawScale(uint32_t freq)
 // Draw stereo indicator
 //
 //
-// Draw S-meter
-//
-void drawSMeter(int strength, int x, int y)
-{
-  spr.drawTriangle(x + 1, y + 1, x + 11, y + 1, x + 6, y + 6, TH.smeter_icon);
-  spr.drawLine(x + 6, y + 1, x + 6, y + 14, TH.smeter_icon);
-
-  for(int i=0 ; i<strength ; i++)
-    spr.fillRect(15 + x + i * 4, 2 + y, 2, 12, i < 10 ? TH.smeter_bar : TH.smeter_bar_plus);
-}
-
-//
-// Draw stereo indicator
-//
-void drawStereoIndicator(int x, int y, bool stereo)
-{
-  // Split S-meter into two rows
-  if(stereo) spr.fillRect(15 + x, 7 + y, 4 * 17 - 2, 2, TH.bg);
-}
-
-//
 // Draw RDS station name (also CB channel, etc)
 //
 void drawStationName(const char *name, int x, int y)

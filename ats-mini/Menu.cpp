@@ -1766,8 +1766,6 @@ static void drawAgc(int x, int y, int sx)
   spr.setTextDatum(MC_DATUM);
   spr.setTextColor(TH.menu_param);
 
-  // G8PTN: Read back value is not used
-  // rx.getAutomaticGainControl();
   if(!agcNdx && !agcIdx)
   {
     spr.setFreeFont(&Orbitron_Light_24);
