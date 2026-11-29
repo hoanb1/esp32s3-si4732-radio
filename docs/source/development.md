@@ -101,7 +101,7 @@ To preview the theme, paste it to the serial console with the <kbd>!</kbd> chara
 !x0000xFFFFxD69AxF800xD69Ax07E0xF800xF800xFFFFxFFFFx07E0xF800x001FxFFE0xD69AxD69AxD69Ax0000xD69AxD69AxF800xBEDFx0000xF800xFFFFxBEDFx105BxBEDFxBEDFxFFFFxD69AxF800xFFE0xD69AxFFFFxF800xC638
 ```
 
-Once you are happy, add the resulting colors to `Theme.cpp`.
+Once you are happy, add the resulting colors to `Themes.cpp`.
 
 ## Release process
 

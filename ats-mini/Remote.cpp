@@ -613,7 +613,6 @@ int remoteDoCommand(char key)
     case '1': case '2': case '3': case '4': case '5':
     case '6': case '7':
     {
-      extern bool tuneToMemory(const Memory *memory);
       uint8_t mIdx = (uint8_t)(key - '1');
       if (mIdx < getTotalMemories() && memories[mIdx].freq) {
         tuneToMemory(&memories[mIdx]);
