@@ -547,9 +547,26 @@ void netTickTime()
       netRefused = netBusy = 0;
     }
     if (wifiModeIdx > NET_AP_ONLY) {
+#if defined(BOARD_V3S)
+      static uint8_t apRetries = 0, apIdleTicks = 0;
+      if (WiFi.status() == WL_CONNECTED) apRetries = apIdleTicks = 0;
+#endif
       if (WiFi.status() != WL_CONNECTED) {
         // If already broadcasting fallback Hotspot AP, keep AP locked on channel without STA channel-hopping
         if ((WiFi.getMode() & WIFI_AP) != 0) {
+#if defined(BOARD_V3S)
+          // Fallback hotspot with nobody on it: try the saved networks a few more times (1, 3 and
+          // 10 minutes apart), or one failed join keeps the radio off the LAN until a power cycle
+          static const uint8_t retryTicks[] = {10, 30, 100};   // of 6 s
+          if (wifiModeIdx != NET_SYNC && apRetries < ITEM_COUNT(retryTicks)) {
+            if (WiFi.softAPgetStationNum()) apIdleTicks = 0;
+            else if (++apIdleTicks >= retryTicks[apRetries]) {
+              apRetries++;
+              apIdleTicks = 0;
+              netRequestConnect();
+            }
+          }
+#endif
           return;
         }
         disconnectTicks++;

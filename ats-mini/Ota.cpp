@@ -7,15 +7,21 @@
 #include <WiFi.h>
 #include <Update.h>
 #include <esp_ota_ops.h>
+#include <hal/wdt_hal.h>
+#include <soc/rtc.h>
 
 //
 // POST /api/ota streams an application image (ats-mini.ino.bin) into the unused app slot.
-// A new image boots "pending": it is confirmed once Wi-Fi and the web server have been up
-// for OTA_HEALTHY_MS, and the bootloader goes back to the previous one if the radio resets
-// before that.
+// A new image boots "pending": it is confirmed once the web server has been reachable (on the
+// saved network, or from a hotspot client) for OTA_HEALTHY_MS. The bootloader goes back to the
+// previous image if the radio resets before that, so an unconfirmed image is given
+// OTA_DEADLINE_MS before it is rolled back, and the RTC watchdog resets the chip if it hangs.
 //
 #define OTA_HEALTHY_MS    30000
 #define OTA_RESTART_MS    2000    // lets the reply reach the browser
+#define OTA_DEADLINE_MS   180000  // pending and still not confirmed: roll back
+#define OTA_HANG_MS       240000  // watchdog for a pending image that stops running
+#define OTA_REBOOT_MS     15000   // watchdog for a restart that hangs while shutting down
 #define OTA_IMAGE_MAGIC   0xE9
 #define OTA_CHIP_ESP32S3  9       // chip id at byte 12 of the image header
 #define OTA_DESC_MAGIC    0xABCD5432u // application descriptor at byte 32 (bootloaders have none)
@@ -34,6 +40,31 @@ static bool otaPending()
   esp_ota_img_states_t state;
   return esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
          state == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
+// RTC watchdog, resets the whole chip after ms; 0 turns it off
+static void otaWatchdog(uint32_t ms)
+{
+  wdt_hal_context_t rtc = RWDT_HAL_CONTEXT_DEFAULT();
+
+  wdt_hal_write_protect_disable(&rtc);
+  wdt_hal_disable(&rtc);
+  wdt_hal_write_protect_enable(&rtc);
+  if (!ms) return;
+
+  wdt_hal_init(&rtc, WDT_RWDT, 0, false);
+  wdt_hal_write_protect_disable(&rtc);
+  wdt_hal_config_stage(&rtc, WDT_STAGE0, (uint32_t)((uint64_t)ms * rtc_clk_slow_freq_get_hz() / 1000),
+                       WDT_STAGE_ACTION_RESET_RTC);
+  wdt_hal_enable(&rtc);
+  wdt_hal_write_protect_enable(&rtc);
+}
+
+void otaBootGuard()
+{
+  if (!otaPending()) return;
+  Serial.println("[OTA] New firmware pending: watchdog armed");
+  otaWatchdog(OTA_HANG_MS);
 }
 
 // The slot an update goes into, NULL with a single-slot partition table
@@ -138,21 +169,40 @@ void otaRegisterRoutes(AsyncWebServer &server)
 
 void otaTickTime()
 {
-  if (otaRestartAt && (int32_t)(millis() - otaRestartAt) >= 0) ESP.restart();
+  if (otaRestartAt && (int32_t)(millis() - otaRestartAt) >= 0)
+  {
+    otaWatchdog(OTA_REBOOT_MS);
+    ESP.restart();
+  }
 
   static uint32_t checkedAt = 0, healthyAt = 0;
-  static bool confirmed = false;
-  if (confirmed || millis() - checkedAt < 1000) return;
+  static bool done = false;
+  if (done || millis() - checkedAt < 1000) return;
   checkedAt = millis();
 
-  if (!otaWebUp || !(WiFi.status() == WL_CONNECTED || (WiFi.getMode() & WIFI_MODE_AP))) {
+  // A hotspot nobody has joined proves nothing, unless the radio is set to hotspot only
+  bool reachable = otaWebUp && (WiFi.status() == WL_CONNECTED ||
+    ((WiFi.getMode() & WIFI_MODE_AP) && (wifiModeIdx == NET_AP_ONLY || WiFi.softAPgetStationNum() > 0)));
+
+  if (!reachable) {
     healthyAt = 0;
   } else if (!healthyAt) {
     healthyAt = checkedAt | 1;
   } else if (checkedAt - healthyAt >= OTA_HEALTHY_MS) {
-    confirmed = true;
+    done = true;
     if (otaPending() && esp_ota_mark_app_valid_cancel_rollback() == ESP_OK)
       Serial.println("[OTA] New firmware confirmed");
+    otaWatchdog(0);
+    return;
+  }
+
+  if (!healthyAt && checkedAt >= OTA_DEADLINE_MS && otaPending())
+  {
+    Serial.println("[OTA] New firmware not reachable: rolling back");
+    Serial.flush();
+    esp_ota_mark_app_invalid_rollback_and_reboot();   // returns only without an image to go back to
+    done = true;
+    otaWatchdog(0);
   }
 }
 
