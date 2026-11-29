@@ -19,6 +19,7 @@ uint8_t v3sTabFocus = V3_TAB_MENU;
 uint8_t v3sTabSel = V3_TAB_MENU;
 uint8_t v3sVolumeLeft = 0;
 bool v3sTabHint = false;
+bool v3sDigitSel = false;
 
 static const V3sFont *const fonts[] =
 {

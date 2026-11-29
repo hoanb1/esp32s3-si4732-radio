@@ -1303,7 +1303,7 @@ void v3sTabsFocus()
 bool clickHandler(uint16_t cmd, bool shortPress)
 {
 #if defined(BOARD_V3S)
-  if(v3sEditClick(cmd, shortPress)) return(true);
+  if(v3sEditClick(cmd)) return(true);
 #endif
 
   switch(cmd)

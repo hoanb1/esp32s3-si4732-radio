@@ -926,7 +926,17 @@ void loop()
     webBtnEvent = 0;
     if(ev == 1) pb1st.wasClicked = remoteClick = true;
     else if(ev == 2) pb1st.wasShortPressed = true;
+#if defined(BOARD_V3S)
+    // A remote hold goes back; with nothing to go back from it sleeps
+    else if(ev == 3)
+    {
+      pb1st.isLongPressed = true;
+      pb1st.isVeryLongPressed = sleepOn() || currentCmd == CMD_NONE ||
+        (currentCmd == CMD_TABS && ft8GetDigitalMode() == FT8_DIG_OFF);
+    }
+#else
     else if(ev == 3) pb1st.isLongPressed = true;
+#endif
     else if(ev == 4) { seekStop = false; needRedraw |= doSeek(1, 1); currentTime = millis(); prefsRequestSave(SAVE_CUR_BAND); }
     else if(ev == 5) { seekStop = false; needRedraw |= doSeek(-1, -1); currentTime = millis(); prefsRequestSave(SAVE_CUR_BAND); }
   }
@@ -936,6 +946,11 @@ void loop()
   if(!pb1st.isLongPressed) longPressUsed = false;
 
 #if defined(BOARD_V3S)
+  static bool sleepPressUsed = false;
+  if(!pb1st.isLongPressed) sleepPressUsed = false;
+  // A click is a click, however it was sent
+  if(pb1st.wasShortPressed) { pb1st.wasClicked = true; pb1st.wasShortPressed = false; }
+
   needRedraw |= v3sRestSync();
 #endif
 
@@ -1013,6 +1028,14 @@ void loop()
           prefsRequestSave(SAVE_CUR_BAND);
           break;
         case CMD_FREQ:
+#if defined(BOARD_V3S)
+          if(v3sDigitSel)
+          {
+            doSelectDigit(encCount);
+            needRedraw = true;
+            break;
+          }
+#endif
           // Digit tuning
           needRedraw |= doDigit(encCount);
           // Current frequency may have changed
@@ -1053,15 +1076,29 @@ void loop()
       elapsedSleep = elapsedCommand = currentTime;
     }
 #if defined(BOARD_V3S)
-    // Hold in any menu, list or editor: one level back, nothing saved
-    // (on the radio screen the tabs are the top level: there the hold switches the display off)
-    else if(pb1st.isLongPressed && (longPressUsed || (!sleepOn() && currentCmd != CMD_NONE &&
-            !(currentCmd == CMD_TABS && ft8GetDigitalMode() == FT8_DIG_OFF))))
+    // The longer hold switches the display off, wherever the shorter one led
+    else if(pb1st.isVeryLongPressed && !sleepPressUsed)
+    {
+      sleepPressUsed = longPressUsed = true;
+      if(!sleepOn()) Serial.println("[SLEEP] on: long press");
+      sleepOn(!sleepOn());
+      needRedraw = true;
+      // CPU sleep can take long time, renew the timestamps
+      elapsedSleep = elapsedCommand = currentTime = millis();
+    }
+    // Hold: back, one level, nothing saved. The radio tabs are the top level. Asleep, it wakes
+    else if(pb1st.isLongPressed)
     {
       if(!longPressUsed)
       {
-        v3sBack();
         longPressUsed = true;
+        if(sleepOn())
+        {
+          sleepPressUsed = true;
+          sleepOn(false);
+        }
+        else if(currentCmd != CMD_NONE && !(currentCmd == CMD_TABS && ft8GetDigitalMode() == FT8_DIG_OFF))
+          v3sBack();
         needRedraw = true;
         elapsedSleep = elapsedCommand = currentTime = millis();
       }
@@ -1079,7 +1116,6 @@ void loop()
         elapsedSleep = elapsedCommand = currentTime = millis();
       }
     }
-#endif
     else if(pb1st.isLongPressed)
     {
       // Encoder is being LONG PRESSED: TOGGLE DISPLAY
@@ -1089,6 +1125,7 @@ void loop()
       elapsedSleep = elapsedCommand = currentTime = millis();
 
     }
+#endif
     else if(pb1st.wasClicked || pb1st.wasShortPressed)
     {
       // Encoder click or short press
@@ -1108,7 +1145,11 @@ void loop()
         else if(sleepModeIdx == SLEEP_UNLOCKED)
         {
           // Allow to adjust the volume in sleep mode
+#if defined(BOARD_V3S)
+          if(pb1st.wasClicked && currentCmd==CMD_NONE)
+#else
           if(pb1st.wasShortPressed && currentCmd==CMD_NONE)
+#endif
             currentCmd = CMD_VOLUME;
           else if(currentCmd==CMD_VOLUME)
             clickHandler(currentCmd, pb1st.wasShortPressed);
@@ -1126,9 +1167,11 @@ void loop()
       }
       else if(currentCmd != CMD_NONE)
       {
-        // Deactivate modal mode
+#if !defined(BOARD_V3S)
+        // Deactivate modal mode (on the V3S a click never leaves: that is the hold)
         currentCmd = CMD_NONE;
         needRedraw = true;
+#endif
       }
 #if defined(BOARD_V3S)
       else if(!remoteClick)
@@ -1163,6 +1206,7 @@ void loop()
 #if defined(BOARD_V3S)
   needRedraw |= v3sRestSync();
   v3sEditSync();
+  if(currentCmd != CMD_FREQ) v3sDigitSel = false;
   if(v3sToastExpired()) needRedraw = true;
   // Unused tabs: the focus returns to the last used tab. The decoder screens take
   // the knob back for their views
