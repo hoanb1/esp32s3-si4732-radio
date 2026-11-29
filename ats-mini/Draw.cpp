@@ -314,8 +314,8 @@ void drawFreqDigit(int x, int y, const FreqDigits &set, char digit, uint16_t col
     }
 }
 
-// Frequency text of digits and '.', right edge at x, vertical middle at y.
-// 32 px per digit and 12 px per dot, which the digit selector underlines rely on
+// Frequency text of digits, '.' and ' ', right edge at x, vertical middle at y.
+// 32 px per digit, 12 px per dot or space, which the digit selector underlines rely on
 static void drawBigFrequency(const char *text, int x, int y, uint16_t color)
 {
   for(int i = strlen(text) - 1 ; i >= 0 ; i--)
@@ -325,6 +325,8 @@ static void drawBigFrequency(const char *text, int x, int y, uint16_t color)
       x -= 12;
       spr.fillRoundRect(x + 3, y + 17, 7, 7, 1, color);
     }
+    else if(text[i] == ' ')
+      x -= 12;
     else
     {
       x -= 32;
@@ -396,14 +398,20 @@ void drawFrequency(uint32_t freq, int x, int y, int ux, int uy, uint8_t hl)
     else
     {
       // Up to six digits in kHz: narrower ones so they clear the side bar
-      const int pitch = 28;
-      for(int i = strlen(text) - 1, k = 1 ; i >= 0 ; i--, k++)
-        drawFreqDigit(x - k * pitch + 2, y - 22, freqDigits25, text[i], TH.freq_text);
+      const int pitch = 28, gap = 6;  // gap: between the thousands
+      for(int i = strlen(text) - 1, right = x ; i >= 0 ; i--)
+      {
+        if(text[i] == ' ') { right -= gap; continue; }
+        right -= pitch;
+        drawFreqDigit(right + 2, y - 22, freqDigits25, text[i], TH.freq_text);
+      }
       if(li)
       {
         // In kHz the digits start one place higher (96000 against 96.00)
         int k = hl / 2 + 1, odd = hl & 1;
         moved = { x - (k + 1 + odd) * pitch + 2 + (odd ? 12 : 0), y + 28, odd ? 2 * pitch - 16 : pitch - 4 };
+        if(k + odd >= 3) moved.x -= gap;
+        if(odd && k == 2) moved.w += gap;
         li = &moved;
       }
     }
@@ -416,25 +424,37 @@ void drawFrequency(uint32_t freq, int x, int y, int ux, int uy, uint8_t hl)
     uint32_t hz = freq * 1000 + (isSSB() ? currentBFO : 0);
     char text[32];
 
-    if(mhz)
+    // "7.906" MHz or "7 906" kHz
+    freqUnitFormat(text, sizeof(text), hz, false, mhz);
+    drawBigFrequency(text, x, y, TH.freq_text);
+
+    // The dot or space in the big digits moves the underlines left of it
+    if(li && hl >= 10 && (mhz || hz >= 1800000))
     {
-      freqUnitFormat(text, sizeof(text), hz, false, true);
-      // The dot after the MHz digits moves the underlines left of it
-      if(li && hl >= 10)
+      moved = *li;
+      if(hl >= 12) moved.x -= 12;
+      else if(hl & 1) { moved.x -= 12; moved.w += 12; }
+      li = &moved;
+    }
+
+    if(isSSB())
+    {
+      // Small Hz digits, the 1 Hz one only when it is in use
+      bool ones = hz % 10 || hl < 2;
+      if(ones) snprintf(text, sizeof(text), "%s%03lu", mhz ? "" : ".", (unsigned long)(hz % 1000));
+      else snprintf(text, sizeof(text), "%s%02lu", mhz ? "" : ".", (unsigned long)(hz % 1000 / 10));
+      spr.setTextDatum(ML_DATUM);
+      spr.drawString(text, (mhz ? 8 : 4) + x, 17 + y, 4);
+      // Without the dot the small digits start further left
+      if(li && mhz && hl < 6)
       {
         moved = *li;
-        if(hl >= 12) moved.x -= 12;
-        else if(hl & 1) { moved.x -= 12; moved.w += 12; }
+        moved.x -= 4;
         li = &moved;
       }
     }
-    else
-      snprintf(text, sizeof(text), "%3.3lu", (unsigned long)(hz / 1000));
-
-    drawBigFrequency(text, x, y, TH.freq_text);
-    spr.setTextDatum(ML_DATUM);
-    snprintf(text, sizeof(text), ".%3.3lu", (unsigned long)(hz % 1000));
-    spr.drawString(text, 4+x, 17+y, 4);
+    else if(hl < 6)
+      li = 0;
   }
 
   spr.setTextDatum(ML_DATUM);

@@ -2296,14 +2296,23 @@ static const String webThemeSelector()
   return(result);
 }
 
+// "7.906 01 MHz" or "7 906.01 kHz": the last Hz set apart, left out when zero
+static String webFreqText(uint32_t hz, bool isFm, bool mhz)
+{
+  char big[16], sub[8] = "";
+  unsigned rest = isFm? 0 : hz % 1000;
+  freqUnitFormat(big, sizeof(big), hz, isFm, mhz);
+  if(rest)
+    snprintf(sub, sizeof(sub), rest % 10? "%s%03u" : "%s%02u", mhz? " " : ".", rest % 10? rest : rest / 10);
+  return(String(big) + sub + (mhz? " MHz " : " kHz "));
+}
+
 static const String webRadioPage()
 {
   String ip = "";
   String ssid = "";
-  double khz = currentMode == FM? currentFrequency * 10.0 : currentFrequency + currentBFO / 1000.0;
-  String freq = freqUnitMhz()?
-    String(khz / 1000.0, currentMode == FM? 2 : 5) + "MHz "
-  : String(khz, currentMode == FM? 0 : 2) + "kHz ";
+  uint32_t hz = currentMode == FM? currentFrequency * 10000UL : currentFrequency * 1000UL + currentBFO;
+  String freq = webFreqText(hz, currentMode == FM, freqUnitMhz());
 
   if(WiFi.status()==WL_CONNECTED)
   {
@@ -2349,9 +2358,7 @@ static const String webMemoryPage()
     {
       uint32_t hz = memories[j].freq;
       bool isFm = memories[j].mode == FM;
-      String freq = freqUnitIsMhz(memories[j].band, hz / 1000)?
-        String(hz / 1000000.0, isFm? 2 : 5) + "MHz "
-      : String(hz / 1000.0, isFm? 0 : 2) + "kHz ";
+      String freq = webFreqText(hz, isFm, freqUnitIsMhz(memories[j].band, hz / 1000));
       items += freq + bandModeDesc[memories[j].mode] + "</TD></TR>";
     }
   }

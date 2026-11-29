@@ -120,6 +120,7 @@ input[type=range]{accent-color:var(--accent);cursor:pointer;flex:1;min-width:80p
 .freq .dc:not(.off):hover .dg,.freq .dg:focus-visible{background:rgba(255,84,54,.18);color:var(--red);outline:none}
 .freq .dc.sm{margin-top:calc(var(--dh)*.34)}
 .freq .dc.sm .dg{height:calc(var(--dh)*.66);width:calc(var(--dh)*.4)}
+.fgap{width:calc(var(--dh)*.14);font-size:0}.fgap.sm{width:calc(var(--dh)*.1)}
 .fdot.sm{width:calc(var(--dh)*.08);top:calc(var(--dh)*.01)}
 .freq .ar{display:block;width:100%;height:17px;min-height:0;padding:0;border:0;border-radius:4px;background:none;color:var(--accent);font-size:.62rem;line-height:17px;opacity:.55;touch-action:manipulation}
 .freq .ar:hover{background:var(--btn);color:var(--red);opacity:1}
@@ -889,12 +890,15 @@ function renderFreq(d) {
 }
 // freq_khz is in MHz in FM
 function statusHz(d) { return Math.round(parseFloat(d.freq_khz) * (d.mode_id === 0 ? 1e6 : 1e3)); }
-// 14.074.00 (MHz.kHz.tens of Hz) or 14074.00 kHz; FM 96.00 MHz or 96000 kHz
-function freqText(hz, isFm, mhz) {
-  if (isFm) return mhz ? (hz / 1e6).toFixed(2) : String(Math.round(hz / 1e3));
-  if (!mhz) return (hz / 1e3).toFixed(2);
-  const t = Math.round(hz / 10), pad = (v, n) => String(v).padStart(n, '0');
-  return `${Math.floor(t / 1e5)}.${pad(Math.floor(t / 100) % 1000, 3)}.${pad(t % 100, 2)}`;
+// Thousands set apart: 7906 -> 7 906 (medium wave stays 1071)
+const khzText = khz => khz >= 1800 ? `${Math.floor(khz / 1000)} ${String(khz % 1000).padStart(3, '0')}` : String(khz);
+// 7.906 01 MHz or 7 906.01 kHz (SSB, with the Hz), 7.906 MHz or 7 906 kHz (AM); FM 96.00 MHz or 96 000 kHz
+function freqText(hz, modeId, mhz) {
+  if (modeId === 0) return mhz ? (hz / 1e6).toFixed(2) : khzText(Math.round(hz / 1e3));
+  const khz = Math.floor(hz / 1e3), big = mhz ? (khz / 1e3).toFixed(3) : khzText(khz);
+  if (modeId === 3) return big;
+  const sub = String(hz % 1000).padStart(3, '0');   // the 1 Hz digit only when it is in use
+  return big + (mhz ? ' ' : '.') + (hz % 10 ? sub : sub.slice(0, 2));
 }
 const unitName = mhz => mhz ? 'MHz' : 'kHz';
 // Digits are updated in place, so hover and keyboard focus survive a step
@@ -902,17 +906,18 @@ function drawDigits(hz, modeId, mhz) {
   const sig = `${hz}|${modeId}|${mhz}`;
   if (sig === freqDigitsSig) return;
   freqDigitsSig = sig;
-  const isFm = modeId === 0, ssb = modeId === 1 || modeId === 2, grouped = mhz && !isFm;
-  const txt = freqText(hz, isFm, mhz);
-  const lowest = isFm ? (mhz ? 1e4 : 1e3) : 10;   // value of the last digit
+  const isFm = modeId === 0, ssb = modeId === 1 || modeId === 2;
+  const txt = freqText(hz, modeId, mhz);
+  const lowest = isFm ? (mhz ? 1e4 : 1e3) : !ssb ? 1e3 : hz % 10 ? 1 : 10;   // value of the last digit
   const box = $('freqDisplay'), shape = txt.replace(/\d/g, '0');
-  const key = shape + (grouped ? 'g' : '');
+  const tail = ssb ? shape.lastIndexOf(mhz ? ' ' : '.') : -1;   // the Hz, in smaller type
+  const key = `${shape}|${tail}`;
   if (box.dataset.shape !== key) {
     box.dataset.shape = key;
     box.textContent = '';
     for (let i = 0; i < shape.length; i++) {
-      const small = grouped && i >= shape.lastIndexOf('.') ? ' sm' : '';   // tens of Hz in smaller type
-      if (shape[i] !== '0') { const p = document.createElement('span'); p.className = 'fdot' + small; p.textContent = shape[i]; box.append(p); continue; }
+      const small = tail >= 0 && i >= tail ? ' sm' : '';
+      if (shape[i] !== '0') { const p = document.createElement('span'); p.className = (shape[i] === ' ' ? 'fgap' : 'fdot') + small; p.textContent = shape[i]; box.append(p); continue; }
       const c = document.createElement('span');
       c.className = 'dc' + small;
       c.innerHTML = '<button type="button" class="ar" data-dir="1" tabindex="-1">▲</button><span class="dg"></span><button type="button" class="ar" data-dir="-1" tabindex="-1">▼</button>';
@@ -993,7 +998,7 @@ function openFreqEdit(initial) {
   $('freqDisplay').classList.add('hidden');
   inp.classList.remove('hidden');
   inp.value = initial;
-  inp.placeholder = curStatus.freq_khz ? freqText(statusHz(curStatus), curStatus.mode_id === 0, !!curStatus.mhz) : '';
+  inp.placeholder = curStatus.freq_khz ? freqText(statusHz(curStatus), curStatus.mode_id, !!curStatus.mhz) : '';
   inp.focus();
 }
 function closeFreqEdit() {
@@ -1146,7 +1151,7 @@ function applyStatus(d) {
     V('tzSel', d.utc_off);
     if (d.utc_off !== utcOff) { utcOff = d.utc_off; T('tzName', tzName(utcOff)); renderTrafficTable(); if (txState.events) renderTx(txState); }
   }
-  const shown = `${freqText(statusHz(d), d.mode_id === 0, !!d.mhz)} ${unitName(d.mhz)}`;
+  const shown = `${freqText(statusHz(d), d.mode_id, !!d.mhz)} ${unitName(d.mhz)}`;
   T('hdrSum', `${shown} · ${mode}`);
   renderFreq(d);
   T('unitDisplay', unitName(d.mhz));
@@ -1251,8 +1256,10 @@ let unitMap;
 function listFreq(hz, isFm, bandId, band) {
   const choice = (unitMap || '')[bandId];
   const mhz = choice === '2' || (choice !== '1' && (isFm || (hz >= 1.8e6 && !String(band || '').startsWith('MW'))));
-  const sub = isFm ? 0 : hz % 1000 ? 1 : 0;   // keep half-kHz channels such as 7047.5
-  return mhz ? `${(hz / 1e6).toFixed(isFm ? 2 : 3 + sub)} MHz` : `${(hz / 1e3).toFixed(sub)} kHz`;
+  const khz = Math.floor(hz / 1e3), rest = isFm ? 0 : hz % 1000;   // keep half-kHz channels such as 7047.5
+  const sub = String(rest).padStart(3, '0').replace(/0$/, '');
+  if (mhz) return `${isFm ? (hz / 1e6).toFixed(2) : (khz / 1e3).toFixed(3)}${rest ? ' ' + sub : ''} MHz`;
+  return `${khzText(khz)}${rest ? '.' + sub.replace(/0$/, '') : ''} kHz`;
 }
 function renderBookmarks() {
   T('bmCountTxt', `Saved: ${bookmarksCache.length}/24`);

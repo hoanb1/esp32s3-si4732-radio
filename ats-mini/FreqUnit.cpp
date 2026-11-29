@@ -47,7 +47,9 @@ void freqUnitToggle()
 
 void freqUnitFormat(char *out, size_t size, uint32_t hz, bool isFm, bool mhz)
 {
-  if(!mhz)
+  if(!mhz && hz>=1800000)  // Thousands set apart: 7 074
+    snprintf(out, size, "%lu %03lu", (unsigned long)(hz / 1000000), (unsigned long)(hz % 1000000 / 1000));
+  else if(!mhz)
     snprintf(out, size, "%lu", (unsigned long)(hz / 1000));
   else if(isFm)
     snprintf(out, size, "%lu.%02lu", (unsigned long)(hz / 1000000), (unsigned long)(hz % 1000000 / 10000));
