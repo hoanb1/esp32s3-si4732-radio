@@ -94,7 +94,7 @@ input[type=range]{accent-color:var(--accent);cursor:pointer;flex:1;min-width:80p
 .freq .ar:hover{background:var(--btn);color:var(--red)}
 .freq .dc:hover .ar,.freq .dc:focus-within .ar{opacity:1}
 .freq .dc.off .ar{visibility:hidden}
-@media(hover:none),(pointer:coarse),(max-width:600px){.freq .ar{opacity:1;height:22px;line-height:22px}}
+@media(hover:none),(pointer:coarse),(max-width:600px){.freq .dc{min-width:32px}.freq .ar{opacity:1;height:32px;line-height:32px;font-size:.7rem}}
 #freqEdit{font-size:2.4rem;font-weight:900;width:7.5ch;padding:0 6px;background:var(--inset);color:#fff;border:2px solid var(--red);border-radius:8px;line-height:1.1}
 @media(max-width:420px){.freq b{font-size:2.4rem}#freqEdit{font-size:2rem}}
 .steps{display:flex;flex-wrap:wrap;gap:3px}
@@ -234,12 +234,10 @@ main{padding:6px;gap:6px}
       <button id="mBtnFT8" onclick="selectRadioMode('FT8')">FT8</button>
       <button id="mBtnFT4" onclick="selectRadioMode('FT4')">FT4</button>
     </div>
-    <div class="steps mono">
-      <button onclick="tuneStep(-1000)">-1M</button><button onclick="tuneStep(-100)">-100k</button><button onclick="tuneStep(-10)">-10k</button><button onclick="tuneStep(-1)">-1k</button>
-      <button class="hzb" onclick="tuneHz(-100)" title="Fine tune (SSB, CW, FT8, FT4)">-100</button><button class="hzb" onclick="tuneHz(-10)">-10</button>
-      <button class="hzb" onclick="sendCtrl('bfo_reset')" title="Clear the BFO offset">0</button>
-      <button class="hzb" onclick="tuneHz(10)">+10</button><button class="hzb" onclick="tuneHz(100)">+100</button>
-      <button onclick="tuneStep(1)">+1k</button><button onclick="tuneStep(10)">+10k</button><button onclick="tuneStep(100)">+100k</button><button onclick="tuneStep(1000)">+1M</button>
+    <div class="steps mono hidden" id="fineRow">
+      <button onclick="tuneHz(-100)" title="Fine tune">-100 Hz</button><button onclick="tuneHz(-10)">-10 Hz</button>
+      <button onclick="sendCtrl('bfo_reset')" title="Clear the BFO offset">BFO 0</button>
+      <button onclick="tuneHz(10)">+10 Hz</button><button onclick="tuneHz(100)">+100 Hz</button>
     </div>
     <div class="acts">
       <button onclick="sendCtrl('seek',{dir:-1})"><svg class="ic" aria-hidden="true"><use href="#i-prev"/></svg><span>Seek down</span></button>
@@ -746,7 +744,6 @@ document.addEventListener('keydown', ev => {
   if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)) return;
   if (/^[0-9]$/.test(ev.key)) { ev.preventDefault(); openFreqEdit(ev.key); }
 });
-function tuneStep(deltaKhz) { sendCtrl('tune', { delta: deltaKhz }); }
 // Sub-kHz steps exist only in SSB (LSB/USB, also CW/FT8/FT4); AM tunes in 1 kHz and FM in 10 kHz
 function tuneHz(deltaHz) {
   if (curStatus.mode_id === 1 || curStatus.mode_id === 2) sendCtrl('bfo_step', { delta: deltaHz });
@@ -880,7 +877,7 @@ function applyStatus(d) {
 
   T('bfoChip', d.bfo + ' Hz'); T('bfoVal', d.bfo + ' Hz');
   const ssb = d.mode_id === 1 || d.mode_id === 2;
-  document.querySelectorAll('.hzb').forEach(b => { b.disabled = !ssb; b.classList.toggle('hidden', !ssb); });
+  $('fineRow').classList.toggle('hidden', !ssb);
   T('calChip', d.cal + ' Hz'); T('calVal', d.cal + ' Hz');
   $('calSave').disabled = !ssb;
   if ($('rxPpm') !== document.activeElement) V('rxPpm', d.rx_ppm);

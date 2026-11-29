@@ -15,7 +15,7 @@ The user manual is [here](https://github.com/hoanb1/esp32s3-si4732-radio/blob/ma
 - **Auto** calibration: sets the PPM value from a reference carrier at 5, 10 or 15 MHz or the current frequency, on the device and on the web page.
 - One **Calibration** entry (LCD submenu and web card) holds PPM, Auto and the per-band SSB offset.
 - Local time with a configurable time zone, and the clock and IP address on the LCD.
-- Per-digit tuning on the web page: arrows, mouse wheel or arrow keys step each digit of the frequency.
+- Per-digit tuning on the web page: arrows, mouse wheel or arrow keys step each digit of the frequency. It replaces the row of kHz and MHz step buttons; only the SSB fine-tune buttons remain.
 - Run-time statistics at `/api/perf`.
 - New LCD screens (radio and FT8/FT4) on the V3S, and a compact receive-first web page in the same theme that fits a 390 px phone screen.
 
