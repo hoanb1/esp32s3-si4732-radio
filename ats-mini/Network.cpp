@@ -1209,7 +1209,8 @@ static void runControlAction(const ControlRequest &cr)
     } else if (action == "bookmark_save") {
       String name = getParamStr("name");
       name.trim();
-      int slot = getParamStr("slot").toInt();
+      String slotStr = getParamStr("slot");
+      int slot = slotStr.length() ? slotStr.toInt() : -1;   // toInt() would read "" as slot 0
       if (slot < 0 || slot >= WEB_BOOKMARK_SLOTS) {
         slot = -1;
         for (int i = 0; i < WEB_BOOKMARK_SLOTS; i++) {
