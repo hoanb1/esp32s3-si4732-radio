@@ -4,6 +4,7 @@
 #include "Utils.h"
 #include "Menu.h"
 #include "Presets.h"
+#include "MemList.h"
 #include "Draw.h"
 #include "EIBI.h"
 #include "Layout-FT8.h"
@@ -1226,7 +1227,12 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_THEME:     doTheme(scrollDirection * enc);break;
     case CMD_UI:        doUILayout(scrollDirection * enc);break;
     case CMD_RDS:       doRDSMode(scrollDirection * enc);break;
+#if defined(BOARD_V3S)
+    case CMD_MEMORY:    v3sMemTurn(scrollDirection * enca);break;
+    case CMD_RENAME:    nameEditRotate(enc);break;
+#else
     case CMD_MEMORY:    doMemory(scrollDirection * enca);break;
+#endif
     case CMD_SLEEP:     doSleep(enca);break;
     case CMD_SLEEPMODE: doSleepMode(scrollDirection * enc);break;
     case CMD_WIFIMODE:  doWiFiMode(scrollDirection * enc);break;

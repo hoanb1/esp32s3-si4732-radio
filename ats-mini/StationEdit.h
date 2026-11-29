@@ -10,4 +10,13 @@ void stationEditClick();
 bool stationEditSave();    // long press: true when the editor can close
 void drawStationEdit();
 
+#if defined(BOARD_V3S)
+// One memory or preset name, edited the same way as a station field
+void nameEditStart(const char *name);
+void nameEditRotate(int dir);
+bool nameEditClick();                              // true: the name is finished
+bool nameEditResult(char *out, size_t size);       // false: unchanged or empty
+void drawNameEdit();
+#endif
+
 #endif // STATION_EDIT_H

@@ -51,6 +51,7 @@ static void drawList(uint16_t cmd)
   int sel = v3sListSel(cmd);
   bool nav = cmd == CMD_MENU || cmd == CMD_GROUP || cmd == CMD_CALMENU;
   bool station = cmd == CMD_STATION;
+  bool memory = cmd == CMD_MEMORY, onFilter = false;
   char title[24], right[32] = "";
   uint8_t icon;
   uint16_t rightColor = V3C_MUTED;
@@ -67,7 +68,7 @@ static void drawList(uint16_t cmd)
   {
     if(stationEditDirty()) { strlcpy(right, "not saved", sizeof(right)); rightColor = V3C_AMBER; }
   }
-  else if(cmd == CMD_MEMORY) snprintf(right, sizeof(right), "%d/%d", sel + 1, size);
+  else if(memory) v3sMemStatus(right, sizeof(right), &onFilter);
   else
   {
     if(cmd == CMD_STEP) snprintf(right, sizeof(right), "%d/%d", sel + 1, size);
@@ -86,13 +87,15 @@ static void drawList(uint16_t cmd)
 
     bool saved = row.flags & V3ROW_SAVED;
     bool off = row.flags & V3ROW_OFF;
+    bool edited = row.flags & V3ROW_EDITED;
     uint16_t text = off ? (focus ? V3C_MUTED : V3C_TICK) : focus ? V3C_BG : V3C_TEXT;
     uint16_t value = off ? text : focus ? V3C_BG : (saved || (row.flags & V3ROW_GOOD)) ? V3C_GOOD : V3C_MUTED;
     if(focus) spr.fillSmoothRoundRect(6, y + 1, 300, 22, 8, off ? V3C_OFF : V3C_LIME, V3C_BG);
 
-    v3sIcon(saved ? VI_CHECK : (V3sIconId)row.icon, 14, y + 4, saved && !focus ? V3C_GOOD : text);
+    V3sIconId rowIcon = saved ? VI_CHECK : edited ? VI_PENCIL : (V3sIconId)row.icon;
+    v3sIcon(rowIcon, 14, y + 4, focus ? text : saved ? V3C_GOOD : edited ? V3C_AMBER : text);
 
-    char shown[40];
+    char shown[48];
     if(!saved) strlcpy(shown, row.value, sizeof(shown));
     else if(row.value[0]) snprintf(shown, sizeof(shown), "saved - %s", row.value);
     else strlcpy(shown, "saved", sizeof(shown));
@@ -110,7 +113,8 @@ static void drawList(uint16_t cmd)
 
   if(nav) v3sFooter("move", "select", "back");
   else if(station) v3sFooter("move", "select", "cancel");
-  else if(cmd == CMD_MEMORY) v3sFooter("choose", "recall", "actions");
+  else if(memory && onFilter) v3sFooter("choose", "categories", "cancel");
+  else if(memory) v3sFooter("choose", "recall", "actions");
   else v3sFooter(cmd == CMD_PSKR || cmd == CMD_WIFIMODE ? "move" : "preview", "OK", "cancel");
 }
 
@@ -282,6 +286,7 @@ bool drawV3sMenu()
   else if(v3sIsList(cmd) && (cmd != CMD_STATION || stationEditInList())) drawList(cmd);
   else if(v3sNumberInfo(cmd, number)) drawNumber(number);
   else if(cmd == CMD_STATION) drawStationEdit();   // a field is open
+  else if(cmd == CMD_RENAME) drawNameEdit();
   else if(cmd == CMD_ABOUT) drawAbout();
   else return(false);
 

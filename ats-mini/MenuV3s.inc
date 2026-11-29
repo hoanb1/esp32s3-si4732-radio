@@ -12,10 +12,11 @@ static const char * const v3sUnitDesc[] = { "Auto", "kHz", "MHz" };  // FREQ_UNI
 // fixed rows. A row that does not apply is greyed with a short reason
 //
 enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, PG_SLEEP, PG_FM,
-       PG_CLEAR, PG_CAL, PG_MEMACT, PG_COUNT };
+       PG_CLEAR, PG_CAL, PG_MEMACT, PG_PREACT, PG_MEMCAT,
+       PG_DELOK, PG_REPOK, PG_RSTOK, PG_COUNT };
 
 enum { ACT_PAGE, ACT_EDIT, ACT_SEEK, ACT_SCAN, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
-       ACT_MEMSAVE, ACT_MEMDEL, ACT_MEMLEAVE };
+       ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMLEAVE, ACT_MEMCONFIRM, ACT_MEMCAT };
 
 struct V3sItem
 {
@@ -102,9 +103,35 @@ static const V3sItem v3sCalRows[] =
 static const V3sItem v3sMemItems[] =
 {
   {"Save station here", VI_SAVE12, ACT_MEMSAVE, 0},
+  {"Rename", VI_PENCIL, ACT_MEMREN, 0},
   {"Delete", VI_CLEAR, ACT_MEMDEL, 0},
   {"Leave memory", VI_TUNE14, ACT_MEMLEAVE, 0},
 };
+static const V3sItem v3sPresetItems[] =
+{
+  {"Replace with station", VI_SAVE12, ACT_MEMSAVE, 0},
+  {"Rename", VI_PENCIL, ACT_MEMREN, 0},
+  {"Delete", VI_CLEAR, ACT_MEMDEL, 0},
+  {"Restore default", VI_BACK, ACT_MEMRST, 0},
+  {"Leave memory", VI_TUNE14, ACT_MEMLEAVE, 0},
+};
+static const V3sItem v3sMemCatItems[] =
+{
+  {"Memories", VI_MEMORY, ACT_MEMCAT, PRESET_MEMORY},
+  {"FT8 - FT4", VI_DOWNLOAD, ACT_MEMCAT, PRESET_FT8},
+  {"Ham calling", VI_PERSON, ACT_MEMCAT, PRESET_HAM},
+  {"Time standard", VI_CLOCK, ACT_MEMCAT, PRESET_TIME},
+  {"Broadcast VN", VI_RDS, ACT_MEMCAT, PRESET_FM_VN},
+  {"VOV MW/SW", VI_VOLUME, ACT_MEMCAT, PRESET_VOV},
+  {"International SW", VI_GLOBE, ACT_MEMCAT, PRESET_SWBC},
+  {"VOLMET", VI_INFO, ACT_MEMCAT, PRESET_VOLMET},
+  {"NCDXF beacon", VI_SEND, ACT_MEMCAT, PRESET_BEACON},
+  {"Coast/Maritime", VI_SCAN, ACT_MEMCAT, PRESET_COAST},
+};
+static_assert(ITEM_COUNT(v3sMemCatItems) == PRESET_CATEGORIES, "one row per category");
+static const V3sItem v3sDelItems[] = { {"Delete", VI_CLEAR, ACT_MEMCONFIRM, ACT_MEMDEL} };
+static const V3sItem v3sRepItems[] = { {"Replace", VI_SAVE12, ACT_MEMCONFIRM, ACT_MEMSAVE} };
+static const V3sItem v3sRstItems[] = { {"Restore", VI_BACK, ACT_MEMCONFIRM, ACT_MEMRST} };
 
 #define V3S_PAGE(title, icon, parent, items) { title, icon, parent, items, ITEM_COUNT(items) }
 static const struct
@@ -127,6 +154,11 @@ static const struct
   V3S_PAGE("Clear FT8 log?", VI_CLEAR, PG_FT8, v3sClearItems),
   V3S_PAGE("Calibration", VI_TARGET, PG_SYSTEM, v3sCalRows),
   V3S_PAGE("Memory", VI_MEMORY, PG_ROOT, v3sMemItems),
+  V3S_PAGE("Preset", VI_MEMORY, PG_ROOT, v3sPresetItems),
+  V3S_PAGE("Show", VI_VIEW, PG_ROOT, v3sMemCatItems),
+  V3S_PAGE("Delete?", VI_CLEAR, PG_MEMACT, v3sDelItems),
+  V3S_PAGE("Replace?", VI_SAVE12, PG_MEMACT, v3sRepItems),
+  V3S_PAGE("Restore?", VI_BACK, PG_PREACT, v3sRstItems),
 };
 static_assert(ITEM_COUNT(v3sPages) == PG_COUNT, "one entry per page");
 
@@ -307,6 +339,8 @@ static bool v3sIsNav(uint16_t cmd)
   return(cmd == CMD_MENU || cmd == CMD_GROUP || cmd == CMD_CALMENU);
 }
 
+static void v3sMemPreview();
+
 void v3sEditSync()
 {
   if(v3sEdit.cmd != CMD_NONE && currentCmd != v3sEdit.cmd) v3sEditCancel();
@@ -319,10 +353,10 @@ void v3sEditSync()
     v3sEdit.ppmDirty = ssbPpmDirty;
     if(v3sMovesRadio(currentCmd)) v3sSnapshotTake();
     v3sEdit.saved = v3sEdit.shown = v3sEditGet(currentCmd);
-    // Preview the selected memory now that the station to go back to is noted
+    // Preview the selected row now that the station to go back to is noted
     if(currentCmd == CMD_MEMORY)
     {
-      doMemory(0);
+      v3sMemPreview();
       v3sEdit.shown = v3sEditGet(currentCmd);
     }
   }
@@ -377,6 +411,11 @@ bool v3sToastExpired()
   return(true);
 }
 
+static void v3sNote(const char *msg, bool good);
+static void v3sOpenPage(uint8_t page);
+
+#include "MemMenuV3s.inc"
+
 //
 // Pages
 //
@@ -394,14 +433,16 @@ static void v3sShowPage(uint8_t page)
 // Enter a page from its parent; confirmations start on the Back row
 static void v3sOpenPage(uint8_t page)
 {
-  v3sIdx[page] = (page == PG_CLEAR || page == PG_MEMACT) ? -1 : 0;
+  bool confirm = page == PG_CLEAR || page == PG_DELOK || page == PG_REPOK || page == PG_RSTOK;
+  v3sIdx[page] = (confirm || page == PG_MEMACT || page == PG_PREACT) ? -1 : 0;
   v3sShowPage(page);
 }
 
 // One level up; the parent keeps the row that opened the page
 static void v3sPageUp(uint8_t page)
 {
-  if(page == PG_MEMACT) openMemory();
+  if(page == PG_MEMACT || page == PG_PREACT || page == PG_MEMCAT) openMemory();
+  else if(page == PG_DELOK || page == PG_REPOK || page == PG_RSTOK) v3sShowPage(v3sMemActPage());
   else if(page == PG_ROOT) currentCmd = CMD_NONE;
   else v3sShowPage(v3sPages[page].parent);
 }
@@ -421,9 +462,7 @@ static const char *v3sItemOff(const V3sItem &it)
     return(digital && ft8GetDigitalMode() != FT8_DIG_SSTV ? nullptr : "FT8/FT4 only");
   if(it.act == ACT_PAGE && it.arg == PG_FM)
     return(currentMode == FM ? nullptr : "FM only");
-  if(it.act == ACT_MEMDEL)
-    return(memories[memoryIdx].freq ? nullptr : "empty");
-  return(nullptr);
+  return(v3sMemOff(it.act));
 }
 
 //
@@ -435,25 +474,6 @@ static void v3sNote(const char *msg, bool good)
   v3sToastGood = good;
   v3sToastAt = millis();
   v3sToastOn = true;
-}
-
-//
-// Memory slot actions
-//
-static void v3sMemorySave(uint8_t i)
-{
-  char name[PRESET_NAME_LEN];
-  memories[i] = newMemory;
-  presetFormatName(name, sizeof(name), newMemory.freq, newMemory.mode, newMemory.band, ft8GetDigitalMode());
-  memorySetExtra(i, name, bands[bandIdx].currentStepIdx, bands[bandIdx].bandwidthIdx);
-  prefsRequestSave(SAVE_ALL);
-}
-
-static void v3sMemoryDelete(uint8_t i)
-{
-  memories[i].freq = 0;
-  memoryClearExtra(i);
-  prefsRequestSave(SAVE_ALL);
 }
 
 static void v3sActivate()
@@ -485,9 +505,7 @@ static void v3sActivate()
       if(calIdx == CAL_AUTO) { currentCmd = CMD_AUTOCAL; autoCalMenuOpen(); }
       else currentCmd = calIdx == CAL_PPM ? CMD_PPM : CMD_CAL;
       break;
-    case ACT_MEMSAVE: v3sMemorySave(memoryIdx); openMemory(); v3sNote("Memory saved", true); break;
-    case ACT_MEMDEL:  v3sMemoryDelete(memoryIdx); openMemory(); v3sNote("Memory deleted", false); break;
-    case ACT_MEMLEAVE: currentCmd = CMD_NONE; break;
+    default:          v3sMemAction(it); break;
   }
 }
 
@@ -507,24 +525,15 @@ static bool v3sEditClick(uint16_t cmd, bool shortPress)
     return(true);
   }
 
-  if(!v3sIsEditor(cmd)) return(false);
-
-  // A push recalls a used memory slot and offers to fill an empty one
-  if(cmd == CMD_MEMORY)
+  if(cmd == CMD_RENAME)
   {
-    if(memories[memoryIdx].freq)
-    {
-      v3sEdit.cmd = CMD_NONE;
-      currentCmd = CMD_NONE;
-      prefsRequestSave(SAVE_ALL);
-    }
-    else
-    {
-      v3sEditCancel();
-      v3sOpenPage(PG_MEMACT);
-    }
+    if(nameEditClick()) v3sMemRename();
     return(true);
   }
+
+  if(!v3sIsEditor(cmd)) return(false);
+
+  if(cmd == CMD_MEMORY) { v3sMemClick(); return(true); }
 
   // A short press switches the squelch off
   if(shortPress && cmd == CMD_SQUELCH)
@@ -555,13 +564,7 @@ void v3sBack()
 {
   uint16_t cmd = currentCmd;
 
-  // Hold in the memory list: save or delete the shown slot
-  if(cmd == CMD_MEMORY)
-  {
-    v3sEditCancel();
-    v3sOpenPage(PG_MEMACT);
-    return;
-  }
+  if(cmd == CMD_MEMORY) { v3sMemHold(); return; }
 
   if(v3sIsEditor(cmd))
   {
@@ -579,6 +582,7 @@ void v3sBack()
   switch(cmd)
   {
     case CMD_ABOUT:    v3sShowPage(PG_SYSTEM); break;
+    case CMD_RENAME:   v3sShowPage(v3sMemActPage()); break;
     case CMD_VOLUME:
       // The volume is set in place: hold hands the knob back to the tabs
       v3sTabFocus = V3_TAB_VOLUME;
@@ -730,6 +734,7 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
     }
     else if(it.arg != PG_CLEAR) strlcpy(v, ">", n);
   }
+  else if(it.act == ACT_MEMCONFIRM || it.act == ACT_MEMCAT) v3sMemItemValue(it, r);
   else if(it.act == ACT_EDIT) switch(it.arg)
   {
     case CMD_MODE:      strlcpy(v, modeMenuDesc[getModeMenuIdx()], n); break;
@@ -779,7 +784,7 @@ int v3sListSize(uint16_t cmd)
 {
   if(v3sIsNav(cmd)) return(v3sPages[v3sPageOf(cmd)].count + 1);
   if(cmd == CMD_STATION) return(5);
-  if(cmd == CMD_MEMORY) return(getTotalMemories());
+  if(cmd == CMD_MEMORY) return(v3sMemSize());
   return(v3sChoiceCount(cmd));
 }
 
@@ -787,7 +792,7 @@ int v3sListSel(uint16_t cmd)
 {
   if(v3sIsNav(cmd)) return(v3sIdx[v3sPageOf(cmd)] + 1);
   if(cmd == CMD_STATION) return(stationEditListSel());
-  if(cmd == CMD_MEMORY) return(memoryIdx);
+  if(cmd == CMD_MEMORY) return(v3sMemSel());
   return(v3sChoiceIndex(cmd, v3sEditGet(cmd)));
 }
 
@@ -799,19 +804,7 @@ void v3sListRow(uint16_t cmd, int pos, V3sRow &r)
 
   if(cmd == CMD_STATION) { stationEditListRow(pos, r); return; }
 
-  if(cmd == CMD_MEMORY)
-  {
-    r.icon = VI_MEMORY;
-    if(memories[pos].freq)
-    {
-      char name[PRESET_NAME_LEN];
-      memoryName(pos, name, sizeof(name));
-      snprintf(r.name, sizeof(r.name), "%02d %s", pos + 1, name);
-      presetFormatName(r.value, sizeof(r.value), memories[pos].freq, memories[pos].mode, memories[pos].band, 0);
-    }
-    else snprintf(r.name, sizeof(r.name), "%02d Empty", pos + 1);
-    return;
-  }
+  if(cmd == CMD_MEMORY) { v3sMemRow(pos, r); return; }
 
   if(!v3sIsNav(cmd))
   {
@@ -827,15 +820,17 @@ void v3sListRow(uint16_t cmd, int pos, V3sRow &r)
   uint8_t page = v3sPageOf(cmd);
   if(!pos)
   {
-    strlcpy(r.name, page == PG_CLEAR ? "Cancel" : page == PG_MEMACT ? "Back to list" : "Back", sizeof(r.name));
-    if(v3sListSel(cmd) == 0 && page != PG_CLEAR && page != PG_MEMACT)
+    bool confirm = page == PG_CLEAR || page == PG_DELOK || page == PG_REPOK || page == PG_RSTOK;
+    bool memory = page == PG_MEMACT || page == PG_PREACT || page == PG_MEMCAT;
+    strlcpy(r.name, confirm ? "Cancel" : memory ? "Back to list" : "Back", sizeof(r.name));
+    if(v3sListSel(cmd) == 0 && !confirm && !memory)
       strlcpy(r.value, page == PG_ROOT ? "to radio" : "to menu", sizeof(r.value));
     return;
   }
 
   const V3sItem &it = v3sPages[page].items[pos - 1];
-  strlcpy(r.name, it.act == ACT_MEMSAVE && memories[memoryIdx].freq ? "Replace with station" : it.name,
-    sizeof(r.name));
+  bool replace = it.act == ACT_MEMSAVE && page == PG_MEMACT && memories[v3sMemTarget.slot].freq;
+  strlcpy(r.name, replace ? "Replace with station" : it.name, sizeof(r.name));
   r.icon = it.icon;
   const char *off = v3sItemOff(it);
   if(off)
@@ -855,8 +850,7 @@ void v3sListHeader(uint16_t cmd, char *title, size_t size, uint8_t *icon)
   {
     uint8_t page = v3sPageOf(cmd);
     *icon = v3sPages[page].icon;
-    if(page == PG_MEMACT) snprintf(title, size, "Memory %02d", memoryIdx + 1);
-    else strlcpy(title, v3sPages[page].title, size);
+    if(!v3sMemTitle(page, title, size)) strlcpy(title, v3sPages[page].title, size);
     return;
   }
 
@@ -868,7 +862,7 @@ void v3sListHeader(uint16_t cmd, char *title, size_t size, uint8_t *icon)
   }
 
   if(cmd == CMD_STATION) { t = "My Station"; *icon = VI_PERSON; }
-  else if(cmd == CMD_MEMORY) { t = "Memory"; *icon = VI_MEMORY; }
+  else if(cmd == CMD_MEMORY) { t = v3sMemCatName[v3sMemCat]; *icon = VI_MEMORY; }
   else for(int page = 0; page < PG_COUNT; page++)
     for(int i = 0; i < v3sPages[page].count; i++)
     {

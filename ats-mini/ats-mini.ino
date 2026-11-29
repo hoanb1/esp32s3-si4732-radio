@@ -1188,7 +1188,7 @@ void loop()
     // the Volume tab keeps the knob until another tab is picked
     if(currentCmd != CMD_VOLUME && !v3sEditDirty() && !(currentCmd == CMD_STATION && stationEditDirty()))
 #endif
-    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_STATION && currentCmd != CMD_AUTOCAL)
+    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_STATION && currentCmd != CMD_RENAME && currentCmd != CMD_AUTOCAL)
     {
       currentCmd = CMD_NONE;
       needRedraw = true;

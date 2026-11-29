@@ -77,6 +77,8 @@ void presetOverrideSet(uint16_t id, const PresetOverride &o);
 void presetOverrideReset(uint16_t id);
 void presetOverrideResetAll();
 void presetOverridesLoad();
+// Mixes every override in effect into h (FNV-1a)
+uint32_t presetOverridesHash(uint32_t h);
 
 // "40m FT8 7.074", "20m USB 14.200", "FM 99.9"
 void presetFormatName(char *buf, size_t len, uint32_t freqHz, uint8_t mode, uint8_t band, uint8_t dig);

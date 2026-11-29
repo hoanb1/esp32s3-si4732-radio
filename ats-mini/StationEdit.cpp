@@ -6,6 +6,7 @@
 #include "Menu.h"
 #include "MenuScreen.h"
 #include "V3sUi.h"
+#include "Presets.h"
 
 #define END_CH   '~'     // picker entry that ends the text; everything from it on is not saved
 #define WINDOW   18      // characters shown per row
@@ -184,21 +185,19 @@ static void drawChar(char c, int x, int y, V3sFontId font, uint16_t color)
 }
 
 // One open field: the letter under the knob large, the whole field below
-void drawStationEdit()
+static void drawField(const V3sField &f, uint8_t icon)
 {
-  V3sField f;
-  stationEditFieldView(f);
-
   char at[12];
   snprintf(at, sizeof(at), "%d/%d", f.pos + 1, f.max);
-  v3sHeader(f.name[0] == 'G' ? VI_GLOBE : f.name[0] == 'A' ? VI_SEND : VI_PERSON, f.name, at);
+  v3sHeader(icon, f.name, at);
 
   // Neighbours in the character set show which way to turn
   int n = strlen(f.set);
   const char *cur = f.text[f.pos] ? strchr(f.set, f.text[f.pos]) : f.set;
   int i = cur ? cur - f.set : 0;
   spr.fillSmoothRoundRect(132, 29, 56, 54, 10, V3C_PANEL, V3C_BG);
-  drawChar(f.set[i], 160, 71, VF_42X, V3C_LIME);
+  // A character the set does not have is shown as it is
+  drawChar(f.text[f.pos] && !cur ? f.text[f.pos] : f.set[i], 160, 71, VF_42X, V3C_LIME);
   for(int d = 1 ; d <= 2 ; d++)
   {
     drawChar(f.set[(i + n - d) % n], 160 - 25 - d * 34, 64, VF_17X, d == 1 ? V3C_MUTED : V3C_TICK);
@@ -219,7 +218,68 @@ void drawStationEdit()
   }
 
   v3sText(160, 142, "square = end of text", VF_105B, V3C_MUTED, V3_CENTER);
-  v3sFooter("letter", f.text[f.pos] && f.text[f.pos] != END_CH && f.pos + 1 < f.max ? "next" : "done", "back");
+  bool more = f.text[f.pos] && f.text[f.pos] != END_CH && f.pos + 1 < f.max;
+  v3sFooter("letter", more ? "next" : f.name[0] == 'R' ? "save" : "done", f.name[0] == 'R' ? "cancel" : "back");
+}
+
+void drawStationEdit()
+{
+  V3sField f;
+  stationEditFieldView(f);
+  drawField(f, f.name[0] == 'G' ? VI_GLOBE : f.name[0] == 'A' ? VI_SEND : VI_PERSON);
+}
+
+//
+// Memory and preset names
+//
+static const char nameSet[] =
+  "~ ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789.,-+/()'&:#!?";
+static char nameText[PRESET_NAME_LEN], nameBefore[PRESET_NAME_LEN];
+static uint8_t namePos;
+
+void nameEditStart(const char *name)
+{
+  // The LCD edits ASCII: any other character becomes one '?'
+  memset(nameText, 0, sizeof(nameText));
+  int n = 0;
+  for(const uint8_t *p = (const uint8_t *)name; *p && n < PRESET_NAME_LEN - 1; p++)
+    if((*p & 0xC0) != 0x80) nameText[n++] = *p < 0x80 && *p != END_CH ? *p : '?';
+  memcpy(nameBefore, nameText, sizeof(nameText));
+  namePos = 0;
+}
+
+void nameEditRotate(int dir)
+{
+  int n = strlen(nameSet);
+  const char *cur = nameText[namePos] ? strchr(nameSet, nameText[namePos]) : nameSet;
+  int i = ((cur ? cur - nameSet : 0) + dir) % n;
+  if(i < 0) i += n;
+  nameText[namePos] = nameSet[i];
+}
+
+bool nameEditClick()
+{
+  char c = nameText[namePos];
+  if(!c || c == END_CH || namePos + 1 >= PRESET_NAME_LEN - 1) return(true);
+  namePos++;
+  return(false);
+}
+
+bool nameEditResult(char *out, size_t size)
+{
+  char name[PRESET_NAME_LEN];
+  memcpy(name, nameText, sizeof(name));
+  char *end = strchr(name, END_CH);
+  if(end) *end = '\0';
+  for(int i = strlen(name) - 1; i >= 0 && name[i] == ' '; i--) name[i] = '\0';
+  strlcpy(out, name, size);
+  return(name[0] && strcmp(nameText, nameBefore));
+}
+
+void drawNameEdit()
+{
+  V3sField f = {"Rename", nameText, nameSet, namePos, PRESET_NAME_LEN - 1};
+  drawField(f, VI_PENCIL);
 }
 #else
 

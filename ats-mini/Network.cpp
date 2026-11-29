@@ -5,6 +5,7 @@
 #include "Utils.h"
 #include "Menu.h"
 #include "Presets.h"
+#include "MemList.h"
 #include <memory>
 #include "Draw.h"
 #include "Layout-FT8.h"
@@ -985,82 +986,20 @@ static void saveWebMemory(String name, const String &slotStr, const String &hzSt
                      imported ? FT8_DIG_OFF : ft8GetDigitalMode());
     name = generated;
   }
-  char longName[PRESET_NAME_LEN];
-  presetCopyName(longName, sizeof(longName), name.c_str());
-  jsonBlank(longName);
-  presetCopyName(m.name, sizeof(m.name), longName);   // what the LCD and older firmware read
-
-  memories[slot] = m;
-  memorySetExtra(slot, longName, stepIdx, bwIdx);
-  prefsRequestSave(SAVE_MEMORIES, true);
-}
-
-static void tunePreset(int idx)
-{
-  Preset p;
-  builtinPreset(idx, &p);
-  if (p.flags & PRESET_DELETED) return;
-  if (p.dig != FT8_DIG_OFF && p.stepIdx < 0 && p.bwIdx < 0) {
-    ft8TuneBandDigitalFreq(p.band, p.dig);   // The dial with its receive profile
-  } else {
-    Memory m = {};
-    m.freq = p.freqHz;
-    m.band = p.band;
-    m.mode = p.mode;
-    if (!tuneToMemory(&m, p.stepIdx, p.bwIdx)) return;
-  }
-  prefsRequestSave(SAVE_ALL);
+  memoryPut(slot, m, name.c_str(), stepIdx, bwIdx);
 }
 
 // Overwrite a built-in preset, with the current station when no hz is given. An empty name
 // keeps the one it has
 static void savePreset(int idx, String name, const String &hzStr, const String &modeStr, const String &tune)
 {
-  Preset p;
-  builtinPreset(idx, &p);
-  Memory m = {};
-  String steps = tune;
-  if (hzStr.length()) {
-    m.freq = strtoul(hzStr.c_str(), NULL, 10);
-    m.mode = constrain(modeStr.toInt(), 0, 255);
-  } else {
-    m.freq = freqToHz(currentFrequency, currentMode) + currentBFO;
-    m.mode = currentMode;
-    steps = String(bands[bandIdx].currentStepIdx) + "," + String(bands[bandIdx].bandwidthIdx);
-  }
-  if (!m.freq || m.mode >= getTotalModes()) return;
-  m.band = presetBand(m.freq, m.mode, p.category);
-  if (m.band >= getTotalBands() || !isMemoryInBand(&bands[m.band], &m)) return;
-
-  PresetOverride o = {};
-  o.flags = PRESET_EDITED;
-  o.freqHz = m.freq;
-  o.mode = m.mode;
-  int comma = steps.indexOf(',');   // "step,bandwidth", -1: keep the band's
-  o.stepIdx = comma > 0 ? constrain(steps.toInt(), -1, 127) : -1;
-  o.bwIdx = comma > 0 ? constrain(steps.substring(comma + 1).toInt(), -1, 127) : -1;
-
+  uint32_t hz = strtoul(hzStr.c_str(), NULL, 10);
+  if (hzStr.length() && !hz) return;
+  int comma = tune.indexOf(',');   // "step,bandwidth", -1: keep the band's
   name.trim();
-  char longName[PRESET_NAME_LEN];
-  presetCopyName(longName, sizeof(longName), name.length() ? name.c_str() : p.name);
-  jsonBlank(longName);
-  memcpy(o.name, longName, sizeof(o.name));
-  presetOverrideSet(p.id, o);
-}
-
-// Delete keeps the user's edit under the flag; reset brings the built-in back
-static void deletePreset(int idx)
-{
-  Preset p;
-  builtinPreset(idx, &p);
-  PresetOverride o = {};
-  o.flags = p.flags | PRESET_DELETED;
-  o.mode = p.mode;
-  o.stepIdx = p.stepIdx;
-  o.bwIdx = p.bwIdx;
-  o.freqHz = p.freqHz;
-  presetCopyName(o.name, sizeof(o.name), p.name);
-  presetOverrideSet(p.id, o);
+  presetSave(idx, name.c_str(), hz, constrain(modeStr.toInt(), 0, 255),
+             comma > 0 ? constrain(tune.toInt(), -1, 127) : -1,
+             comma > 0 ? constrain(tune.substring(comma + 1).toInt(), -1, 127) : -1);
 }
 
 static void runControlAction(const ControlRequest &cr)
@@ -1386,10 +1325,7 @@ static void runControlAction(const ControlRequest &cr)
     } else if (action == "bookmark_del") {
       int slot = getParamStr("slot").toInt();
       if (slot >= 0 && slot < getTotalMemories()) {
-        memories[slot].freq = 0;
-        memories[slot].name[0] = '\0';
-        memoryClearExtra(slot);
-        prefsRequestSave(SAVE_MEMORIES, true);
+        memoryDelete(slot);
       }
     } else if (action == "preset_reset_all") {
       presetOverrideResetAll();
@@ -1397,10 +1333,12 @@ static void runControlAction(const ControlRequest &cr)
       int id = getParamStr("id").toInt();
       int idx = id > 0 && id <= UINT16_MAX ? builtinPresetFind(id) : -1;
       if (idx < 0) return;
-      if (action == "preset_tune") tunePreset(idx);
+      if (action == "preset_tune") {
+        if (presetTune(idx)) prefsRequestSave(SAVE_ALL);
+      }
       else if (action == "preset_save")
         savePreset(idx, getParamStr("name"), getParamStr("hz"), getParamStr("mode"), getParamStr("tune"));
-      else if (action == "preset_del") deletePreset(idx);
+      else if (action == "preset_del") presetDelete(idx);
       else if (action == "preset_reset") presetOverrideReset(id);
     } else if (action == "lcd_layout") {
       int lay = getParamStr("val").toInt();
@@ -1468,22 +1406,11 @@ static void processControlQueue()
 #define FLASH_RESP_MAX_IN_FLIGHT 2920
 #define FLASH_RESP_MAX_ACTIVE    1      // more at once gets a 503: each holds a request and a TCP send window
 
-// The records of /api/presets: the memories sorted by frequency, then the
+// The records of /api/presets: the memories in slot order, then the
 // built-in presets that are not saved as a memory
 class PresetList
 {
   public:
-    PresetList()
-    {
-      for (int i = 0; i < getTotalMemories(); i++)
-      {
-        if (!memories[i].freq) continue;
-        int at = count++;
-        while (at && memories[order[at - 1]].freq > memories[i].freq) { order[at] = order[at - 1]; at--; }
-        order[at] = i;
-      }
-    }
-
     // The next bytes of the JSON array, 0 at its end
     size_t read(uint8_t *buf, size_t maxLen)
     {
@@ -1500,9 +1427,8 @@ class PresetList
     }
 
   private:
-    uint8_t order[MEMORY_COUNT];
-    char text[384];
-    int count = 0, next = 0, len = 0, sent = 0;
+    char text[448];
+    int next = 0, len = 0, sent = 0;
     bool opened = false, closed = false, first = true;
 
     void print(const Preset &p, int slot)
@@ -1512,11 +1438,13 @@ class PresetList
       jsonBlank(name);
       uint8_t m = p.mode < getTotalModes() ? p.mode : USB;
       uint8_t b = p.band < getTotalBands() ? p.band : 1;
+      char freq[16];   // As the LCD shows it
+      memListFreq(freq, sizeof(freq), p.freqHz, m, b);
       len = snprintf(text, sizeof(text),
-        "%s{\"name\":\"%s\",\"freq_hz\":%lu,\"band_id\":%u,\"band\":\"%s\",\"mode_id\":%u,\"mode\":\"%s\","
+        "%s{\"name\":\"%s\",\"freq\":\"%s\",\"unit\":\"%s\",\"freq_hz\":%lu,\"band_id\":%u,\"band\":\"%s\",\"mode_id\":%u,\"mode\":\"%s\","
         "\"dig\":\"%s\",\"step\":%d,\"bw\":%d,\"cat\":\"%s\",\"builtin\":%s,\"slot\":%d,"
         "\"id\":%u,\"edited\":%s,\"deleted\":%s,\"note\":\"%s\"}",
-        first ? "" : ",", name, (unsigned long)p.freqHz, b, bands[b].bandName, m, bandModeDesc[m],
+        first ? "" : ",", name, freq, memListUnit(p.freqHz, b), (unsigned long)p.freqHz, b, bands[b].bandName, m, bandModeDesc[m],
         p.dig == FT8_DIG_FT8 ? "FT8" : p.dig == FT8_DIG_FT4 ? "FT4" : "", p.stepIdx, p.bwIdx,
         presetCategoryName[p.category], slot < 0 ? "true" : "false", slot,
         slot < 0 ? p.id : 0, p.flags & PRESET_EDITED ? "true" : "false",
@@ -1531,10 +1459,11 @@ class PresetList
       sent = len = 0;
       if (!opened) { opened = true; text[0] = '['; len = 1; return true; }
       Preset p;
-      while (next < count)
+      int slots = getTotalMemories();
+      while (next < slots)
       {
-        int i = order[next++];
-        if (!memories[i].freq) continue;   // deleted meanwhile
+        int i = next++;
+        if (!memories[i].freq) continue;
         memoryName(i, p.name, sizeof(p.name));
         const MemoryExtra *x = memoryExtra(i);
         p.freqHz = memories[i].freq;
@@ -1550,19 +1479,10 @@ class PresetList
         print(p, i);
         return true;
       }
-      while (next - count < builtinPresetCount())
+      while (next - slots < builtinPresetCount())
       {
-        builtinPreset(next++ - count, &p);
-        // A built-in saved unchanged as a memory is listed once, as the memory
-        bool saved = false;
-        for (int i = 0; i < getTotalMemories() && !saved && !p.flags; i++)
-        {
-          if (memories[i].freq != p.freqHz || memories[i].mode != p.mode) continue;
-          char name[PRESET_NAME_LEN];
-          memoryName(i, name, sizeof(name));
-          saved = !strcmp(name, p.name);
-        }
-        if (saved) continue;
+        builtinPreset(next++ - slots, &p);
+        if (presetShadowed(p)) continue;
         print(p, -1);
         return true;
       }
@@ -1735,7 +1655,7 @@ static int buildStatusJson(char *json, size_t cap)
     "\"synced\":%s,\"sync_src\":\"%s\",\"slot\":%u,\"decoding\":%s,"
     "\"last_duration_ms\":%lu,\"volume\":%u,\"mute\":%s,\"web_audio\":%s,"
     "\"adc_auto\":%s,\"rx_ppm\":%.1f,\"audio_level\":%u,\"heap_free\":%u,\"heap_largest\":%u,\"heap_min\":%u,\"msg_count\":%lu,"
-    "\"adc_slot\":%lu,\"adc_slot_raw\":%lu,\"adc_slot_tail\":%u,\"dig_want\":%s,\"dig_run\":%s,\"dig_frames\":%lu,\"dig_peak\":%d,\"adc_samples\":%lu,\"adc_bad\":%lu,\"adc_spikes\":%lu,\"adc_raw\":[%d,%d,%d],\"tx\":%s,\"adc_pin\":%d,\"dig_ok\":%s,\"wa_pause\":%s,\"sleep\":%s,\"seek_sched\":%s,\"ctl_done\":%lu,\"mhz\":%s,\"unit_map\":\"%s\"}",
+    "\"adc_slot\":%lu,\"adc_slot_raw\":%lu,\"adc_slot_tail\":%u,\"dig_want\":%s,\"dig_run\":%s,\"dig_frames\":%lu,\"dig_peak\":%d,\"adc_samples\":%lu,\"adc_bad\":%lu,\"adc_spikes\":%lu,\"adc_raw\":[%d,%d,%d],\"tx\":%s,\"adc_pin\":%d,\"dig_ok\":%s,\"wa_pause\":%s,\"sleep\":%s,\"seek_sched\":%s,\"ctl_done\":%lu,\"mhz\":%s,\"unit_map\":\"%s\",\"mem_rev\":%lu}",
     freqStr, (unsigned int)currentFrequency, unit, getCurrentBand()->bandName, bandIdx,
     (unsigned int)getCurrentBand()->minimumFreq, (unsigned int)getCurrentBand()->maximumFreq,
     ft8GetDisplayModeDesc(), (unsigned int)currentMode, (unsigned int)ft8GetDigitalMode(), (int)currentBFO, cal, (int)usbOffsetHz, (int)lsbOffsetHz,
@@ -1765,7 +1685,8 @@ static int buildStatusJson(char *json, size_t cap)
     HAS_TX ? "true" : "false", (int)FT8_ADC_PIN, DIG_PIN_BCK >= 0 ? "true" : "false",
     FT8_WEB_AUDIO_BORROWS ? "true" : "false", sleepOn() ? "true" : "false",
     seekMode(false) == SEEK_SCHEDULE ? "true" : "false", (unsigned long)controlDone,
-    freqUnitMhz() ? "true" : "false", unitMap
+    freqUnitMhz() ? "true" : "false", unitMap,
+    (unsigned long)memListRevision()
   );
   if (len < 0) len = 0;
   if (len >= (int)cap) len = cap - 1;
@@ -2142,8 +2063,10 @@ static void webInit()
   server.on("/api/presets", HTTP_GET, [] (AsyncWebServerRequest *request) {
     std::shared_ptr<PresetList> list(new (std::nothrow) PresetList());
     if (!list) return request->send(503);
-    request->send(request->beginChunkedResponse("application/json",
-      [list](uint8_t *buf, size_t maxLen, size_t) -> size_t { return list->read(buf, maxLen); }));
+    AsyncWebServerResponse *response = request->beginChunkedResponse("application/json",
+      [list](uint8_t *buf, size_t maxLen, size_t) -> size_t { return list->read(buf, maxLen); });
+    response->addHeader("Cache-Control", "no-store");
+    request->send(response);
   });
 
   // /api/bookmarks - Return saved radio bookmarks from NVS memories[]

@@ -50,7 +50,8 @@
 #define CMD_AUTOCAL   0x3100 // |
 #define CMD_GROUP      0x3300 // V3S: a page of the menu tree
 #define CMD_CALMENU   0x3200 // |
-#define CMD_FREQUNIT   0x3400 //-+ V3S: frequency unit of the band
+#define CMD_FREQUNIT   0x3400 // | V3S: frequency unit of the band
+#define CMD_RENAME     0x3500 //-+ V3S: memory or preset name
 
 // UI Layouts
 #define UI_DEFAULT  0

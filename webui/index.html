@@ -241,15 +241,19 @@ details.help>summary{cursor:pointer;color:var(--muted);font-size:.74rem;list-sty
 details.help>summary::-webkit-details-marker{display:none}
 /* Right column: memories list, summary rows, footer */
 #memCard .tbl{max-height:260px}
-#memCard thead,#memCard td:nth-child(3),#memCard td:nth-child(4){display:none}
-#memCard td:first-child{width:100%}
-#memCard tr.bm td:nth-child(2){color:var(--freq);font-weight:800;text-align:right}
-#memCard td:first-child{white-space:normal;overflow-wrap:anywhere}
+#memCard thead{display:none}
+#memCats{flex-wrap:wrap;gap:var(--s1)}
+#memCats button{padding:2px 9px;font-size:.7rem}
+#memCats button b{font-weight:400;opacity:.65}
+#memCard td.num{width:1%;color:var(--muted);padding-right:0}
+#memCard td.nme{width:100%;white-space:normal;overflow-wrap:anywhere}
+#memCard td.frq{color:var(--freq);font-weight:800;text-align:right}
+#memCard tr.mt td.nme,#memCard tr.mt td.frq{color:var(--muted);font-weight:400}
 #memCard td small{display:block;color:var(--muted);font-weight:400;font-size:.68rem}
 #memCard td .badge{margin-left:6px;font-size:.64rem;padding:0 6px}
 #memCard tr.gone td{color:var(--muted);cursor:default}
 #memCard tr.gone .nm{text-decoration:line-through}
-#memCard tr.gone td:nth-child(2){color:var(--muted)}
+#memCard tr.gone td.frq{color:var(--muted)}
 #memCard td.act{white-space:nowrap}
 #memCard td.act button{display:inline-flex;align-items:center;gap:3px}
 #memCard td.act button.go:hover{background:var(--accent);color:var(--on-accent)}
@@ -552,8 +556,9 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <input type="text" id="bmNameInput" class="f1" maxlength="31" placeholder="Name (optional)" aria-label="Memory name" onkeydown="if(event.key==='Enter')saveCurrentBookmark()">
       <button class="pri" onclick="saveCurrentBookmark()">+ Save</button>
     </div>
+    <div class="row" id="memCats" role="group" aria-label="Show"></div>
     <div class="tbl" style="max-height:240px"><table>
-      <thead><tr><th>Name</th><th>Freq</th><th>Mode</th><th>Band</th><th></th></tr></thead>
+      <thead><tr><th>#</th><th>Name</th><th>Freq</th><th></th></tr></thead>
       <tbody id="bookmarksContainer"></tbody>
     </table></div>
    </div>
@@ -1288,7 +1293,9 @@ function applyStatus(d) {
   T('hdrSum', `${shown} · ${mode}`);
   renderFreq(d);
   T('unitDisplay', unitName(d.mhz));
-  if (d.unit_map !== unitMap) { unitMap = d.unit_map; renderBookmarks(); }
+  unitMap = d.unit_map;
+  // something the memory list shows changed, on the radio or on another page
+  if (d.mem_rev !== memRev) { memRev = d.mem_rev; loadBookmarks(); }
   const bs = $('dialBandSelect');
   if (bs !== document.activeElement && bs.value !== String(d.band_id)) bs.value = d.band_id;
   const activeMode = (dig || isSstv || mode === 'CW') ? mode : ['FM', 'LSB', 'USB', 'AM'][d.mode_id];
@@ -1382,16 +1389,22 @@ function openCalHelp() { $('calHelp').open = true; openDrawerAt('calHelp'); }
 // Memories
 // One list from the radio (/api/presets): the memories (slot >= 0) and the built-in presets
 const MEM_SLOTS = 99, NAME_BYTES = 31;
-const PRESET_GROUP = { ft8: 'FT8 · FT4', ham: 'Ham calling', time: 'Time standard', fm: 'Broadcast VN', vov: 'VOV MW/SW',
-  swbc: 'International SW', volmet: 'VOLMET', beacon: 'NCDXF beacon', coast: 'Coast/Maritime' };
+// Categories as the LCD Memory menu names them
+const CATS = [['memory', 'Memories', 'star'], ['ft8', 'FT8 - FT4', 'wave'], ['ham', 'Ham calling', 'antenna'], ['time', 'Time standard', 'clock'],
+  ['fm', 'Broadcast VN', 'radio'], ['vov', 'VOV MW/SW', 'speaker'], ['swbc', 'International SW', 'radio'], ['volmet', 'VOLMET', 'gauge'],
+  ['beacon', 'NCDXF beacon', 'target'], ['coast', 'Coast/Maritime', 'pin']];
 const MODES = ['FM', 'LSB', 'USB', 'AM'];
-async function loadBookmarks() {
-  try {
-    const all = await req('/api/presets');
-    bookmarksCache = all.filter(p => !p.builtin);
-    presetsCache = all.filter(p => p.builtin);
-  } catch (e) {}
-  renderBookmarks();
+let memCat = 'memory', memRev, bmLoading = Promise.resolve();
+// One fetch at a time, so an older answer never replaces a newer one
+function loadBookmarks() {
+  return bmLoading = bmLoading.then(async () => {
+    try {
+      const all = await req('/api/presets');
+      bookmarksCache = all.filter(p => !p.builtin);
+      presetsCache = all.filter(p => p.builtin);
+    } catch (e) { memRev = undefined; }   // the next status tries again
+    renderBookmarks();
+  });
 }
 const icon = id => `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 let editKey = null;   // 'm<slot>' or 'p<id>': the item open in the editor
@@ -1406,23 +1419,28 @@ function listFreq(hz, isFm, bandId, band) {
   if (mhz) return `${isFm ? (hz / 1e6).toFixed(2) : (khz / 1e3).toFixed(3)}${rest ? ' ' + sub : ''} MHz`;
   return `${khzText(khz)}${rest ? '.' + sub.replace(/0$/, '') : ''} kHz`;
 }
+const slotNo = slot => String(slot + 1).padStart(2, '0');
+const memText = it => `${it.freq} ${it.unit} · ${it.dig || it.mode}`;
 function memRow(it, key, tune) {
   const gone = it.deleted;
   const mark = gone ? `<span class="badge err">${icon('trash')}deleted</span>` : it.edited ? `<span class="badge warn">${icon('edit')}edited</span>` : '';
   const act = gone
     ? `<button class="go" onclick="resetPreset(${it.id})">${icon('reset')}Restore</button>`
-    : `<button class="go" onclick="event.stopPropagation();openEditor('${key}')" title="Edit" aria-label="Edit ${esc(it.name)}">${icon('edit')}</button>` +
+    : `<button class="go" onclick="event.stopPropagation();openEditor('${key}')" title="Edit or rename" aria-label="Edit ${esc(it.name)}">${icon('edit')}</button>` +
       (it.builtin ? '' : `<button onclick="event.stopPropagation();deleteBookmark(${it.slot})" title="Delete" aria-label="Delete ${esc(it.name)}">${icon('trash')}</button>`);
   return `<tr class="bm${gone ? ' gone' : ''}"${gone ? '' : ` title="Tune to ${esc(it.name)}" onclick="${tune}"`}>` +
-    `<td><span class="nm">${esc(it.name)}</span>${mark}${it.note ? `<small>${esc(it.note)}</small>` : ''}</td><td class="mono">${listFreq(it.freq_hz, it.mode === 'FM', it.band_id, it.band)}</td>` +
-    `<td>${esc(it.dig || it.mode)}</td><td class="mono">${esc(it.band)}</td><td class="act">${act}</td></tr>` +
+    (it.builtin ? '' : `<td class="num mono">${slotNo(it.slot)}</td>`) +
+    `<td class="nme"><span class="nm">${esc(it.name)}</span>${mark}${it.note ? `<small>${esc(it.note)}</small>` : ''}</td>` +
+    `<td class="frq mono">${esc(it.freq)} ${esc(it.unit)}<small>${esc(it.dig || it.mode)}</small></td><td class="act">${act}</td></tr>` +
     (editKey === key && !gone ? editorRow(it) : '');
 }
+const emptyRow = slot => `<tr class="mt"><td class="num mono">${slotNo(slot)}</td><td class="nme">empty</td><td class="frq mono">- - -</td>` +
+  `<td class="act"><button class="go" onclick="saveToSlot(${slot})" title="Save the current station here">${icon('download')}Save</button></td></tr>`;
 
 function editorRow(it) {
   const kind = it.mode === 'FM' ? 'FM' : it.mode === 'AM' ? 'AM' : 'SSB';
   const options = (list, sel) => `<option value="-1">Keep</option>` + list.map((l, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${l}</option>`).join('');
-  return `<tr class="ed"><td colspan="5"><div class="edf">
+  return `<tr class="ed"><td colspan="${it.builtin ? 3 : 4}"><div class="edf">
     <label class="w">Name<input type="text" id="edName" maxlength="31" value="${esc(it.name)}"></label>
     <label><span id="edUnit">Frequency (${it.mode === 'FM' ? 'MHz' : 'kHz'})</span><input type="number" id="edFreq" step="any" min="0" value="${it.mode === 'FM' ? it.freq_hz / 1e6 : it.freq_hz / 1000}"></label>
     <label>Mode<select id="edMode" onchange="editorMode()">${MODES.map(m => `<option${m === it.mode ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
@@ -1458,15 +1476,35 @@ function renderBookmarks() {
   if (document.activeElement && document.activeElement.closest('#bookmarksContainer tr.ed')) return;   // typing
   T('bmCountTxt', `Saved: ${bookmarksCache.length}/${MEM_SLOTS}`);
   C('bmResetAll', presetsCache.some(p => p.edited || p.deleted) ? '' : 'hidden');
-  const saved = bookmarksCache.map(bm => memRow(bm, 'm' + bm.slot, `sendCtrl('bookmark_tune',{slot:${bm.slot}})`)).join('') ||
-    `<tr><td colspan="5" class="empty">No saved memories — type a name above and press Save</td></tr>`;
-  let group = '';
-  const presets = presetsCache.map(p => {
-    const head = p.cat === group ? '' : `<tr class="grp"><td colspan="5">${PRESET_GROUP[group = p.cat] || 'Presets'}</td></tr>`;
-    return head + memRow(p, 'p' + p.id, `tunePreset(${p.id})`);
+  $('memCats').innerHTML = CATS.map(([key, name, ic]) => {
+    const n = key === 'memory' ? bookmarksCache.length : presetsCache.filter(p => p.cat === key).length;
+    return `<button class="${key === memCat ? 'on' : ''}" aria-pressed="${key === memCat}" onclick="showCategory('${key}')">${icon(ic)}${name} <b>${n}</b></button>`;
   }).join('');
-  $('bookmarksContainer').innerHTML = saved + presets;
+  let rows;
+  if (memCat === 'memory') {
+    const used = new Map(bookmarksCache.map(b => [b.slot, b]));
+    rows = Array.from({ length: MEM_SLOTS }, (_, slot) => used.has(slot)
+      ? memRow(used.get(slot), 'm' + slot, `sendCtrl('bookmark_tune',{slot:${slot}})`) : emptyRow(slot)).join('');
+  } else {
+    rows = presetsCache.filter(p => p.cat === memCat).map(p => memRow(p, 'p' + p.id, `tunePreset(${p.id})`)).join('') ||
+      `<tr><td class="empty">No presets here</td></tr>`;
+  }
+  $('bookmarksContainer').innerHTML = rows;
 }
+
+function showCategory(key) {
+  memCat = key;
+  editKey = null;
+  if (document.activeElement) document.activeElement.blur();
+  renderBookmarks();
+  $('bookmarksContainer').closest('.tbl').scrollTop = 0;
+}
+
+// Cancel / action question, as the LCD asks before it replaces or removes
+async function ask(ic, title, name, detail, label, kind = 'on') {
+  return !!await askDialog(ic, title, name, detail, [['Cancel', '', kind === 'dng' ? 'focus' : ''], [label, 'ok', kind]]);
+}
+const itemWhat = it => it.builtin ? 'preset' : `memory ${slotNo(it.slot)}`;
 
 const tunePreset = id => sendCtrl('preset_tune', { id });
 const editorItem = () => editKey && (editKey[0] === 'm' ? bookmarksCache.find(b => 'm' + b.slot === editKey) : presetsCache.find(p => 'p' + p.id === editKey));
@@ -1493,32 +1531,32 @@ async function sendEdit(action, params, applied) {
   if (applied && it && !applied(it)) return toast('err', 'Not saved: frequency outside the radio bands', 5000);
   openEditor(editKey);
 }
-function saveEditor() {
+async function saveEditor() {
   const it = editorItem();
   if (!it) return;
   const mode = MODES.indexOf($('edMode').value), name = $('edName').value.trim();
   const hz = Math.round(parseFloat($('edFreq').value) * (mode === 0 ? 1e6 : 1e3));
   if (!(hz > 0)) return toast('err', 'Enter a frequency', 5000);
   if (nameTooLong(name)) return toast('err', 'Name too long', 5000);
-  if (!confirm(`Overwrite "${it.name}"?`)) return;
-  const params = { name, hz, mode, tune: `${$('edStep').value},${$('edBw').value}` };
+  const tune = `${$('edStep').value},${$('edBw').value}`;
+  if (!await ask('i-edit', `Overwrite ${itemWhat(it)}?`, it.name, memText(it), 'Overwrite')) return;
+  const params = { name, hz, mode, tune };
   const done = x => x.freq_hz === hz && x.mode_id === mode;
   if (it.builtin) sendEdit('preset_save', { id: it.id, ...params }, done);
   else sendEdit('bookmark_save', { slot: it.slot, ...params, band: -1, over: 1 }, done);
 }
-function saveCurrentOver() {
+async function saveCurrentOver() {
   const it = editorItem();
   if (!it) return;
   const typed = $('edName').value.trim(), name = typed === it.name ? '' : typed;
   if (nameTooLong(name)) return toast('err', 'Name too long', 5000);
-  if (!confirm(`Replace "${it.name}" with the current station?`)) return;
+  if (!await ask('i-radio', `Replace ${itemWhat(it)}?`, it.name, 'It will hold the current station.', 'Replace')) return;
   if (it.builtin) sendEdit('preset_save', { id: it.id, name });
   else sendEdit('bookmark_save', { slot: it.slot, name });
 }
 async function deletePreset(id) {
   const p = presetsCache.find(x => x.id === id);
-  if (!p || !await askDialog('i-trash', 'Delete preset?', p.name, 'You can restore it later.',
-    [['Cancel', '', 'focus'], ['Delete', 'del', 'dng']])) return;
+  if (!p || !await ask('i-trash', 'Delete preset?', p.name, `${memText(p)}. You can restore it later.`, 'Delete', 'dng')) return;
   editKey = null;
   if (document.activeElement) document.activeElement.blur();
   const r = await sendCtrl('preset_del', { id });
@@ -1526,14 +1564,14 @@ async function deletePreset(id) {
 }
 async function resetPreset(id) {
   const p = presetsCache.find(x => x.id === id);
-  if (!p || !confirm(`Reset "${p.name}" to its default? Your change to it is removed.`)) return;
+  if (!p || !await ask('i-reset', 'Restore preset?', p.name, 'Your change to it is removed.', 'Restore')) return;
   editKey = null;
   if (document.activeElement) document.activeElement.blur();
   const r = await sendCtrl('preset_reset', { id });
   if (r.ok && await r.applied) loadBookmarks();
 }
 async function resetAllPresets() {
-  if (!confirm('Reset all built-in presets to their defaults? Your edits and deletions of presets are removed. Saved memories are kept.')) return;
+  if (!await ask('i-reset', 'Reset all presets?', 'All built-in presets', 'Your edits and deletions of presets are removed. Saved memories are kept.', 'Reset all', 'dng')) return;
   editKey = null;
   const r = await sendCtrl('preset_reset_all');
   if (r.ok && await r.applied) loadBookmarks();
@@ -1548,10 +1586,19 @@ async function saveCurrentBookmark() {
   const hz = d.mode_id === 0 ? d.raw_freq * 10000 : d.raw_freq * 1000 + (d.bfo || 0);
   const dup = bookmarksCache.find(b => b.freq_hz === hz && b.mode_id === d.mode_id);
   if (dup && !name) return toast('info', `Already saved: ${dup.name}`, 4000);
-  if (dup && !confirm(`"${dup.name}" already holds this frequency. Rename it to "${name}"?`)) return;
+  if (dup && !await ask('i-edit', `Rename memory ${slotNo(dup.slot)}?`, dup.name, `It already holds this frequency. New name: ${name}`, 'Rename')) return;
   if (!dup && bookmarksCache.length >= MEM_SLOTS) return toast('err', 'Memory full. Delete one first.', 5000);
   // an empty name is filled in by the radio ("20m FT8 14.074", "FM 99.9")
   const r = await sendCtrl('bookmark_save', { name, slot: -1 });
+  if (r.ok && await r.applied) { inp.value = ''; memCat = 'memory'; loadBookmarks(); }
+}
+// Fills an empty slot, without a question
+async function saveToSlot(slot) {
+  const inp = $('bmNameInput'), name = inp.value.trim();
+  if (nameTooLong(name)) return toast('err', 'Name too long', 5000);
+  await loadBookmarks();
+  if (bookmarksCache.some(b => b.slot === slot)) return;   // filled meanwhile
+  const r = await sendCtrl('bookmark_save', { name, slot });
   if (r.ok && await r.applied) { inp.value = ''; loadBookmarks(); }
 }
 
@@ -1591,9 +1638,7 @@ async function importMemories(input) {
 
 async function deleteBookmark(slot) {
   const b = bookmarksCache.find(x => x.slot === slot);
-  const detail = b ? `${(b.freq_hz / (b.mode === 'FM' ? 1e6 : 1e3)).toFixed(b.mode === 'FM' ? 2 : 1)} ${b.mode === 'FM' ? 'MHz' : 'kHz'} · ${b.mode}` : '';
-  if (!await askDialog('i-trash', `Delete memory ${slot + 1}?`, b ? b.name : '', `${detail}. This cannot be undone.`,
-    [['Cancel', '', 'focus'], ['Delete', 'del', 'dng']])) return;
+  if (!b || !await ask('i-trash', `Delete memory ${slotNo(slot)}?`, b.name, `${memText(b)}. This cannot be undone.`, 'Delete', 'dng')) return;
   if (editKey === 'm' + slot) editKey = null;
   if (document.activeElement) document.activeElement.blur();
   const r = await sendCtrl('bookmark_del', { slot });

@@ -320,6 +320,19 @@ void presetOverridesLoad()
   }
 }
 
+uint32_t presetOverridesHash(uint32_t h)
+{
+  for(int i = 0; i < BUILTINS; i++)
+  {
+    const PresetOverride *o = overrides[i];
+    if(!o || !o->flags) continue;
+    h = (h ^ (uint32_t)i) * 16777619u;
+    const uint8_t *p = (const uint8_t *)o;
+    for(size_t j = 0; j < sizeof(*o); j++) h = (h ^ p[j]) * 16777619u;
+  }
+  return(h);
+}
+
 void presetFormatName(char *buf, size_t len, uint32_t freqHz, uint8_t mode, uint8_t band, uint8_t dig)
 {
   const char *modeName = dig == FT8_DIG_FT8 ? "FT8" : dig == FT8_DIG_FT4 ? "FT4" : dig == FT8_DIG_SSTV ? "SSTV" :

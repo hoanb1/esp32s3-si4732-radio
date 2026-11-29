@@ -11,12 +11,13 @@
 
 #define V3ROW_SAVED  1   // the stored choice of the list being edited
 #define V3ROW_GOOD   2
-#define V3ROW_OFF    4   // greyed, value says why   // value shown in green
+#define V3ROW_OFF    4   // greyed, value says why
+#define V3ROW_EDITED 8   // a preset the user changed
 
 struct V3sRow
 {
   char name[24];
-  char value[28];
+  char value[40];
   uint8_t icon;          // V3sIconId
   uint8_t flags;         // V3ROW_*
 };
@@ -48,6 +49,9 @@ void v3sEditTurned();                    // call after the knob changed the open
 void v3sBack();                          // long press: one level up, nothing saved
 const char *v3sToast(bool *saved);       // "Saved ..." / "Cancelled ...", nullptr if none
 bool v3sToastExpired();                  // true once, when the toast has to be removed
+
+// Memory list (Menu.cpp): the position shown in its header, and whether the category row is picked
+void v3sMemStatus(char *right, size_t size, bool *onFilter);
 
 // Station list (StationEdit.cpp)
 bool stationEditInList();
