@@ -5,6 +5,7 @@
 #define V3S_TOAST_MS 1500
 
 static const char * const v3sViewDesc[] = { "Split", "Waterfall", "Log" };
+static const char * const v3sUnitDesc[] = { "Auto", "kHz", "MHz" };  // FREQ_UNIT_*
 
 //
 // Menu tree (docs/source/manual.md): seven root groups, at most two levels,
@@ -56,6 +57,7 @@ static const V3sItem v3sDisplayItems[] =
   {"Brightness", VI_SUN, ACT_EDIT, CMD_BRT},
   {"Theme", VI_PALETTE, ACT_EDIT, CMD_THEME},
   {"UI Layout", VI_LAYOUT, ACT_EDIT, CMD_UI},
+  {"Units", VI_VIEW, ACT_EDIT, CMD_FREQUNIT},
   {"Sleep", VI_MOON, ACT_PAGE, PG_SLEEP},
   {"Scroll Direction", VI_SCROLL, ACT_EDIT, CMD_SCROLL},
 };
@@ -175,7 +177,7 @@ static bool v3sIsEditor(uint16_t cmd)
     case CMD_SOFTMUTE: case CMD_AVC: case CMD_SQUELCH: case CMD_FT8VIEW: case CMD_BRT: case CMD_CAL:
     case CMD_RDS: case CMD_UTCOFFSET: case CMD_FM_REGION: case CMD_THEME: case CMD_UI:
     case CMD_SCROLL: case CMD_SLEEP: case CMD_SLEEPMODE: case CMD_PSKR: case CMD_WIFIMODE: case CMD_PPM:
-    case CMD_MEMORY:
+    case CMD_MEMORY: case CMD_FREQUNIT:
       return(true);
     default:
       return(false);
@@ -218,6 +220,7 @@ static int32_t v3sEditGet(uint16_t cmd)
     case CMD_WIFIMODE:  return(wifiModeIdx);
     case CMD_FT8VIEW:   return(ft8GetViewMode());
     case CMD_PSKR:      return(v3sPskrPreview);
+    case CMD_FREQUNIT:  return(freqUnitChoice(bandIdx));
     default:            return(0);
   }
 }
@@ -295,6 +298,7 @@ static void v3sEditRestore(uint16_t cmd, int32_t v)
     case CMD_WIFIMODE:  wifiModeIdx = v; break;
     case CMD_FT8VIEW:   ft8SetViewMode(v); break;
     case CMD_PSKR:      v3sPskrPreview = v; break;
+    case CMD_FREQUNIT:  freqUnitSet(bandIdx, v); break;
   }
 }
 
@@ -633,6 +637,7 @@ static int v3sChoiceCount(uint16_t cmd)
     case CMD_BANDWIDTH: return(getLastBandwidth(currentMode) + 1);
     case CMD_STEP:      return(getLastStep(currentMode) + 1);
     case CMD_FT8VIEW:   return(ITEM_COUNT(v3sViewDesc));
+    case CMD_FREQUNIT:  return(ITEM_COUNT(v3sUnitDesc));
     case CMD_RDS:       return(ITEM_COUNT(rdsMode));
     case CMD_UTCOFFSET: return(getTotalUTCOffsets());
     case CMD_FM_REGION: return(ITEM_COUNT(fmRegions));
@@ -680,6 +685,7 @@ static void v3sChoiceName(uint16_t cmd, int i, V3sRow &r)
     case CMD_BANDWIDTH: name = bandwidths[currentMode][i].desc; break;
     case CMD_STEP:      name = steps[currentMode][i].desc; break;
     case CMD_FT8VIEW:   name = v3sViewDesc[i]; break;
+    case CMD_FREQUNIT:  name = v3sUnitDesc[i]; break;
     case CMD_RDS:       name = rdsMode[i].desc; break;
     case CMD_UTCOFFSET:
       strlcpy(r.name, utcOffsets[i].desc, sizeof(r.name));
@@ -749,6 +755,10 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
       if(pskrEnabled()) r.flags |= V3ROW_GOOD;
       break;
     case CMD_BRT:       snprintf(v, n, "%d", currentBrt); break;
+    case CMD_FREQUNIT:
+      if(freqUnitChoice(bandIdx) == FREQ_UNIT_AUTO) snprintf(v, n, "Auto %s", freqUnitName());
+      else strlcpy(v, freqUnitName(), n);
+      break;
     case CMD_THEME:     strlcpy(v, theme[themeIdx].name, n); break;
     case CMD_UI:
       strlcpy(v, uiLayoutIdx < ITEM_COUNT(uiLayoutDesc) ? uiLayoutDesc[uiLayoutIdx] : "FT8", n);

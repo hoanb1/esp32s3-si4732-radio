@@ -1171,6 +1171,12 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     doStep(clamp_range(idx, scrollDirection * enc, 0, getLastStep(currentMode)) - idx);
     return(true);
   }
+  // Auto, kHz or MHz for the current band
+  if(cmd == CMD_FREQUNIT)
+  {
+    freqUnitSet(bandIdx, clamp_range(freqUnitChoice(bandIdx), scrollDirection * enc, 0, FREQ_UNIT_MHZ));
+    return(true);
+  }
   // The preview is only applied when pushed
   if(cmd == CMD_PSKR) { v3sPskrPreview = !v3sPskrPreview; return(true); }
 #endif
