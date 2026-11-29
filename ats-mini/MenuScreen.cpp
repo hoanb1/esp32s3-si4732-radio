@@ -5,6 +5,7 @@
 #include "MenuScreen.h"
 #include "StationEdit.h"
 #include "AutoCal.h"
+#include "BandScan.h"
 
 #if defined(BOARD_V3S)
 
@@ -117,6 +118,115 @@ static void drawList(uint16_t cmd)
   if(nav || station) v3sFooter("move", "select", "back");
   else if(memory) v3sFooter("choose", push, "back");
   else v3sFooter(cmd == CMD_PSKR || cmd == CMD_WIFIMODE ? "move" : "preview", push, "back");
+}
+
+static void scanFreqText(char *out, size_t size, uint16_t freq, bool fm)
+{
+  if(fm) snprintf(out, size, "%u.%u", freq / 100, freq / 10 % 10);
+  else snprintf(out, size, "%u", freq);
+}
+
+// Band scan: signal strength over frequency, below it the strongest stations
+static void drawScan()
+{
+  const BandScanInfo &info = bandScanInfo();
+  int count = bandScanPeakCount();
+  int sel = v3sScanSel();
+  bool running = bandScanRunning();
+  bool fm = info.mode == FM;
+  const char *unit = fm ? "MHz" : "kHz";
+  char text[40] = "", a[10], b[10];
+
+  if(info.count)
+  {
+    scanFreqText(a, sizeof(a), info.from, fm);
+    scanFreqText(b, sizeof(b), bandScanFreq(info.count - 1), fm);
+    snprintf(text, sizeof(text), "%s - %s %s", a, b, unit);
+  }
+  v3sHeader(VI_SCAN, "Scan", text, V3C_MUTED);
+
+  // Bars 300 px wide, scaled to the values measured
+  int lo = 255, hi = 0;
+  for(int i = 0 ; i < info.done ; i++)
+  {
+    lo = min(lo, (int)bandScanRssi(i));
+    hi = max(hi, (int)bandScanRssi(i));
+  }
+  int span = max(hi - lo, 20);
+  int marked = !running && sel >= 1 && sel <= count ? bandScanPeak(sel - 1) : -1;
+  int markX = -1, markH = 0;
+
+  spr.drawFastHLine(10, 79, 300, V3C_LINE);
+  for(int i = 0 ; i < info.done ; i++)
+  {
+    int x = 10 + i * 300 / info.count;
+    int w = max(1, 10 + (i + 1) * 300 / info.count - x);
+    int h = 1 + (bandScanRssi(i) - lo) * 50 / span;
+    spr.fillRect(x, 79 - h, w, h, V3C_TICK);
+    if(i == marked) { markX = x; markH = h; }
+  }
+  // The stations on top, the selected one marked
+  for(int i = 0 ; i < count && !running ; i++)
+  {
+    int p = bandScanPeak(i);
+    int h = 1 + (bandScanRssi(p) - lo) * 50 / span;
+    spr.fillRect(10 + p * 300 / info.count, 79 - h, 2, h, V3C_TEXT);
+  }
+  if(markX >= 0)
+  {
+    spr.fillRect(markX - 1, 79 - markH, 4, markH, V3C_LIME);
+    spr.drawFastVLine(markX, 27, 52 - markH, V3C_LIME);
+  }
+  // The tuned frequency
+  if(!running && bandScanCurrent() && currentFrequency >= info.from && currentFrequency <= bandScanFreq(info.count - 1))
+    spr.fillRect(9 + (currentFrequency - info.from) / info.step * 300 / info.count, 80, 4, 2, V3C_AMBER);
+
+  if(running)
+  {
+    snprintf(text, sizeof(text), "Scanning %d%%", info.count ? info.done * 100 / info.count : 0);
+    v3sText(160, 108, text, VF_15X, V3C_TEXT, V3_CENTER, 300);
+    spr.fillRect(60, 122, 200, 6, V3C_BAR_BG);
+    if(info.count) spr.fillRect(60, 122, info.done * 200 / info.count, 6, V3C_LIME);
+    v3sFooter(nullptr, "cancel", "cancel");
+    return;
+  }
+
+  int rows = count + 3;
+  int first = constrain(sel - 1, 0, rows - 3);
+  for(int i = 0 ; i < 3 ; i++)
+  {
+    int pos = first + i, y = 83 + i * 22;
+    bool focus = pos == sel;
+    bool tuned = false;
+    uint8_t icon = VI_TOWER13;
+    char name[24] = "", value[32] = "";
+
+    if(pos == 0) { icon = VI_BACK; strlcpy(name, "Back", sizeof(name)); }
+    else if(pos == count + 1)
+    {
+      icon = VI_SCAN;
+      strlcpy(name, "Rescan", sizeof(name));
+      strlcpy(value, !count ? "no stations" : info.cancelled ? "partial" : "", sizeof(value));
+    }
+    else if(pos == count + 2) { icon = VI_TUNE14; strlcpy(name, "Exit", sizeof(name)); strlcpy(value, "to radio", sizeof(value)); }
+    else
+    {
+      int p = bandScanPeak(pos - 1);
+      tuned = bandScanCurrent() && bandScanFreq(p) == currentFrequency;
+      if(tuned) icon = VI_CHECK;
+      scanFreqText(a, sizeof(a), bandScanFreq(p), fm);
+      snprintf(name, sizeof(name), "%s %s", a, unit);
+      snprintf(value, sizeof(value), "%u dBuV  SNR %u", bandScanRssi(p), bandScanSnr(p));
+    }
+
+    uint16_t color = focus ? V3C_BG : V3C_TEXT;
+    if(focus) spr.fillSmoothRoundRect(6, y + 1, 308, 20, 8, V3C_LIME, V3C_BG);
+    v3sIcon((V3sIconId)icon, 14, y + 3, focus ? color : tuned ? V3C_GOOD : color);
+    v3sText(40, y + 15, name, VF_13X, color, V3_LEFT, 130);
+    v3sText(306, y + 15, value, VF_115B, focus ? color : V3C_MUTED, V3_RIGHT, 140);
+  }
+
+  v3sFooter("move", sel == 0 ? "back" : sel == count + 1 ? "scan" : sel == count + 2 ? "exit" : "tune", "back");
 }
 
 // The step list of AM and SSB is long and its names are short: three columns
@@ -274,7 +384,6 @@ void drawV3sOverlay()
   else if(cmd == CMD_FREQ) hint = v3sDigitSel ? "Turn: digit - Push: OK - Hold: back"
                                               : "Turn: tune - Push: step - Hold: back";
   else if(cmd == CMD_SEEK) hint = "Seek - Turn: direction - Push: mode - Hold: back";
-  else if(cmd == CMD_SCAN) hint = "Scan - Turn: tune - Push: scan again - Hold: back";
   else if(v3sTileEditing()) hint = "Turn: change - Push: OK - Hold: back";
 
   if(hint)
@@ -296,6 +405,7 @@ bool drawV3sMenu()
   if(cmd == CMD_VOLUME || v3sTileEditing()) return(false);
 
   if(cmd == CMD_AUTOCAL) drawAutoCalScreen();
+  else if(cmd == CMD_SCAN) drawScan();
   else if(cmd == CMD_STEP && currentMode != FM) drawStepGrid();
   else if(v3sIsList(cmd) && (cmd != CMD_STATION || stationEditInList())) drawList(cmd);
   else if(v3sNumberInfo(cmd, number)) drawNumber(number);

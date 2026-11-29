@@ -27,6 +27,7 @@
 #include "AutoCal.h"
 #include "V3sUi.h"
 #include "MenuScreen.h"
+#include "BandScan.h"
 
 SET_LOOP_TASK_STACK_SIZE(6144);
 
@@ -1006,10 +1007,15 @@ void loop()
 #if defined(BOARD_V3S)
           // The knob only changes what has the focus: it never tunes from here
           break;
+        case CMD_SCAN:
+          // Moves in the list of the stations found
+          v3sScanMove(encCount);
+          needRedraw = true;
+          break;
 #else
           // fall through
-#endif
         case CMD_SCAN:
+#endif
           // Tuning
           needRedraw |= doTune(encCountAccel);
           // Current frequency may have changed
@@ -1291,6 +1297,11 @@ void loop()
 
   // Tick NETWORK time, connecting to WiFi if requested
   netTickTime();
+
+#if defined(BOARD_V3S)
+  // Runs a band scan asked for by the menu or the web (blocks until it ends)
+  if(bandScanTick()) elapsedSleep = elapsedCommand = currentTime = millis();
+#endif
 
   // Run clock
   needRedraw |= clockTickTime();

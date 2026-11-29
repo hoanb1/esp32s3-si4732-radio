@@ -341,6 +341,59 @@ static bool v3sIsNav(uint16_t cmd)
 }
 
 static void v3sMemPreview();
+static void v3sNote(const char *msg, bool good);
+static void v3sShowPage(uint8_t page);
+
+// Band scan list: 0 Back, 1..n stations, n+1 Rescan, n+2 Exit
+static int v3sScanPos = 0;
+
+int v3sScanSel() { return(min(v3sScanPos, bandScanPeakCount() + 2)); }
+
+void v3sScanMove(int enc)
+{
+  if(bandScanRunning() || !enc) return;
+  int rows = bandScanPeakCount() + 3;
+  v3sScanPos = ((v3sScanSel() + enc) % rows + rows) % rows;
+}
+
+void v3sScanDone()
+{
+  v3sScanPos = bandScanPeakCount() ? 1 : 1 + bandScanPeakCount();
+}
+
+static void v3sScanStart()
+{
+  if(!bandScanRequest(0, 0, false)) v3sNote(bandScanBlocked() ? bandScanBlocked() : "Busy", false);
+}
+
+static void v3sScanOpen()
+{
+  currentCmd = CMD_SCAN;
+  // Results of this band are shown again, the Rescan row measures anew
+  if(bandScanCurrent() && !bandScanInfo().cancelled) v3sScanDone();
+  else v3sScanStart();
+}
+
+static void v3sScanClick()
+{
+  int sel = v3sScanSel(), count = bandScanPeakCount();
+
+  if(sel == 0) v3sShowPage(PG_RECEIVER);
+  else if(sel == count + 2) currentCmd = CMD_NONE;
+  else if(sel == count + 1) v3sScanStart();
+  else if(!bandScanCurrent()) v3sNote("Band changed: rescan", false);
+  else
+  {
+    uint16_t freq = bandScanFreq(bandScanPeak(sel - 1));
+    if(updateFrequency(freq, false))
+    {
+      clearStationInfo();
+      rssi = snr = 0;
+      identifyFrequency(currentFrequency + currentBFO / 1000);
+      prefsRequestSave(SAVE_CUR_BAND);
+    }
+  }
+}
 
 void v3sEditSync()
 {
@@ -457,7 +510,8 @@ static const char *v3sItemOff(const V3sItem &it)
   bool digital = isDigitalMode();
   bool edit = it.act == ACT_EDIT;
 
-  if(it.act == ACT_SEEK || it.act == ACT_SCAN ||
+  if(it.act == ACT_SCAN) return(digital ? "stop decoder first" : nullptr);
+  if(it.act == ACT_SEEK ||
      (edit && (it.arg == CMD_STEP || it.arg == CMD_BANDWIDTH || it.arg == CMD_AGC || it.arg == CMD_SQUELCH)))
     return(digital ? "decoder on" : nullptr);
   if(it.act == ACT_PAGE && it.arg == PG_DSP)
@@ -496,7 +550,7 @@ static void v3sActivate()
     case ACT_PAGE:    v3sOpenPage(it.arg); break;
     case ACT_EDIT:    currentCmd = it.arg; break;
     case ACT_SEEK:    currentCmd = CMD_SEEK; break;
-    case ACT_SCAN:    currentCmd = CMD_SCAN; clickScan(true); break;
+    case ACT_SCAN:    v3sScanOpen(); break;
     case ACT_CLEAR:
       ft8ClearTraffic();
       v3sShowPage(PG_FT8);
@@ -531,7 +585,7 @@ static bool v3sEditClick(uint16_t cmd)
   // Tune: a push opens the digit (step) selector and confirms it
   if(cmd == CMD_FREQ) { v3sDigitSel = !v3sDigitSel; return(true); }
   if(cmd == CMD_SEEK) { clickSeek(true); return(true); }
-  if(cmd == CMD_SCAN) { clickScan(true); return(true); }
+  if(cmd == CMD_SCAN) { v3sScanClick(); return(true); }
 
   // The volume applies at once; a push switches the sound off and on
   if(cmd == CMD_VOLUME)
@@ -600,6 +654,7 @@ void v3sBack()
   switch(cmd)
   {
     case CMD_ABOUT:    v3sShowPage(PG_SYSTEM); break;
+    case CMD_SCAN:     v3sShowPage(PG_RECEIVER); break;
     case CMD_FREQ:
       if(v3sDigitSel) v3sDigitSel = false;
       else currentCmd = CMD_NONE;
