@@ -4,6 +4,7 @@
 #include "Common.h"
 
 #if defined(BOARD_V3S)
+#include "V3sUi.h"
 
 // V3S full-screen menus, lists and value editors (docs/design/v2.35/menus).
 // Menu.cpp provides the data and the editor state, MenuScreen.cpp draws it.
@@ -55,7 +56,19 @@ void stationEditListRow(int pos, V3sRow &row);
 bool stationEditDirty();
 bool stationEditBack();                  // true: stays in the editor (field -> list)
 
+// The open station field (StationEdit.cpp)
+struct V3sField
+{
+  const char *name;
+  const char *text;      // may end with the end marker '~'
+  const char *set;       // characters the knob steps through
+  uint8_t pos, max;
+};
+void stationEditFieldView(V3sField &f);
+
 // Screens (MenuScreen.cpp)
+void v3sHeader(uint8_t icon, const char *title, const char *right = "", uint16_t color = V3C_MUTED);
+void v3sFooter(const char *turn, const char *push, const char *hold);   // nullptr: no such action
 int  v3sSeekPending();              // Seek direction asked by a held Tune tab, 0 if none
 void v3sSeekAim(int dir);
 void v3sSeekDone();
