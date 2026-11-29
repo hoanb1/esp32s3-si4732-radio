@@ -736,7 +736,7 @@ uint8_t doAbout(int16_t enc)
   return aboutScreen;
 }
 
-bool tuneToMemory(const Memory *memory)
+bool tuneToMemory(const Memory *memory, int step, int bw)
 {
   uint16_t freq = freqFromHz(memory->freq, memory->mode);
   int bfo = bfoFromHz(memory->freq);
@@ -750,11 +750,12 @@ bool tuneToMemory(const Memory *memory)
   // Band must contain frequency and modulation
   if(!isMemoryInBand(&bands[memory->band], memory)) return(false);
 
-  // Step and bandwidth saved with a memory slot
+  // Step and bandwidth saved with a memory slot, else the caller's (a preset)
   const MemoryExtra *extra = memory >= memories && memory <= &memories[LAST_ITEM(memories)] ?
     memoryExtra(memory - memories) : NULL;
-  int stepIdx = extra && extra->stepIdx >= 0 && extra->stepIdx <= getLastStep(memory->mode) ? extra->stepIdx : -1;
-  int bwIdx = extra && extra->bwIdx >= 0 && extra->bwIdx <= getLastBandwidth(memory->mode) ? extra->bwIdx : -1;
+  if(extra) { step = extra->stepIdx; bw = extra->bwIdx; }
+  int stepIdx = step >= 0 && step <= getLastStep(memory->mode) ? step : -1;
+  int bwIdx = bw >= 0 && bw <= getLastBandwidth(memory->mode) ? bw : -1;
 
   // Must differ from the current band, frequency and modulation
   // FIXME: bands should store frequency in Hz (otherwise sub-kHz
@@ -788,8 +789,13 @@ bool tuneToMemory(const Memory *memory)
   return(true);
 }
 
+// Occupied slot waiting for the second push that deletes it
+static int memoryDeleteArmed = -1;
+bool memoryDeletePending(uint8_t idx) { return memoryDeleteArmed == idx; }
+
 static void doMemory(int16_t enc)
 {
+  memoryDeleteArmed = -1;
   memoryIdx = wrap_range(memoryIdx, enc, 0, LAST_ITEM(memories));
   if(!tuneToMemory(&memories[memoryIdx])) tuneToMemory(&newMemory);
 }
@@ -803,11 +809,13 @@ static void clickMemory(uint8_t idx, bool shortPress)
   {
     // If clicking on an empty memory slot, save to it
     if(!memories[idx].freq) memories[idx] = newMemory;
-    // Otherwise, delete memory slot contents
-    else memories[idx].freq = 0;
+    // Otherwise, delete the slot on the second push; turning the knob cancels
+    else if(memoryDeleteArmed == idx) memories[idx].freq = 0;
+    else { memoryDeleteArmed = idx; return; }
+    memoryDeleteArmed = -1;
   }
   // On a click, do nothing, slot already activated in doMemory()
-  else currentCmd = CMD_NONE;
+  else { memoryDeleteArmed = -1; currentCmd = CMD_NONE; }
 }
 
 void doStep(int16_t enc)
@@ -1642,7 +1650,9 @@ static void drawMemory(int x, int y, int sx)
     char buf[16];
     const char *text = buf;
 
-    if(!memories[j].freq)
+    if(i==0 && memoryDeletePending(j))
+      text = "Delete?";
+    else if(!memories[j].freq)
       text = "- - -";
     else if(memories[j].mode==FM)
       sprintf(buf, "%3.2f %s", memories[j].freq / 1000000.0, bandModeDesc[memories[j].mode]);

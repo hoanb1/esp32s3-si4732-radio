@@ -134,6 +134,7 @@ void doBand(int16_t enc);
 void changeBand(int idx, bool drawLoadingSSB, bool autoDigital = true);   // autoDigital: a dial frequency turns FT8/FT4 on
 void changeMode(uint8_t mode, bool cw, bool drawLoadingSSB);   // FM, LSB, USB, AM
 void changeDigitalMode(uint8_t dig);                           // FT8_DIG_*
-bool tuneToMemory(const Memory *memory);
+bool memoryDeletePending(uint8_t idx);   // second push deletes this slot
+bool tuneToMemory(const Memory *memory, int stepIdx = -1, int bwIdx = -1);
 
 #endif // MENU_H

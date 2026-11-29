@@ -14,7 +14,7 @@
 #define EIBI_PATH "/schedules.bin"
 #define TEMP_PATH "/schedules.tmp"
 #ifndef EIBI_URL
-#define EIBI_URL  "http://eibispace.de/dx/eibi.txt"
+#define EIBI_URL  "http://eibispace.de/dx/sked-b26.csv"
 #endif
 
 extern ButtonTracker pb1;
@@ -242,53 +242,41 @@ char replace_accented_char(char c)
   }
 }
 
+// One line of the season CSV: kHz;Time(UTC);Days;ITU;Station;... (Latin-1)
 static bool eibiParseLine(const char *line, StationSchedule &entry)
 {
-  char nameStr[sizeof(entry.name) + 1];
-  char freqStr[15] = {0};
-  char timeStr[10] = {0};
-  char tmpCol[12]  = {0};
-  char *p, *t;
-
-  // Scan line for data
-  if(sscanf(line, "%14c%9c%11c%24c", freqStr, timeStr, tmpCol, nameStr)<3)
-    return(false);
-
-  // Terminate found data
-  freqStr[14] = '\0';
-  timeStr[9] = '\0';
-  nameStr[24] = '\0';
+  const char *field[6];
+  int n = 0;
+  for(const char *p = line ; p && n<6 ; p = strchr(p, ';'), p = p? p+1 : p) field[n++] = p;
+  if(n<5) return(false);
 
   // Parse frequency
-  entry.freq = (uint16_t)atof(freqStr);
+  entry.freq = (uint16_t)atof(field[0]);
   if(!entry.freq) return(false);
 
   // Parse time
   int sh, sm, eh, em;
-  if(sscanf(timeStr, "%2d%2d-%2d%2d", &sh, &sm, &eh, &em) != 4) return(false);
+  if(sscanf(field[1], "%2d%2d-%2d%2d", &sh, &sm, &eh, &em) != 4) return(false);
   entry.start_h = sh;
   entry.start_m = sm;
   entry.end_h   = eh;
   entry.end_m   = em;
 
-  // Remove jammers
-  if(strstr(nameStr, "Jammer")) return(false);
-
-  // Remove leading and trailing white space from name
-  for(p = nameStr ; *p==' ' || *p=='\t' ; ++p);
-  for(t = p + strlen(p) - 1 ; t>=p && (*t==' ' || *t=='\t') ; *t--='\0');
-
-  // Replace accented characters
-  for (t = p; *t != '\0'; t++) {
-    *t = replace_accented_char(*t);
+  // Copy the station name: trimmed, plain ASCII for the LCD fonts
+  const char *p = field[4];
+  const char *end = n>5? field[5]-1 : p + strlen(p);
+  while(p<end && (*p==' ' || *p=='\t')) ++p;
+  while(end>p && (end[-1]==' ' || end[-1]=='\t')) --end;
+  size_t len = 0;
+  for( ; p<end && len<sizeof(entry.name)-1 ; ++p)
+  {
+    char c = replace_accented_char(*p);
+    entry.name[len++] = (unsigned char)c<0x7F && (unsigned char)c>=' '? c : '?';
   }
+  entry.name[len] = '\0';
 
-  // Copy name
-  strncpy(entry.name, p, sizeof(entry.name) - 1);
-  entry.name[sizeof(entry.name)-1] = '\0';
-
-  // Done
-  return(true);
+  // Remove jammers
+  return(len && !strstr(entry.name, "Jammer"));
 }
 
 // LittleFS holds only the EiBi schedule. Without one the mount's buffers (a few KB of the

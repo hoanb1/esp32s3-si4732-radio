@@ -256,6 +256,45 @@ bool prefsLoadMemory(uint8_t idx, bool openPrefs)
   return(result);
 }
 
+//
+// User overrides of the built-in presets, one record per changed row
+//
+void prefsSavePresetOverride(uint16_t id, const PresetOverride &o)
+{
+  char name[16];
+  snprintf(name, sizeof(name), "P%u", id);
+  prefs.begin("presets", false, STORAGE_PARTITION);
+  prefs.putBytes(name, &o, sizeof(o));
+  prefs.end();
+}
+
+bool prefsLoadPresetOverride(uint16_t id, PresetOverride *o)
+{
+  char name[16];
+  snprintf(name, sizeof(name), "P%u", id);
+  // The namespace does not exist until the first override
+  if(!prefs.begin("presets", true, STORAGE_PARTITION)) return(false);
+  bool result = prefs.isKey(name) && prefs.getBytes(name, o, sizeof(*o)) == sizeof(*o);
+  prefs.end();
+  return(result);
+}
+
+void prefsRemovePresetOverride(uint16_t id)
+{
+  char name[16];
+  snprintf(name, sizeof(name), "P%u", id);
+  prefs.begin("presets", false, STORAGE_PARTITION);
+  if(prefs.isKey(name)) prefs.remove(name);
+  prefs.end();
+}
+
+void prefsClearPresetOverrides()
+{
+  prefs.begin("presets", false, STORAGE_PARTITION);
+  prefs.clear();
+  prefs.end();
+}
+
 void prefsSave(uint32_t items)
 {
   if(items & SAVE_SETTINGS)

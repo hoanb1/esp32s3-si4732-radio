@@ -200,6 +200,22 @@ details.help>summary::-webkit-details-marker{display:none}
 #secMem thead,#secMem td:nth-child(3),#secMem td:nth-child(4){display:none}
 #secMem td:first-child{width:100%}
 #secMem tr.bm td:nth-child(2){color:var(--freq);font-weight:800;text-align:right}
+#secMem td:first-child{white-space:normal;overflow-wrap:anywhere}
+#secMem td small{display:block;color:var(--muted);font-weight:400;font-size:.68rem}
+#secMem td .badge{margin-left:6px;font-size:.64rem;padding:0 6px}
+#secMem tr.gone td{color:var(--muted);cursor:default}
+#secMem tr.gone .nm{text-decoration:line-through}
+#secMem tr.gone td:nth-child(2){color:var(--muted)}
+#secMem td.act{white-space:nowrap}
+#secMem td.act button{display:inline-flex;align-items:center;gap:3px}
+#secMem td.act button.go:hover{background:var(--accent);color:#000}
+#secMem tr.ed td{display:table-cell;white-space:normal;background:var(--inset)}
+.edf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s1) var(--s2);margin-bottom:var(--s2)}
+.edf label{display:flex;flex-direction:column;font-size:.68rem;color:var(--muted)}
+.edf label.w{grid-column:1/-1}
+.edf input,.edf select{width:100%;min-width:0}
+.edb{display:flex;flex-wrap:wrap;gap:var(--s1)}
+.edb button{display:inline-flex;align-items:center;gap:4px}
 #secSum{gap:var(--s1)}
 #foot{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);padding:var(--s2) var(--s1);font-size:.8rem;color:var(--muted)}
 #srcLink{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:var(--s1)}
@@ -285,7 +301,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
 <body class="notx loading">
 <div id="loadBar" role="status"><span class="spin"></span>Loading radio…</div>
 <div id="toast" class="hidden" role="status" aria-live="polite"><span class="tic"></span><span id="toastMsg"></span><button class="s hidden" id="toastBtn"></button></div>
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-step" viewBox="0 0 24 24"><path d="M3 18h5v-6h5V6h8"/></symbol><symbol id="i-bw" viewBox="0 0 24 24"><path d="M3 19c5 0 4-13 9-13s4 13 9 13"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 15 4-5"/></symbol><symbol id="i-squelch" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol><symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 11v10M8 21h8M8.5 14a5 5 0 0 1 0-8M15.5 6a5 5 0 0 1 0 8M5.5 17a9 9 0 0 1 0-14M18.5 3a9 9 0 0 1 0 14"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol><symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 13a10 10 0 0 1 13 0M9 17a5 5 0 0 1 6 0"/><path d="M12 20.5v.1"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 11v2M10 11v2"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5 9 12l10 7zM5 5v14"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol><symbol id="i-phones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2l2-7 4 14 3-10 2 5 2-2h3"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.1M4 12h.1M4 18h.1"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8z"/></symbol><symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="m6 9 11-6"/><circle cx="15.5" cy="14.5" r="2.5"/><path d="M7 13h3M7 16h3"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></symbol><symbol id="i-ruler" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v4M10 8v3M14 8v4M18 8v3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 0 0-14 0c0 4.900 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol></svg>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-step" viewBox="0 0 24 24"><path d="M3 18h5v-6h5V6h8"/></symbol><symbol id="i-bw" viewBox="0 0 24 24"><path d="M3 19c5 0 4-13 9-13s4 13 9 13"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 15 4-5"/></symbol><symbol id="i-squelch" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol><symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 11v10M8 21h8M8.5 14a5 5 0 0 1 0-8M15.5 6a5 5 0 0 1 0 8M5.5 17a9 9 0 0 1 0-14M18.5 3a9 9 0 0 1 0 14"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol><symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 13a10 10 0 0 1 13 0M9 17a5 5 0 0 1 6 0"/><path d="M12 20.5v.1"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 11v2M10 11v2"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5 9 12l10 7zM5 5v14"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol><symbol id="i-phones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2l2-7 4 14 3-10 2 5 2-2h3"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.1M4 12h.1M4 18h.1"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.5-5.4M4 4v4h4"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8z"/></symbol><symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="m6 9 11-6"/><circle cx="15.5" cy="14.5" r="2.5"/><path d="M7 13h3M7 16h3"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></symbol><symbol id="i-ruler" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v4M10 8v3M14 8v4M18 8v3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 0 0-14 0c0 4.900 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol></svg>
 <div id="top">
   <div id="bar">
     <h1>Amberwave <em id="hdrBoard"></em></h1>
@@ -510,7 +526,8 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     <div class="ch"><span><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><h2>Memories</h2></span><span class="row"><span class="note" id="bmCountTxt">Saved: 0</span>
       <button onclick="exportMemories()" title="Download the memories as a JSON file"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Export</button>
       <button onclick="$('bmFile').click()" title="Add memories from a JSON file"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>Import</button>
-      <input type="file" id="bmFile" class="hidden" accept=".json,application/json" onchange="importMemories(this)"></span></div>
+      <input type="file" id="bmFile" class="hidden" accept=".json,application/json" onchange="importMemories(this)">
+      <button id="bmResetAll" class="hidden" onclick="resetAllPresets()" title="Reset all built-in presets to their defaults"><svg class="ic" aria-hidden="true"><use href="#i-reset"/></svg>Reset all</button></span></div>
     <div class="row" title="Saved to the same list as the LCD Memory menu">
       <input type="text" id="bmNameInput" class="f1" maxlength="31" placeholder="Name (optional)" aria-label="Memory name" onkeydown="if(event.key==='Enter')saveCurrentBookmark()">
       <button class="pri" onclick="saveCurrentBookmark()">+ Save</button>
@@ -699,6 +716,11 @@ let curStatus = { mode: 'FM', mode_id: 0, raw_freq: 9990, band_min: 6400, band_m
 let trafficCache = [], bookmarksCache = [], presetsCache = [];
 let webAudioOn = false, audioCtx = null, lastMsgCount = -1;
 let wfVisible = true, wfInView = true, online = true, failCount = 0, drawerOpen = false, wasDig = false;
+const STEP_OPTIONS = {
+  FM:  ['10k', '50k', '100k', '200k', '1M'],
+  AM:  ['1k', '5k', '9k', '10k', '50k', '100k', '1M'],
+  SSB: ['10', '25', '50', '100', '500', '1k', '5k', '9k', '10k']
+};
 const BW_OPTIONS = {
   FM:  ['Auto', '110k', '84k', '60k', '40k'],
   AM:  ['1.0k', '1.8k', '2.0k', '2.5k', '3.0k', '4.0k', '6.0k'],
@@ -813,7 +835,8 @@ for (const type of ['click', 'change']) document.addEventListener(type, e => {
 }, true);
 // Actions without an entry stay quiet unless they fail (tuning steps, sliders)
 const ACTION_LABEL = { band: 'Band', mode: 'Mode', dig_mode: 'Decoder', freq: 'Frequency', seek: 'Seek', mute: 'Radio speaker',
-  bookmark_save: 'Save memory', bookmark_del: 'Delete memory', bookmark_tune: 'Memory', rx_ppm: 'Crystal PPM', cal_offset: 'Offset',
+  bookmark_save: 'Save memory', bookmark_del: 'Delete memory', bookmark_tune: 'Memory',
+  preset_tune: 'Preset', preset_save: 'Save preset', preset_del: 'Delete preset', preset_reset: 'Reset preset', preset_reset_all: 'Reset all', rx_ppm: 'Crystal PPM', cal_offset: 'Offset',
   utc_off: 'Time zone', bw_set: 'Bandwidth', bw: 'Bandwidth', step: 'Step', bfo_reset: 'BFO', view: 'LCD view', lcd_layout: 'LCD layout', theme: 'Theme', clear_traffic: 'Clear list' };
 // Waits until /api/status reports the queued request as done
 const ctlWait = [];
@@ -834,7 +857,7 @@ function ctlSettle(done) {
 async function sendCtrl(action, params = {}) {
   const label = params.keep ? null : ACTION_LABEL[action];
   const el = label ? usedEl : null;
-  if (['mode', 'dig_mode', 'freq', 'band', 'tune', 'bookmark_tune'].includes(action)) userTuneAt = Date.now();
+  if (['mode', 'dig_mode', 'freq', 'band', 'tune', 'bookmark_tune', 'preset_tune'].includes(action)) userTuneAt = Date.now();
   if (el) el.setAttribute('data-busy', '');
   if (label) { waiting++; toast('busy', label + '…'); }
   const finish = (ok, msg) => {
@@ -1215,7 +1238,9 @@ function openCalHelp() { $('calHelp').open = true; goTo('calHelp'); }
 // Memories
 // One list from the radio (/api/presets): the memories (slot >= 0) and the built-in presets
 const MEM_SLOTS = 99, NAME_BYTES = 31;
-const PRESET_GROUP = { ft8: 'FT8 · FT4', ham: 'Ham', broadcast: 'Broadcast', cal: 'Time signals' };
+const PRESET_GROUP = { ft8: 'FT8 · FT4', ham: 'Ham calling', time: 'Time standard', fm: 'Broadcast VN', vov: 'VOV MW/SW',
+  swbc: 'International SW', volmet: 'VOLMET', beacon: 'NCDXF beacon', coast: 'Coast/Maritime' };
+const MODES = ['FM', 'LSB', 'USB', 'AM'];
 const presetFreq = p => p.mode === 'FM' ? (p.freq_hz / 1e6).toFixed(1) + ' M' : p.freq_hz / 1000 + ' k';
 async function loadBookmarks() {
   try {
@@ -1225,25 +1250,120 @@ async function loadBookmarks() {
   } catch (e) {}
   renderBookmarks();
 }
+const icon = id => `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+let editKey = null;   // 'm<slot>' or 'p<id>': the item open in the editor
+
+function memRow(it, key, tune) {
+  const gone = it.deleted;
+  const mark = gone ? `<span class="badge err">${icon('trash')}deleted</span>` : it.edited ? `<span class="badge warn">${icon('edit')}edited</span>` : '';
+  const act = gone
+    ? `<button class="go" onclick="resetPreset(${it.id})">${icon('reset')}Restore</button>`
+    : `<button class="go" onclick="event.stopPropagation();openEditor('${key}')" title="Edit" aria-label="Edit ${esc(it.name)}">${icon('edit')}</button>` +
+      (it.builtin ? '' : `<button onclick="event.stopPropagation();deleteBookmark(${it.slot})" title="Delete" aria-label="Delete ${esc(it.name)}">${icon('trash')}</button>`);
+  return `<tr class="bm${gone ? ' gone' : ''}"${gone ? '' : ` title="Tune to ${esc(it.name)}" onclick="${tune}"`}>` +
+    `<td><span class="nm">${esc(it.name)}</span>${mark}${it.note ? `<small>${esc(it.note)}</small>` : ''}</td><td class="mono">${presetFreq(it)}</td>` +
+    `<td>${esc(it.dig || it.mode)}</td><td class="mono">${esc(it.band)}</td><td class="act">${act}</td></tr>` +
+    (editKey === key && !gone ? editorRow(it) : '');
+}
+
+function editorRow(it) {
+  const kind = it.mode === 'FM' ? 'FM' : it.mode === 'AM' ? 'AM' : 'SSB';
+  const options = (list, sel) => `<option value="-1">Keep</option>` + list.map((l, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${l}</option>`).join('');
+  return `<tr class="ed"><td colspan="5"><div class="edf">
+    <label class="w">Name<input type="text" id="edName" maxlength="31" value="${esc(it.name)}"></label>
+    <label><span id="edUnit">Frequency (${it.mode === 'FM' ? 'MHz' : 'kHz'})</span><input type="number" id="edFreq" step="any" min="0" value="${it.mode === 'FM' ? it.freq_hz / 1e6 : it.freq_hz / 1000}"></label>
+    <label>Mode<select id="edMode" onchange="editorMode()">${MODES.map(m => `<option${m === it.mode ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
+    <label>Step<select id="edStep">${options(STEP_OPTIONS[kind], it.step)}</select></label>
+    <label>Bandwidth<select id="edBw">${options(BW_OPTIONS[kind], it.bw)}</select></label></div>
+    <div class="edb"><button class="pri" onclick="saveEditor()">${icon('check')}Save</button>
+    <button onclick="saveCurrentOver()">${icon('radio')}Use current</button>
+    <button onclick="${it.builtin ? `deletePreset(${it.id})` : `deleteBookmark(${it.slot})`}">${icon('trash')}Delete</button>
+    ${it.builtin && it.edited ? `<button onclick="resetPreset(${it.id})">${icon('reset')}Default</button>` : ''}
+    <button onclick="openEditor(editKey)">Close</button></div></td></tr>`;
+}
+
 function renderBookmarks() {
+  if (document.activeElement && document.activeElement.closest('#bookmarksContainer tr.ed')) return;   // typing
   T('bmCountTxt', `Saved: ${bookmarksCache.length}/${MEM_SLOTS}`);
-  const cells = p => `<td>${esc(p.name)}</td><td class="mono">${presetFreq(p)}</td><td>${esc(p.dig || p.mode)}</td><td class="mono">${esc(p.band)}</td>`;
-  const saved = bookmarksCache.map(bm =>
-    `<tr class="bm" title="Tune to memory slot #${bm.slot + 1}" onclick="sendCtrl('bookmark_tune',{slot:${bm.slot}})">` + cells(bm) +
-    `<td class="act"><button onclick="event.stopPropagation();deleteBookmark(${bm.slot})" title="Delete memory" aria-label="Delete memory"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></td></tr>`
-  ).join('') || `<tr><td colspan="5" class="empty">No saved memories — type a name above and press Save</td></tr>`;
+  C('bmResetAll', presetsCache.some(p => p.edited || p.deleted) ? '' : 'hidden');
+  const saved = bookmarksCache.map(bm => memRow(bm, 'm' + bm.slot, `sendCtrl('bookmark_tune',{slot:${bm.slot}})`)).join('') ||
+    `<tr><td colspan="5" class="empty">No saved memories — type a name above and press Save</td></tr>`;
   let group = '';
-  const presets = presetsCache.map((p, i) => {
+  const presets = presetsCache.map(p => {
     const head = p.cat === group ? '' : `<tr class="grp"><td colspan="5">${PRESET_GROUP[group = p.cat] || 'Presets'}</td></tr>`;
-    return head + `<tr class="bm" title="Tune to preset ${esc(p.name)}" onclick="tunePreset(${i})">${cells(p)}<td></td></tr>`;
+    return head + memRow(p, 'p' + p.id, `tunePreset(${p.id})`);
   }).join('');
   $('bookmarksContainer').innerHTML = saved + presets;
 }
 
-async function tunePreset(i) {
-  const p = presetsCache[i];
-  await selectRadioMode(p.dig || p.mode);
-  await sendCtrl('freq', p.mode === 'FM' ? { freq: (p.freq_hz / 1e6).toFixed(1), unit: 'mhz' } : { freq: String(p.freq_hz / 1000), unit: 'khz' });
+const tunePreset = id => sendCtrl('preset_tune', { id });
+const editorItem = () => editKey && (editKey[0] === 'm' ? bookmarksCache.find(b => 'm' + b.slot === editKey) : presetsCache.find(p => 'p' + p.id === editKey));
+
+function openEditor(key) {
+  editKey = editKey === key ? null : key;
+  if (document.activeElement) document.activeElement.blur();
+  renderBookmarks();
+}
+// Step and bandwidth lists differ per mode, and so does the frequency unit
+function editorMode() {
+  const mode = $('edMode').value, kind = mode === 'FM' ? 'FM' : mode === 'AM' ? 'AM' : 'SSB';
+  const fill = (id, list) => { $(id).innerHTML = `<option value="-1">Keep</option>` + list.map((l, i) => `<option value="${i}">${l}</option>`).join(''); };
+  fill('edStep', STEP_OPTIONS[kind]);
+  fill('edBw', BW_OPTIONS[kind]);
+  T('edUnit', `Frequency (${mode === 'FM' ? 'MHz' : 'kHz'})`);
+}
+// Sends an edit and closes the editor once the radio shows it; the radio refuses a frequency outside its bands
+async function sendEdit(action, params, applied) {
+  const r = await sendCtrl(action, params);
+  if (!r.ok || !await r.applied) return;
+  await loadBookmarks();
+  const it = editorItem();
+  if (applied && it && !applied(it)) return toast('err', 'Not saved: frequency outside the radio bands', 5000);
+  openEditor(editKey);
+}
+function saveEditor() {
+  const it = editorItem();
+  if (!it) return;
+  const mode = MODES.indexOf($('edMode').value), name = $('edName').value.trim();
+  const hz = Math.round(parseFloat($('edFreq').value) * (mode === 0 ? 1e6 : 1e3));
+  if (!(hz > 0)) return toast('err', 'Enter a frequency', 5000);
+  if (nameTooLong(name)) return toast('err', 'Name too long', 5000);
+  if (!confirm(`Overwrite "${it.name}"?`)) return;
+  const params = { name, hz, mode, tune: `${$('edStep').value},${$('edBw').value}` };
+  const done = x => x.freq_hz === hz && x.mode_id === mode;
+  if (it.builtin) sendEdit('preset_save', { id: it.id, ...params }, done);
+  else sendEdit('bookmark_save', { slot: it.slot, ...params, band: -1, over: 1 }, done);
+}
+function saveCurrentOver() {
+  const it = editorItem();
+  if (!it) return;
+  const typed = $('edName').value.trim(), name = typed === it.name ? '' : typed;
+  if (nameTooLong(name)) return toast('err', 'Name too long', 5000);
+  if (!confirm(`Replace "${it.name}" with the current station?`)) return;
+  if (it.builtin) sendEdit('preset_save', { id: it.id, name });
+  else sendEdit('bookmark_save', { slot: it.slot, name });
+}
+async function deletePreset(id) {
+  const p = presetsCache.find(x => x.id === id);
+  if (!p || !confirm(`Delete preset "${p.name}"? You can restore it later.`)) return;
+  editKey = null;
+  if (document.activeElement) document.activeElement.blur();
+  const r = await sendCtrl('preset_del', { id });
+  if (r.ok && await r.applied) loadBookmarks();
+}
+async function resetPreset(id) {
+  const p = presetsCache.find(x => x.id === id);
+  if (!p || !confirm(`Reset "${p.name}" to its default? Your change to it is removed.`)) return;
+  editKey = null;
+  if (document.activeElement) document.activeElement.blur();
+  const r = await sendCtrl('preset_reset', { id });
+  if (r.ok && await r.applied) loadBookmarks();
+}
+async function resetAllPresets() {
+  if (!confirm('Reset all built-in presets to their defaults? Your edits and deletions of presets are removed. Saved memories are kept.')) return;
+  editKey = null;
+  const r = await sendCtrl('preset_reset_all');
+  if (r.ok && await r.applied) loadBookmarks();
 }
 
 const nameTooLong = n => new TextEncoder().encode(n).length > NAME_BYTES;
@@ -1299,6 +1419,8 @@ async function importMemories(input) {
 async function deleteBookmark(slot) {
   const b = bookmarksCache.find(x => x.slot === slot);
   if (!confirm(`Delete memory "${b ? b.name : '#' + (slot + 1)}"?`)) return;
+  if (editKey === 'm' + slot) editKey = null;
+  if (document.activeElement) document.activeElement.blur();
   const r = await sendCtrl('bookmark_del', { slot });
   if (r.ok && await r.applied) loadBookmarks();
 }

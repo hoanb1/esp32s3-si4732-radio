@@ -25,6 +25,10 @@ Based on the following sources:
 * Goshante:          https://github.com/goshante/ats20_ats_ex
 * G8PTN, Dave:       https://github.com/G8PTN/ATS_MINI
 
+The shortwave schedule that "Load EiBi" downloads (<http://eibispace.de/dx/sked-b26.csv>, season B26) is compiled
+by Eike Bierwirth, [EiBi](http://eibispace.de/), from sources that include HFCC. EiBi allows free use and
+distribution and gives no warranty.
+
 ## Releases
 
 Check out the [Releases](https://github.com/hoanb1/amberwave/releases) page.
