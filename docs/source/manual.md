@@ -180,6 +180,12 @@ To reset the receiver settings (current band, frequency, favorite stations, down
 | 10M  | 28000 kHz     | 29700 kHz     | USB          |
 | CB   | 25000 kHz     | 28000 kHz     | AM           |
 
+## Web audio
+
+**Web audio** plays the radio in the browser (6 kHz sample rate, up to about 2.7 kHz of audio). The page upsamples it to 48 kHz, cuts rumble below 150 Hz, lifts speech slightly, adds gain and limits peaks. The row under the button shows the received level and a **Clip** lamp; **NR** quietens the gaps between signals and is remembered by the browser.
+
+Outside FT8/FT4, while the speaker is muted from the web page (or the FT8 speaker switch), the SI4732 runs at a high fixed level for a cleaner signal and steps down if the input clips. Switching the speaker on restores your volume. A headphone output fed before the amplifier switch gets the same high level.
+
 ## Public access
 
 Requests that arrive through a reverse proxy or a Cloudflare tunnel (they carry a `Cf-Connecting-IP`, `Cf-Ray` or `X-Forwarded-For` header, or come from the tunnel host 192.168.3.24) get `403` from the firmware update, Wi-Fi settings and login settings pages. Use the radio's local address for those. The rest of the web page, including tuning, stays available.

@@ -249,6 +249,11 @@ main{padding:6px;gap:6px}
       <button id="muteBtn" onclick="sendCtrl('mute')"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg><span id="muteTxt">Speaker on</span></button>
       <button id="webAudioBtn" onclick="toggleWebAudio()" title="Listen in this browser"><svg class="ic" aria-hidden="true"><use href="#i-phones"/></svg><span id="webAudioTxt">Web audio off</span></button>
     </div>
+    <div class="row hidden" id="waRow" style="flex-wrap:nowrap">
+      <svg class="ic" aria-hidden="true"><use href="#i-phones"/></svg><span class="note">Level</span><div class="vu"><div id="waFill"></div></div><span id="waDb" class="mono note" style="width:52px;text-align:right">-- dB</span>
+      <b id="waClip" class="badge err hidden">Clip</b>
+      <button id="waNrBtn" class="s" onclick="toggleNr()" title="Noise reduction: quieten the gaps between signals"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>NR</span></button>
+    </div>
     <canvas id="scaleCanvas" width="640" height="38" title="Click the scale to jump to that frequency"></canvas>
    </div>
    </div>
@@ -922,7 +927,8 @@ function applyStatus(d) {
   if (d.theme_name) T('themeNameTxt', d.theme_name);
 
   T('volLbl', dig ? 'Decoder level (GPIO' + adcPin + ')' : 'Volume');
-  T('volNote', dig && d.web_audio && d.wa_pause !== false ? 'decoding paused (web audio) ·' : '');
+  T('volNote', dig && d.web_audio && d.wa_pause !== false ? 'decoding paused (web audio) ·' : !dig && d.web_audio && d.mute ? 'web audio uses its own level ·' : '');
+  if (d.adc_raw && (d.adc_raw[1] <= 45 || d.adc_raw[2] >= 4050)) waClipAt = Date.now();
   $('webAudioBtn').title = 'Listen in this browser' + (d.wa_pause !== false ? ' (pauses FT8 decoding)' : '');
   V('volSlider', d.volume);
   if ($('volSlider') !== document.activeElement) T('volText', d.volume);
@@ -1261,12 +1267,115 @@ function renderLog() {
     if (atEnd && !logPaused) box.scrollTop = box.scrollHeight;
   });
 }
+// -- web audio processing: 6 kHz gate -> windowed-sinc upsampler -> high-pass, presence, gain, soft limiter --
+const RS_TAPS = 32, RS_PHASES = 256, RS_CUT = 2950 / AUD_RATE, RS_BETA = 6;
+const RS_TABLE = (() => {
+  const i0 = x => { let s = 1, t = 1; for (let k = 1; k < 25; k++) { t *= (x / (2 * k)) ** 2; s += t; } return s; };
+  const out = [];
+  for (let p = 0; p <= RS_PHASES; p++) {
+    const h = new Float32Array(RS_TAPS);
+    let sum = 0;
+    for (let k = 0; k < RS_TAPS; k++) {
+      const t = k - (RS_TAPS / 2 - 1) - p / RS_PHASES, w = t / (RS_TAPS / 2), a = 2 * Math.PI * RS_CUT * t;
+      h[k] = Math.abs(w) >= 1 ? 0 : (a ? Math.sin(a) / a : 1) * i0(RS_BETA * Math.sqrt(1 - w * w)) / i0(RS_BETA);
+      sum += h[k];
+    }
+    for (let k = 0; k < RS_TAPS; k++) h[k] /= sum;
+    out.push(h);
+  }
+  return out;
+})();
+// Streaming resampler from AUD_RATE to any rate; keeps the filter history and phase between chunks
+function makeResampler(outRate) {
+  const step = AUD_RATE / outRate;
+  let hist = new Float32Array(RS_TAPS - 1), pos = 0;
+  return x => {
+    const buf = new Float32Array(hist.length + x.length);
+    buf.set(hist);
+    buf.set(x, hist.length);
+    const y = new Float32Array(Math.max(0, Math.ceil((x.length - pos) / step)));
+    let m = 0;
+    for (; m < y.length; m++) {
+      const i = Math.floor(pos), ph = (pos - i) * RS_PHASES, p = Math.floor(ph), a = ph - p;
+      if (i + RS_TAPS > buf.length) break;
+      const h0 = RS_TABLE[p], h1 = RS_TABLE[p + 1];
+      let v = 0;
+      for (let k = 0; k < RS_TAPS; k++) v += buf[i + k] * (h0[k] + a * (h1[k] - h0[k]));
+      y[m] = v;
+      pos += step;
+    }
+    pos -= x.length;
+    hist = buf.slice(x.length);
+    return y.subarray(0, m);
+  };
+}
+// Noise gate on 10 ms frames: -12 dB while the level stays near the tracked noise floor
+function makeGate() {
+  let floor = 1, gain = 1, hold = 0;
+  return x => {
+    for (let o = 0; o < x.length; o += 60) {
+      const end = Math.min(o + 60, x.length);
+      let e = 0;
+      for (let i = o; i < end; i++) e += x[i] * x[i];
+      const rms = Math.sqrt(e / (end - o)) + 1e-5;
+      floor = rms < floor ? rms : floor * 1.001;
+      if (rms > floor * 1.8) hold = 20;
+      const target = hold > 0 ? 1 : 0.25;
+      if (hold > 0) hold--;
+      for (let i = o; i < end; i++) {
+        gain += (target - gain) * (target > gain ? 0.1 : 0.002);
+        x[i] *= gain;
+      }
+    }
+  };
+}
+const AUD_GAIN = 4;   // +12 dB; the limiter takes what exceeds full scale
+function audChain(ctx) {
+  const hp = ctx.createBiquadFilter(), eq = ctx.createBiquadFilter(), g = ctx.createGain(), lim = ctx.createWaveShaper();
+  hp.type = 'highpass'; hp.frequency.value = 150; hp.Q.value = -3;   // dB for this type: Butterworth
+  eq.type = 'peaking'; eq.frequency.value = 1800; eq.Q.value = 1; eq.gain.value = 3;
+  g.gain.value = AUD_GAIN / 4;   // the limiter curve spans +-4
+  const curve = new Float32Array(2049), knee = 0.6;
+  for (let i = 0; i < curve.length; i++) {
+    const v = (i / 1024 - 1) * 4, m = Math.abs(v);
+    curve[i] = m <= knee ? v : Math.sign(v) * (knee + (0.98 - knee) * Math.tanh((m - knee) / (0.98 - knee)));
+  }
+  lim.curve = curve;
+  hp.connect(eq); eq.connect(g); g.connect(lim); lim.connect(ctx.destination);
+  return hp;
+}
+let audIn = null, audRs = null, audGate = null, waClipAt = 0;
+let waNr = false;
+try { waNr = localStorage.getItem('waNr') === '1'; } catch (e) {}
+function toggleNr() {
+  waNr = !waNr;
+  audGate = null;
+  C('waNrBtn', waNr ? 's on' : 's');
+  try { localStorage.setItem('waNr', waNr ? '1' : '0'); } catch (e) {}
+}
+// Level (peak of the received audio, dB below full scale) and clip lamp
+function waMeter(x) {
+  let peak = 0;
+  for (let i = 0; i < x.length; i++) peak = Math.max(peak, Math.abs(x[i]));
+  const db = 20 * Math.log10(peak + 1e-4);
+  if (peak >= 0.95) waClipAt = Date.now();
+  S('waFill', 'width', Math.max(0, Math.min(100, (db + 60) / 60 * 100)) + '%');
+  T('waDb', Math.round(db) + ' dB');
+  $('waClip').classList.toggle('hidden', Date.now() - waClipAt > 2000);
+}
+
 function toggleWebAudio() {
   webAudioOn = !webAudioOn;
   T('webAudioTxt', webAudioOn ? 'Web audio on' : 'Web audio off');
   C('webAudioBtn', webAudioOn ? 'on' : '');
+  $('waRow').classList.toggle('hidden', !webAudioOn);
+  C('waNrBtn', waNr ? 's on' : 's');
   if (webAudioOn) {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      try { audioCtx = new AC({ sampleRate: 48000 }); } catch (e) { audioCtx = new AC(); }   // else the browser's own rate
+      audIn = audChain(audioCtx);
+    }
     audioCtx.resume();
     audSeq = 0;
     audNext = 0;
@@ -1282,14 +1391,23 @@ function playAudioChunk(ab) {
   const now = audioCtx.currentTime;
   if (fade || audNext < now + 0.02) { audNext = now + 0.5; fade = true; }   // (re)fill the jitter buffer
   else if (audNext - now > 3.0) return;   // clocks drifted, too much queued: drop this chunk
-  const buf = audioCtx.createBuffer(1, n, AUD_RATE), ch = buf.getChannelData(0), u8 = new Uint8Array(ab, 5);
-  for (let i = 0; i < n; i++) ch[i] = ULAW[u8[i]];
-  if (fade) for (let i = 0; i < Math.min(120, n); i++) ch[i] *= i / 120;
+  const x = new Float32Array(n), u8 = new Uint8Array(ab, 5);
+  for (let i = 0; i < n; i++) x[i] = ULAW[u8[i]];
+  waMeter(x);
+  if (fade) {
+    audRs = makeResampler(audioCtx.sampleRate);
+    for (let i = 0; i < Math.min(120, n); i++) x[i] *= i / 120;
+  }
+  if (waNr) (audGate || (audGate = makeGate()))(x);
+  const y = audRs(x);
+  if (!y.length) return;
+  const buf = audioCtx.createBuffer(1, y.length, audioCtx.sampleRate);
+  buf.getChannelData(0).set(y);
   const src = audioCtx.createBufferSource();
   src.buffer = buf;
-  src.connect(audioCtx.destination);
+  src.connect(audIn);
   src.start(audNext);
-  audNext += n / AUD_RATE;
+  audNext += y.length / audioCtx.sampleRate;
 }
 // Wi-Fi (fetched only when the section is opened)
 async function loadWifiList() {

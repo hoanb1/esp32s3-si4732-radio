@@ -121,6 +121,10 @@ static volatile bool webAudWanted = false;
 static int webAudSavedMaxBlocks = 0;                         // liveMon.wf.max_blocks while the ring is borrowed
 static bool webAudBorrowed = false;                          // the ring sits in the waterfall: no decoding
 static float webAudDc = 950.0f;
+// With the speaker muted outside FT8/FT4 the SI4732 level only feeds the browser: run it high, back off on clipping
+#define WEB_AUD_VOLUME      63
+#define WEB_AUD_VOLUME_MIN  30
+static uint8_t webAudVolume = WEB_AUD_VOLUME;
 
 // Live ADC signal statistics
 static float lastAdcMean = 950.0f;
@@ -1168,6 +1172,34 @@ void ft8RequestRedraw() {
   g_webRedrawPending = true;
 }
 
+// Web audio switched on or off: apply or drop the high listening level (FT8/FT4 keep their own level)
+static void webAudioLevelChanged(bool on) {
+  if (on) webAudVolume = WEB_AUD_VOLUME;
+  if (ft8GetDigitalMode() == FT8_DIG_OFF && !autoCalActive()) ft8ApplyAudio();
+}
+
+// One ADC block while the high level is in use: step down when peaks reach the ADC rails or the
+// +-1024 count range of the web stream, creep back up after 30 s of ample headroom
+static void webAudioLevelGuard(int buf, int mean) {
+  static uint32_t lastStep = 0, lastLoud = 0;
+  int clipped = 0, peak = 0;
+  for (int i = 0; i < FT8_BLOCK_SAMPLES; i++) {
+    int v = blkGet(buf, i), dev = abs(v - mean);
+    if (dev > peak) peak = dev;
+    if (v >= 4050 || v <= 45 || dev >= 1000) clipped++;
+  }
+  uint32_t now = millis();
+  if (peak >= 500) lastLoud = now;
+  int step = 0;
+  if (clipped >= 3 && now - lastStep >= 500 && webAudVolume > WEB_AUD_VOLUME_MIN) step = -3;
+  else if (webAudVolume < WEB_AUD_VOLUME && now - lastLoud >= 30000 && now - lastStep >= 30000) step = 1;
+  if (!step) return;
+  int v = webAudVolume + step;
+  webAudVolume = v < WEB_AUD_VOLUME_MIN ? WEB_AUD_VOLUME_MIN : v;
+  lastStep = now;
+  ft8ApplyAudio();
+}
+
 // Lend the tail of the FT8 waterfall buffer to web audio while someone listens, and take it back when they stop
 static void webAudioService() {
   bool listening = webAudWanted && millis() - webAudLastReq < WEB_AUD_IDLE_MS;
@@ -1180,10 +1212,12 @@ static void webAudioService() {
     webAudMask = WEB_AUD_RING_MAX - 1;
     webAudRing = own;
     Serial.println("[AUD] Web audio on");
+    webAudioLevelChanged(true);
   } else if (!listening && webAudRing) {
     webAudRing = NULL;                    // the buffer stays allocated: the capture task may still hold it
     webAudWanted = false;
     Serial.println("[AUD] Web audio off");
+    webAudioLevelChanged(false);
   }
 #else
   if (listening && !webAudRing) {
@@ -1205,6 +1239,7 @@ static void webAudioService() {
     webAudBorrowed = true;
     Serial.printf("[AUD] Web audio on (%u-sample ring, waterfall on %d rows): FT8 decoding paused\r\n",
                   (unsigned)ring, liveMon.wf.max_blocks);
+    webAudioLevelChanged(true);
   } else if (!listening && webAudRing) {
     webAudRing = NULL;
     webAudBorrowed = false;
@@ -1213,6 +1248,7 @@ static void webAudioService() {
     monitor_reset(&liveMon);
     monSlotId = 0xFFFFFFFF;               // restart FT8 collection at the next slot start
     Serial.println("[AUD] Web audio off: FT8 decoding resumed");
+    webAudioLevelChanged(false);
   }
 #endif
 }
@@ -1364,6 +1400,8 @@ bool ft8TickWaterfall() {
     lastAdcVpp = maxV - minV;
     ft8VppSum += lastAdcVpp;
     ft8VppCnt++;
+    if (webAudRing && ft8SpeakerMuted && !digRunning && ft8GetDigitalMode() == FT8_DIG_OFF && !autoCalActive())
+      webAudioLevelGuard(rBuf, (int)mean);
 
     // Fixed linear scaling (+6dB digital boost for quiet speaker volume) preserves exact log-dB differences across all 79 symbols
     const float normScale = 1.0f / 256.0f;
@@ -1601,8 +1639,11 @@ void ft8ApplyAudio() {
     rx.digitalOutputSampleRate(DIG_RATE);
     ft8AddLog("[DIG] fmt=%ld rate=%ld mode=%u", (long)rx.getProperty(0x0102), (long)rx.getProperty(0x0104), (unsigned)currentMode);
   }
+#if PIN_AMP_EN >= 0
+  if (!speaker) digitalWrite(PIN_AMP_EN, LOW);   // before a level change, so the speaker never gets the high level
+#endif
   if (autoCalActive() || (!muteOn(MUTE_MAIN) && !muteOn(MUTE_SQUELCH))) {
-    rx.setVolume(digital ? ft8AdcVolume : volume);
+    rx.setVolume(digital ? ft8AdcVolume : ft8SpeakerMuted && webAudRing ? webAudVolume : volume);
     rx.setAudioMute(false);
   }
 #if PIN_AMP_EN >= 0
