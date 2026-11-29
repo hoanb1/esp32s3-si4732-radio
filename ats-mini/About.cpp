@@ -6,6 +6,7 @@
 #include "Draw.h"
 #include "Ft8Tx.h"
 #include "About.h"
+#include "V3sUi.h"
 #include <LittleFS.h>
 #include <nvs.h>
 #include <nvs_flash.h>
@@ -102,9 +103,20 @@ static void displayQRCode(esp_qrcode_handle_t qrcode)
 
 static void drawAboutCommon(uint8_t arrow)
 {
+#if defined(BOARD_V3S)
+  // Page number and dots (the pages use the full height, so no footer)
+  char page[8];
+  snprintf(page, sizeof(page), "%d/6", doAbout(0) + 1);
+  spr.setTextDatum(TR_DATUM);
+  spr.setTextColor(TH.text_muted);
+  spr.drawString(page, 316, 2, 2);
+  for(int i = 0 ; i < 6 ; i++)
+    spr.fillCircle(256 + i * 11, 28, i == doAbout(0) ? 4 : 2, i == doAbout(0) ? V3C_LIME : TH.text_muted);
+#else
   if(arrow & 3) spr.fillRect(282, 11, 22, 3, TH.text_muted);
   if(arrow & 2) spr.fillTriangle(279, 12, 285, 8, 285, 16, TH.text_muted);
   if(arrow & 1) spr.fillTriangle(307, 12, 301, 8, 301, 16, TH.text_muted);
+#endif
 
   spr.setTextDatum(TL_DATUM);
   spr.setTextColor(TH.text_muted);
@@ -136,7 +148,11 @@ void drawAboutHelp(uint8_t arrow)
   else
   {
     spr.drawString("To see this screen again,", 130, 70 + 16 * 4, 2);
+#if defined(BOARD_V3S)
+    spr.drawString("go to Menu->About.", 130, 70 + 16 * 5, 2);
+#else
     spr.drawString("go to Menu->Settings->About.", 130, 70 + 16 * 5, 2);
+#endif
   }
 }
 

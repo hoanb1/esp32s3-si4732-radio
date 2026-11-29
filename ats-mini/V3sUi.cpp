@@ -15,13 +15,19 @@ uint8_t v3sTabFocus = V3_TAB_MENU;
 
 static const V3sFont *const fonts[] =
 {
-  &F10B, &F10X, &F105B, &F105X, &F11B, &F11X, &F115B, &F115X, &F12X, &F13X, &F15X, &F17X
+  &F10B, &F10X, &F105B, &F105X, &F11B, &F11X, &F115B, &F115X, &F12X, &F13X, &F15X, &F17X, &F22X, &F42X
 };
 
 static const V3sIcon *const icons[] =
 {
   &I_CLOCK13, &I_WIFI15, &I_SAVE12, &I_STEP11, &I_BW11, &I_VOL11, &I_AGC11, &I_STEREO16, &I_TOWER13,
-  &I_TUNE14, &I_MODE14, &I_BARS14, &I_MENU14, &I_CLOCK12, &I_WIFI14, &I_CLOCK11, &I_RX10, &I_UP10, &I_BOLT10
+  &I_TUNE14, &I_MODE14, &I_BARS14, &I_MENU14, &I_CLOCK12, &I_WIFI14, &I_CLOCK11, &I_RX10, &I_UP10, &I_BOLT10,
+  &I_BACK, &I_MODE, &I_BAND, &I_VIEW, &I_CLEAR, &I_VOLUME, &I_STEPS, &I_SEEK,
+  &I_SCAN, &I_MEMORY, &I_SQUELCH, &I_BANDWIDTH, &I_AGC, &I_AVC, &I_SOFTMUTE, &I_GEAR,
+  &I_TARGET, &I_INFO, &I_SUN, &I_RDS, &I_CLOCK, &I_GLOBE, &I_PALETTE, &I_LAYOUT,
+  &I_ZOOM, &I_SCROLL, &I_MOON, &I_POWER, &I_DOWNLOAD, &I_WIFI, &I_PERSON, &I_SEND,
+  &I_PENCIL, &I_PLAY, &I_UP, &I_DOWN, &I_CHECK, &I_WARNING, &I_TURN, &I_PUSH,
+  &I_HOLD
 };
 
 // Blend a w x h block of 4-bit alpha pixels into the sprite
@@ -336,20 +342,24 @@ void v3sTabBar(uint8_t active)
   bool focus = currentCmd == CMD_TABS;
   if(focus) active = v3sTabFocus;
 
+  if(focus)
+  {
+    // Say what the knob does now
+    spr.fillRect(0, 126, 320, 21, V3C_PANEL);
+    v3sText(160, 140, "Turn: tab - Push: open - Hold: back", VF_115X, V3C_TEXT, V3_CENTER);
+  }
+
   for(int i = 0 ; i < V3_TABS ; i++)
   {
     bool on = i == active;
-    if(on)
+    if(on && focus)
     {
-      // The encoder focus has a white ring around the pill
-      if(focus)
-      {
-        spr.fillRoundRect(2 + i * 80, 149, 76, 20, 10, V3C_TEXT);
-        spr.fillRoundRect(4 + i * 80, 151, 72, 16, 8, V3C_LIME);
-      }
-      else spr.fillRoundRect(2 + i * 80, 149, 76, 20, 10, V3C_LIME);
+      // The encoder focus: a lime pill with a white ring
+      spr.fillRoundRect(2 + i * 80, 149, 76, 20, 10, V3C_TEXT);
+      spr.fillRoundRect(4 + i * 80, 151, 72, 16, 8, V3C_LIME);
     }
-    uint16_t color = on ? V3C_BG : V3C_TEXT;
+    uint16_t color = focus ? (on ? V3C_BG : V3C_TEXT) : (on ? V3C_LIME : V3C_MUTED);
+    if(on && !focus) spr.fillRect(15 + i * 80, 168, 50, 2, V3C_LIME);
     v3sIcon(tabs[i].icon, tabs[i].ix, 152, color);
     v3sText(tabs[i].tx, 163, tabs[i].label, VF_11X, color);
   }

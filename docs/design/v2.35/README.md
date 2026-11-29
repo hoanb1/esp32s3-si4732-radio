@@ -141,3 +141,70 @@ Limits:
 - A web pages still use text glyphs for a few small icons (footer links, carets, Start); replace them with the icon set if A is chosen.
 - Web mobile does not show every secondary card. A omits Memories; B and C omit settings cards such as Station, PSKReporter, Display and Wi-Fi (B and C reach them through the Settings or Menu tab).
 - The fonts shown are the mockup fonts. The LCD needs converted bitmap or smooth fonts, whose flash cost has not been measured.
+
+## Menus and dialogs
+
+Revision 2 below was approved and is implemented in the V3S firmware. opnai design `34447cca7e934e869e1341c3f992ad9d` ("ATS-Mini V3S v2.35 menus and dialogs"), <https://opnai.net/design-editor?d=34447cca7e934e869e1341c3f992ad9d>. It uses the "Signal Field" tokens above. LCD screens are drawn 1:1 at 320x170; PNGs are in `menus/`.
+
+| PNG (`menus/`) | Screens |
+| --- | --- |
+| `lcd-1-menus.png` | Main menu (FM, FT8), Settings (top, end), Mode, Band, Step, Bandwidth, FT8 view |
+| `lcd-2-values.png` | Volume, Volume muted, AGC, Attenuator, Squelch, SoftMute, AVC, Brightness, Sleep timeout |
+| `lcd-3-choices.png` | UTC offset, FM region, Sleep mode, Wi-Fi mode, RDS, Theme, UI layout, PSK report, Zoom menu, Scroll direction |
+| `lcd-4-calibration.png` | Calibration menu, PPM, USB offset (LSB alike), Auto Cal: reference, measuring, failed, result; PPM in FM |
+| `lcd-5-operations.png` | Seek, Scan, Memory, Station editor, Station invalid, Digit tune, Clear log confirm, Loading SSB, Wi-Fi connecting, EiBi download and failed, Si4732 not detected |
+| `lcd-6-about.png` | About pages: Info, Source code, Features, Credits, Manual, System |
+| `web-1-settings-drawer.png` | Settings drawer: collapsed list; Station, PSKReporter, LCD display; Network, System, About |
+| `web-2-dialogs.png` | Confirms (clear map, switch audio input, install firmware), Auto Cal states, USB/LSB offsets, firmware update states and login, Memories, map controls, help, select menu |
+
+LCD pattern: 24 px header (icon, title, value or position), 24 px rows, lime fill for the focused item, lime outline for the current value, scroll bar on long lists, footer saying what turn, push and hold do. Long press goes back one level only in the calibration menus and saves in the Station editor; elsewhere it still toggles display sleep.
+
+Proposed behaviour that today's firmware or web page does not have:
+
+- LCD confirm before "Clear log".
+- Web confirm dialogs replacing the browser `confirm()` boxes.
+- Collapsed settings rows that show the current value.
+- Auto Cal "Retry" button, and any layout of values (tiles, carousel, bandwidth curve) that differs from today's lists.
+
+Limits:
+
+- Sample data only (XV9AA OK30, 192.168.1.50, "HomeNet"). QR codes are placeholders; frequency glyphs are not redrawn (digit tune shows a placeholder).
+- Checked on the PNG exports, not on the physical LCD or in a browser build.
+- Not drawn: the FT8 transmit-only fields (source, drive, pin, enable, relay test), the FT8 decoder section and Options section expanded, mobile web.
+- Some small web symbols are text glyphs; use the icon set when implementing.
+
+### Menus and dialogs, revision 2: UX findings (approved, implemented)
+
+Implemented for the LCD (`r2-1` to `r2-3`); for the web only the delete and duplicate dialogs were still missing (the rest of `r2-4` was already covered, except the `General` settings group and two-line memory names, which are not done). New opnai design `be4bd4d6a5fe4c60b2d1f997f6ddacef` ("ATS-Mini V3S v2.35 menus rev 2 (UX findings)"), <https://opnai.net/design-editor?d=be4bd4d6a5fe4c60b2d1f997f6ddacef>. The first round above is unchanged. Rev 2 redraws only what the findings touch; where the two differ, rev 2 is the proposal.
+
+| PNG (`menus/`) | Screens |
+| --- | --- |
+| `r2-1-lcd-navigation.png` | Menu opening on Mode, Back row, menu end (Settings, Calibration, About), Settings (3 scroll positions), bottom tabs as status and as knob focus, exit rule |
+| `r2-2-lcd-editors.png` | Volume (preview, cancelled, saved), Brightness, UTC offset, Step FM, SSB and AM, Station editor |
+| `r2-3-lcd-calibration-about.png` | Calibration list, PPM and USB offset editors, Auto calibrate (choose, measuring, result, failed), About first and last page |
+| `r2-4-web-dialogs.png` | Pending spinners, success and failure toasts, Memories list, delete confirm, duplicate warning, Settings drawer (General with Time zone, Calibration with info icons), product name ATS-Mini V3S |
+
+| Finding | In the mockup |
+| --- | --- |
+| Value editor saves live, no cancel | Turn previews, push saves, hold cancels; the saved value stays visible and the footer says so |
+| Exit level and opening row vary, no Back | Hold always goes one level back without saving; every list has a Back row; Menu opens on Mode, Settings on Brightness |
+| Calibration and About too deep | Both move to the main menu after Settings; at most two levels |
+| Step order | 10, 25, 50, 100, 500 Hz, 1k, 5k, 9k, 10k in a grid; no wrap |
+| Settings icons | One distinct icon per row |
+| Bottom tabs look clickable | Status-only style on the radio screen; pill focus and hint once the knob is on the tabs |
+| Web: no feedback | Spinner on the pressed control, success toast, failure toast with Retry |
+| Web: memory delete and names | Confirm with Cancel focused, 40 px buttons, full names, duplicate warning |
+| Web: timezone, Cal/Auto | Time zone under General; PPM and Auto calibrate with info icons |
+
+How this differed from the firmware and web page before it was implemented:
+
+- Hold currently puts the display to sleep outside the calibration menus and saves in the Station editor. On the radio screen it would still sleep.
+- The step tables in `Menu.cpp` are already ascending; the confusing order comes from the wrapping list.
+- The tabs are already knob-selectable (push on the radio screen; the remote encoder skips this). Only their look changes.
+- Auto Cal result replaces the Save/Cancel rows with push to save, hold to cancel. The Good/Fair quality word is not drawn and must be kept.
+- Delete confirm, duplicate warning and the pending/toast states do not exist yet.
+
+Limits:
+
+- Sample data only; checked on PNG exports, not on the LCD or in a browser build. Frequency glyphs are untouched.
+- Not covered: switching to FT8 and muting the speaker on a typed frequency or band change (UX finding 2), the slow band/mode response itself, Seek in SSB/FT8, page load time. Renaming the "FT8" tab when digital mode is off is not drawn.

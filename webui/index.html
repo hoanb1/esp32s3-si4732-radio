@@ -73,6 +73,13 @@ button:active{transform:translateY(1px)}
 button.pri,button.on{background:var(--accent);border-color:var(--accent);color:#000}
 button.on .ic{color:#000}
 button.dng{color:var(--red)}
+#askDlg{margin:auto;box-sizing:border-box;width:min(360px,calc(100vw - 32px));height:fit-content;overflow:hidden;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:var(--s4)}
+#askDlg::backdrop{background:#000a}
+#askDlg h3{display:flex;gap:var(--s2);align-items:center;margin:0 0 var(--s3)}
+#askDlg p{margin:0 0 var(--s3)}
+#askBtns{display:flex;flex-wrap:wrap;gap:var(--s2)}
+#askBtns button{flex:1;min-height:40px}
+#askBtns button.dng{background:var(--red);border-color:var(--red);color:#000}
 button.dng:hover{border-color:var(--red)}
 button:disabled{opacity:.35;cursor:not-allowed}
 button.s{padding:3px var(--s2);font-size:.72rem}
@@ -285,6 +292,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
 <body class="notx loading">
 <div id="loadBar" role="status"><span class="spin"></span>Loading radio…</div>
 <div id="toast" class="hidden" role="status" aria-live="polite"><span class="tic"></span><span id="toastMsg"></span><button class="s hidden" id="toastBtn"></button></div>
+<dialog id="askDlg" aria-labelledby="askTitle"><form method="dialog"><h3 id="askTitle"></h3><p><b id="askName"></b><br><span class="note" id="askDetail"></span></p><div id="askBtns"></div></form></dialog>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-step" viewBox="0 0 24 24"><path d="M3 18h5v-6h5V6h8"/></symbol><symbol id="i-bw" viewBox="0 0 24 24"><path d="M3 19c5 0 4-13 9-13s4 13 9 13"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 15 4-5"/></symbol><symbol id="i-squelch" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol><symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 11v10M8 21h8M8.5 14a5 5 0 0 1 0-8M15.5 6a5 5 0 0 1 0 8M5.5 17a9 9 0 0 1 0-14M18.5 3a9 9 0 0 1 0 14"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol><symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 13a10 10 0 0 1 13 0M9 17a5 5 0 0 1 6 0"/><path d="M12 20.5v.1"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 11v2M10 11v2"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5 9 12l10 7zM5 5v14"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol><symbol id="i-phones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2l2-7 4 14 3-10 2 5 2-2h3"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.1M4 12h.1M4 18h.1"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8z"/></symbol><symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="m6 9 11-6"/><circle cx="15.5" cy="14.5" r="2.5"/><path d="M7 13h3M7 16h3"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></symbol><symbol id="i-ruler" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v4M10 8v3M14 8v4M18 8v3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 0 0-14 0c0 4.900 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol></svg>
 <div id="top">
   <div id="bar">
@@ -1234,21 +1242,49 @@ async function tunePreset(i) {
   await sendCtrl('freq', { freq, unit });
 }
 
+// In-page question; resolves to the chosen value, '' for Cancel / Esc
+function askDialog(icon, title, name, detail, buttons) {
+  const dlg = $('askDlg');
+  $('askTitle').innerHTML = `<svg class="ic" aria-hidden="true"><use href="#${icon}"/></svg>${esc(title)}`;
+  $('askName').textContent = name;
+  $('askDetail').textContent = detail;
+  $('askBtns').replaceChildren(...buttons.map(([label, value, kind]) => {
+    const b = document.createElement('button');
+    b.textContent = label;
+    b.value = value;
+    if (kind && kind !== 'focus') b.className = kind;
+    b.autofocus = kind === 'focus' || kind === 'on';
+    return b;
+  }));
+  dlg.returnValue = '';
+  dlg.showModal();
+  return new Promise(done => dlg.addEventListener('close', () => done(dlg.returnValue), { once: true }));
+}
+
 async function saveCurrentBookmark() {
   const inp = $('bmNameInput'), d = curStatus;
   await loadBookmarks();
-  if (bookmarksCache.length >= 24) return toast('err', 'Memory full (24). Delete one first.', 5000);
   const hz = d.mode_id === 0 ? d.raw_freq * 10000 : d.raw_freq * 1000 + (d.bfo || 0);
   const dup = bookmarksCache.find(b => b.freq_hz === hz && b.mode_id === d.mode_id);
-  if (dup && !confirm(`"${dup.name}" already holds this frequency. Save another copy?`)) return;
+  let slot = -1;
+  if (dup) {
+    const n = dup.slot + 1;
+    const pick = await askDialog('i-info', 'Already saved', `${n} · ${dup.name}`, 'Same frequency and mode',
+      [[`Replace ${n}`, 'replace', 'on'], ['Keep both', 'keep'], ['Cancel', '']]);
+    if (!pick) return;
+    if (pick === 'replace') slot = dup.slot;
+  }
+  if (slot < 0 && bookmarksCache.length >= 24) return toast('err', 'Memory full (24). Delete one first.', 5000);
   // an empty name is filled in by the radio ("14074 USB", "99.9 FM")
-  const r = await sendCtrl('bookmark_save', { name: inp.value.trim().substring(0, 9), slot: -1 });
+  const r = await sendCtrl('bookmark_save', { name: inp.value.trim().substring(0, 9) || (slot < 0 ? '' : dup.name), slot });
   if (r.ok && await r.applied) { inp.value = ''; loadBookmarks(); }
 }
 
 async function deleteBookmark(slot) {
   const b = bookmarksCache.find(x => x.slot === slot);
-  if (!confirm(`Delete memory "${b ? b.name : '#' + (slot + 1)}"?`)) return;
+  const detail = b ? `${(b.freq_hz / (b.mode === 'FM' ? 1e6 : 1e3)).toFixed(b.mode === 'FM' ? 2 : 1)} ${b.mode === 'FM' ? 'MHz' : 'kHz'} · ${b.mode}` : '';
+  if (!await askDialog('i-trash', `Delete memory ${slot + 1}?`, b ? b.name : '', `${detail}. This cannot be undone.`,
+    [['Cancel', '', 'focus'], ['Delete', 'del', 'dng']])) return;
   const r = await sendCtrl('bookmark_del', { slot });
   if (r.ok && await r.applied) loadBookmarks();
 }

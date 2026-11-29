@@ -10,6 +10,8 @@
 #include "StationEdit.h"
 #include "AutoCal.h"
 #include "V3sUi.h"
+#include "MenuScreen.h"
+#include "Ft8Tx.h"
 #include "Storage.h"
 #include "PerfMon.h"
 
@@ -107,7 +109,14 @@ static const char *menu[] =
   "AVC",
   "SoftMute",
   "Settings",
+#if defined(BOARD_V3S)
+  "Calibration", "About",
+#endif
 };
+#if defined(BOARD_V3S)
+#define MENU_CALITEM   15
+#define MENU_ABOUTITEM 16
+#endif
 
 static inline bool isDigitalMode() { return(ft8GetDigitalMode() != FT8_DIG_OFF); }
 
@@ -179,6 +188,10 @@ static bool settingsAvailable(int idx)
 {
   switch(idx)
   {
+#if defined(BOARD_V3S)
+    case MENU_CALIBRATION:
+    case MENU_ABOUT:       return(false);
+#endif
     case MENU_FM_REGION:   return(currentMode == FM);
     default:               return(true);
   }
@@ -1015,6 +1028,11 @@ static void clickMenu(int cmd, bool shortPress)
 {
   // No command yet
   currentCmd = CMD_NONE;
+#if defined(BOARD_V3S)
+  if(cmd < 0) return;   // Back row
+  if(cmd == MENU_CALITEM)   { currentCmd = CMD_CALMENU; calIdx = CAL_PPM; return; }
+  if(cmd == MENU_ABOUTITEM) { currentCmd = CMD_ABOUT; return; }
+#endif
 
   switch(stepAvailable(cmd, 0, ITEM_COUNT(menu), menuAvailable))
   {
@@ -1064,6 +1082,9 @@ static void doSettings(int16_t enc)
 
 static void clickCalibration()
 {
+#if defined(BOARD_V3S)
+  if(calIdx < 0) { currentCmd = CMD_MENU; menuIdx = MENU_CALITEM; return; }   // Back row
+#endif
   switch(calIdx)
   {
     case CAL_PPM:    currentCmd = CMD_PPM; break;
@@ -1091,6 +1112,9 @@ static void clickSettings(int cmd, bool shortPress)
 {
   // No command yet
   currentCmd = CMD_NONE;
+#if defined(BOARD_V3S)
+  if(cmd < 0) { currentCmd = CMD_MENU; menuIdx = MENU_SETTINGS; return; }   // Back row
+#endif
 
   switch(stepAvailable(cmd, 0, ITEM_COUNT(settings), settingsAvailable))
   {
@@ -1119,10 +1143,31 @@ static void clickSettings(int cmd, bool shortPress)
   }
 }
 
+#include "MenuV3s.inc"
+
 bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
 {
   // Ignore idle encoder
   if(!enc) return(false);
+
+#if defined(BOARD_V3S)
+  if(v3sIsNav(cmd))
+  {
+    if(cmd == CMD_MENU) menuIdx = v3sNavStep(cmd, menuIdx, scrollDirection * enc);
+    else if(cmd == CMD_SETTINGS) settingsIdx = v3sNavStep(cmd, settingsIdx, scrollDirection * enc);
+    else calIdx = v3sNavStep(cmd, calIdx, scrollDirection * enc);
+    return(true);
+  }
+  // The step list does not wrap
+  if(cmd == CMD_STEP)
+  {
+    int idx = bands[bandIdx].currentStepIdx;
+    doStep(clamp_range(idx, scrollDirection * enc, 0, getLastStep(currentMode)) - idx);
+    return(true);
+  }
+  // The preview is only applied when pushed
+  if(cmd == CMD_PSKR) { v3sPskrPreview = !v3sPskrPreview; return(true); }
+#endif
 
   switch(cmd)
   {
@@ -1203,6 +1248,10 @@ static void clickTabs(uint8_t tab, bool shortPress)
 
 bool clickHandler(uint16_t cmd, bool shortPress)
 {
+#if defined(BOARD_V3S)
+  if(v3sEditClick(cmd, shortPress)) return(true);
+#endif
+
   switch(cmd)
   {
     case CMD_MENU:     clickMenu(menuIdx, shortPress);break;

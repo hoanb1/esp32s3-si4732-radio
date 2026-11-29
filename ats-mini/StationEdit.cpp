@@ -3,6 +3,9 @@
 #include "Themes.h"
 #include "Ft8Tx.h"
 #include "PskReporter.h"
+#include "Menu.h"
+#include "MenuScreen.h"
+#include "V3sUi.h"
 
 #define END_CH   '~'     // picker entry that ends the text; everything from it on is not saved
 #define WINDOW   18      // characters shown per row
@@ -16,6 +19,12 @@ static char text[F_COUNT][PSKR_ANT_MAX + 1];
 static char before[F_COUNT][PSKR_ANT_MAX + 1];
 static uint8_t field, pos;
 static bool invalid;
+#if defined(BOARD_V3S)
+// Rows of the station list: Back, one per field, Save
+#define ROW_SAVE (F_COUNT + 1)
+static int8_t listPos;
+static bool inList;
+#endif
 
 static const char *charset()
 {
@@ -33,10 +42,22 @@ void stationEditStart()
   memcpy(before, text, sizeof(text));
   field = pos = 0;
   invalid = false;
+#if defined(BOARD_V3S)
+  listPos = F_CALL + 1;
+  inList = true;
+#endif
 }
 
 void stationEditRotate(int dir)
 {
+#if defined(BOARD_V3S)
+  if(inList)
+  {
+    listPos = ((listPos + dir) % (ROW_SAVE + 1) + ROW_SAVE + 1) % (ROW_SAVE + 1);
+    invalid = false;
+    return;
+  }
+#endif
   const char *set = charset();
   int n = strlen(set);
   const char *cur = text[field][pos] ? strchr(set, text[field][pos]) : set;
@@ -48,6 +69,22 @@ void stationEditRotate(int dir)
 
 void stationEditClick()
 {
+#if defined(BOARD_V3S)
+  if(inList)
+  {
+    if(listPos == 0) currentCmd = CMD_SETTINGS;                         // Back: discard
+    else if(listPos == ROW_SAVE)
+    {
+      invalid = false;
+      if(stationEditSave()) currentCmd = CMD_SETTINGS;
+    }
+    else { field = listPos - 1; pos = 0; inList = false; invalid = false; }
+    return;
+  }
+  // The last character of a field returns to the list
+  char last = text[field][pos];
+  if(!last || last == END_CH || pos + 1 >= fieldMax[field]) { inList = true; return; }
+#endif
   char c = text[field][pos];
   if(c && c != END_CH && pos + 1 < fieldMax[field])
     pos++;
@@ -76,6 +113,47 @@ bool stationEditSave()
   if(strcmp(out[F_ANT], before[F_ANT]) && !pskrSetAntenna(out[F_ANT])) { invalid = true; return(false); }
   return(true);
 }
+
+#if defined(BOARD_V3S)
+bool stationEditInList()  { return(inList); }
+int  stationEditListSel() { return(listPos); }
+bool stationEditDirty()   { return(memcmp(text, before, sizeof(text)) != 0); }
+
+bool stationEditBack()
+{
+  if(inList) return(false);
+  inList = true;
+  return(true);
+}
+
+// Field text without the end marker
+static void fieldText(char *out, size_t size, int f)
+{
+  strlcpy(out, text[f], size);
+  char *end = strchr(out, END_CH);
+  if(end) *end = '\0';
+}
+
+void stationEditListRow(int row, V3sRow &r)
+{
+  static const char *const rowName[] = {"Back (discard)", "Callsign", "Grid", "Antenna", "Save"};
+  strlcpy(r.name, rowName[row], sizeof(r.name));
+  r.icon = row == 0 ? VI_BACK : row == ROW_SAVE ? VI_CHECK : row == F_ANT + 1 ? VI_SEND : row == F_GRID + 1 ? VI_GLOBE : VI_PERSON;
+  if(row > 0 && row < ROW_SAVE)
+  {
+    fieldText(r.value, sizeof(r.value), row - 1);
+    if(!r.value[0]) strlcpy(r.value, "not set", sizeof(r.value));
+  }
+  else if(row == ROW_SAVE)
+  {
+    char call[12], grid[8];
+    fieldText(call, sizeof(call), F_CALL);
+    fieldText(grid, sizeof(grid), F_GRID);
+    if(invalid) strlcpy(r.value, "call or grid invalid", sizeof(r.value));
+    else snprintf(r.value, sizeof(r.value), "%s %s", call, grid);
+  }
+}
+#endif
 
 void drawStationEdit()
 {
@@ -112,5 +190,9 @@ void drawStationEdit()
   spr.setTextDatum(BC_DATUM);
   spr.setTextColor(invalid ? TH.text : TH.text_muted);
   spr.drawString(invalid ? "! Call or grid invalid - hold again to discard"
+#if defined(BOARD_V3S)
+                         : "Turn: letter   Push: next   Hold: back", 160, 168, 2);
+#else
                          : "Turn: letter   Push: next   Hold: save", 160, 168, 2);
+#endif
 }

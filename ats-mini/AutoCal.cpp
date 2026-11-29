@@ -310,8 +310,10 @@ void autoCalMenuRotate(int dir)
 {
   if(state == AUTOCAL_IDLE)
     choice = (choice + (dir > 0 ? 1 : AUTOCAL_CHOICES - 1)) % AUTOCAL_CHOICES;
+#if !defined(BOARD_V3S)   // V3S: push saves, hold cancels
   else if(state == AUTOCAL_DONE)
     saveSelected = dir < 0;   // Save is the upper row: extra detents must not flip back and forth
+#endif
 }
 
 void autoCalMenuClick()
@@ -324,6 +326,13 @@ void autoCalMenuClick()
     case AUTOCAL_DONE:
       if(saveSelected) autoCalSave(); else autoCalCancel();
       break;
+#if defined(BOARD_V3S)
+    case AUTOCAL_RUNNING:
+      return;   // "Hold: cancel" only
+    case AUTOCAL_FAILED:
+      autoCalStart(choiceKhz[choice], true);   // push: retry
+      return;
+#endif
     default:
       autoCalCancel();
       break;

@@ -23,6 +23,7 @@
 #include "esp_bt.h"
 #include "AutoCal.h"
 #include "V3sUi.h"
+#include "MenuScreen.h"
 
 SET_LOOP_TASK_STACK_SIZE(6144);
 
@@ -1001,6 +1002,11 @@ void loop()
         default:
           // Side bar menus / settings
           needRedraw |= doSideBar(currentCmd, encCount, encCountAccel);
+#if defined(BOARD_V3S)
+          v3sEditTurned();
+          // A previewed value is only saved when pushed
+          if(!v3sEditing())
+#endif
           // Current settings, etc. may have changed
           prefsRequestSave(SAVE_ALL);
           break;
@@ -1009,6 +1015,19 @@ void loop()
       // Reset timeouts
       elapsedSleep = elapsedCommand = currentTime;
     }
+#if defined(BOARD_V3S)
+    // Hold in any menu, list or editor: one level back, nothing saved
+    else if(pb1st.isLongPressed && (longPressUsed || (!sleepOn() && currentCmd != CMD_NONE)))
+    {
+      if(!longPressUsed)
+      {
+        v3sBack();
+        longPressUsed = true;
+        needRedraw = true;
+        elapsedSleep = elapsedCommand = currentTime = millis();
+      }
+    }
+#else
     else if(pb1st.isLongPressed && (longPressUsed || currentCmd==CMD_STATION ||
             (!sleepOn() && (currentCmd==CMD_CALMENU || currentCmd==CMD_PPM || currentCmd==CMD_CAL || currentCmd==CMD_AUTOCAL))))
     {
@@ -1021,6 +1040,7 @@ void loop()
         elapsedSleep = elapsedCommand = currentTime = millis();
       }
     }
+#endif
     else if(pb1st.isLongPressed)
     {
       // Encoder is being LONG PRESSED: TOGGLE DISPLAY
@@ -1102,6 +1122,11 @@ void loop()
     needRedraw = true;
   }
 
+#if defined(BOARD_V3S)
+  v3sEditSync();
+  if(v3sToastExpired()) needRedraw = true;
+#endif
+
   // One NVS write after leaving the PPM menu, not one per encoder detent
   if(ssbPpmDirty && currentCmd != CMD_PPM)
   {
@@ -1113,6 +1138,10 @@ void loop()
   if((currentTime - elapsedCommand) > ELAPSED_COMMAND)
   {
     // if(getCpuFrequencyMhz()!=80) setCpuFrequencyMhz(80);
+#if defined(BOARD_V3S)
+    // An editor with an unsaved value stays open until pushed or held
+    if(!v3sEditDirty() && !(currentCmd == CMD_STATION && stationEditDirty()))
+#endif
     if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_STATION && currentCmd != CMD_AUTOCAL)
     {
       currentCmd = CMD_NONE;
@@ -1166,6 +1195,9 @@ void loop()
 
   // Tick preferences time, saving changes when there has
   // been no activity for a while
+#if defined(BOARD_V3S)
+  if(!v3sEditDirty())
+#endif
   prefsTickTime();
 
   // Tick NETWORK time, connecting to WiFi if requested

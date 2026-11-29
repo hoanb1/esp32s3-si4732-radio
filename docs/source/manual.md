@@ -91,6 +91,8 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 * **PSK Report** - Send FT8/FT4 decodes to [PSK Reporter](https://pskreporter.info) about every 5 minutes (off by default). Needs Wi-Fi, a callsign and a grid locator. Your callsign, locator and antenna text become public.
 * **About** - Informational screens; turn the knob to page through Info (board, radio chip, build, callsign/grid, IP), Source (QR code of the repository), Features, Credits, Help and System. The web page shows the same information in its **About** card.
 
+On the V3S, holding the encoder goes back one level without saving, and every list starts with a **Back** row. Editors preview while you turn, push saves and hold cancels. **Calibration** and **About** are in the main menu instead of Settings. In the **Station** editor use the **Save** row to save; leaving it any other way discards the changes.
+
 ## Wi-Fi
 
 The Wi-Fi mode (2.4GHz only) can be used for the following purposes (for now):

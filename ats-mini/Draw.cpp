@@ -7,6 +7,7 @@
 #include "Layout-FT8.h"
 #include "StationEdit.h"
 #include "PerfMon.h"
+#include "MenuScreen.h"
 
 //
 // Move a color up (steps > 0) or down the RGB332 grid by whole levels
@@ -621,6 +622,10 @@ void drawScanGraphs(uint32_t freq)
 //
 static void drawScreenContent(const char *statusLine1, const char *statusLine2)
 {
+#if defined(BOARD_V3S)
+  if(drawV3sMenu()) return;
+#endif
+
   // About screen is a special case
   if(currentCmd==CMD_ABOUT)
   {
