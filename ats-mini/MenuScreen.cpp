@@ -82,8 +82,7 @@ static void drawList(uint16_t cmd)
   {
     if(!sel) push = "back";
     else if(sel == size - 1) push = "exit";
-    if(v3sEditDirty()) { strlcpy(right, "not saved", sizeof(right)); rightColor = V3C_AMBER; }
-    else listCounter(right, sizeof(right), sel, size);
+    listCounter(right, sizeof(right), sel, size);
   }
   v3sHeader(icon, title, right, rightColor);
 
@@ -104,13 +103,8 @@ static void drawList(uint16_t cmd)
     V3sIconId rowIcon = saved ? VI_CHECK : edited ? VI_PENCIL : (V3sIconId)row.icon;
     v3sIcon(rowIcon, 14, y + 4, focus ? text : saved ? V3C_GOOD : edited ? V3C_AMBER : text);
 
-    char shown[48];
-    if(!saved) strlcpy(shown, row.value, sizeof(shown));
-    else if(row.value[0]) snprintf(shown, sizeof(shown), "saved - %s", row.value);
-    else strlcpy(shown, "saved", sizeof(shown));
-
     int nameW = v3sText(40, y + 16, row.name, VF_13X, text, V3_LEFT, 170);
-    v3sText(298, y + 16, shown, VF_115B, value, V3_RIGHT, 250 - nameW);
+    v3sText(298, y + 16, row.value, VF_115B, value, V3_RIGHT, 250 - nameW);
   }
 
   if(size > LIST_ROWS)
@@ -135,13 +129,7 @@ static void drawStepGrid()
 
   v3sListHeader(CMD_STEP, title, sizeof(title), &icon);
   listCounter(right, sizeof(right), sel, size);
-  for(int i = 0 ; v3sEditDirty() && i < size ; i++)
-  {
-    V3sRow row;
-    v3sListRow(CMD_STEP, i, row);
-    if(row.flags & V3ROW_SAVED) { snprintf(right, sizeof(right), "saved %s", row.name); break; }
-  }
-  v3sHeader(icon, title, right, v3sEditDirty() ? V3C_AMBER : V3C_MUTED);
+  v3sHeader(icon, title, right, V3C_MUTED);
 
   int rows = (size + 2) / 3;
   int first = constrain(sel / 3 - 1, 0, max(0, rows - 3));
@@ -171,11 +159,13 @@ static void drawStepGrid()
 
 static void drawNumber(const V3sNumber &n)
 {
-  v3sHeader(n.icon, n.title, v3sEditDirty() ? "not saved" : "", V3C_AMBER);
+  // Only the calibration editors have an explicit save; the rest persist silently
+  bool calib = currentCmd == CMD_PPM || currentCmd == CMD_CAL;
+  v3sHeader(n.icon, n.title, calib && v3sEditDirty() ? "not saved" : "", V3C_AMBER);
 
   char value[32], saved[32];
   snprintf(value, sizeof(value), "%s%s%s", n.value, *n.unit ? " " : "", n.unit);
-  snprintf(saved, sizeof(saved), "saved %s", n.saved);
+  snprintf(saved, sizeof(saved), "%s %s", calib ? "saved" : "was", n.saved);
 
   if(n.frac >= 0)
   {
@@ -285,7 +275,7 @@ void drawV3sOverlay()
                                               : "Turn: tune - Push: step - Hold: back";
   else if(cmd == CMD_SEEK) hint = "Seek - Turn: direction - Push: mode - Hold: back";
   else if(cmd == CMD_SCAN) hint = "Scan - Turn: tune - Push: scan again - Hold: back";
-  else if(v3sTileEditing()) hint = "Turn: change - Push: save - Hold: back";
+  else if(v3sTileEditing()) hint = "Turn: change - Push: OK - Hold: back";
 
   if(hint)
   {

@@ -560,7 +560,8 @@ static bool v3sEditClick(uint16_t cmd)
 
   uint16_t parent = (v3sEdit.cmd == cmd) ? v3sEdit.parent : CMD_NONE;
   if(cmd == CMD_PSKR && v3sPskrPreview != pskrEnabled()) pskrSetEnabled(v3sPskrPreview);
-  if(parent != CMD_NONE) v3sShowToast(true, cmd);
+  // Routine settings persist silently; only a calibration save is confirmed
+  if(parent != CMD_NONE && (cmd == CMD_PPM || cmd == CMD_CAL)) v3sShowToast(true, cmd);
   v3sEdit.cmd = CMD_NONE;
   currentCmd = parent;
   if(cmd == CMD_WIFIMODE)

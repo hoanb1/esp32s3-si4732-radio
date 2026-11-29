@@ -1,0 +1,1 @@
+ATS-Mini V3S: routine settings (mode, band, step, volume, frequency and the like) are stored without a save icon, "Saved" message or "not saved" label; saving a memory, preset or calibration is still confirmed.

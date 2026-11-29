@@ -2245,7 +2245,7 @@ static void ft8DrawHeader() {
   uint16_t utcMs = 0;
   ft8GetCurrentUTC(&clockH, &clockM, &clockS, &utcMs);
   clockToLocal(&clockH, &clockM);
-  bool saving = prefsAreWritten() || switchThemeEditor();
+  bool saving = switchThemeEditor();
   v3sIcon(saving ? VI_SAVE12 : VI_CLOCK12, 181, 5, saving ? V3C_AMBER : V3C_MUTED);
   snprintf(buf, sizeof(buf), "%02u:%02u:%02u", clockH, clockM, clockS);
   v3sText(196, 16, buf, VF_12X, V3C_TEXT);

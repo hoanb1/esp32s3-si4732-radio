@@ -145,7 +145,7 @@ void v3sStatusBar()
   else
     v3sText(62, 14, getWiFiIPAddress(), VF_105B, V3C_MUTED, V3_LEFT, 120);
 
-  if(prefsAreWritten() || switchThemeEditor()) v3sIcon(VI_SAVE12, 188, 3, V3C_AMBER);
+  if(switchThemeEditor()) v3sIcon(VI_SAVE12, 188, 3, V3C_AMBER);
 
   int8_t wifi = getWiFiStatus();
   if(wifi)
