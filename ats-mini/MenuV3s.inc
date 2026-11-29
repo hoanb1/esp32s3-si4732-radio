@@ -384,9 +384,10 @@ static void v3sScanClick()
   else if(!bandScanCurrent()) v3sNote("Band changed: rescan", false);
   else
   {
-    uint16_t freq = bandScanFreq(bandScanPeak(sel - 1));
-    if(updateFrequency(freq, false))
+    uint32_t hz = bandScanFreq(bandScanPeak(sel - 1));
+    if(updateFrequency(currentMode == FM ? hz / 10000 : hz / 1000, false))
     {
+      if(isSSB()) updateBFO(hz % 1000, false);
       clearStationInfo();
       rssi = snr = 0;
       identifyFrequency(currentFrequency + currentBFO / 1000);
