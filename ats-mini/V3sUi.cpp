@@ -7,6 +7,7 @@
 #include "Storage.h"
 #include "V3sUi.h"
 #include "Layout-FT8.h"
+#include "MenuScreen.h"
 
 #if defined(BOARD_V3S)
 
@@ -175,10 +176,17 @@ void v3sSignalSample(uint8_t level)
 
 static void infoRow(int row, V3sIconId icon, const char *label, const char *value)
 {
+  static const uint16_t tileCmd[4] = { CMD_STEP, CMD_BANDWIDTH, CMD_VOLUME, CMD_AGC };
   int y = 25 + row * 15;
-  v3sIcon(icon, 6, y, V3C_LIME);
-  int w = v3sText(20, y + 9, label, VF_10B, V3C_MUTED);
-  v3sText(76, y + 9, value, VF_115X, V3C_TEXT, V3_RIGHT, 76 - 22 - w);
+  // The tile under the encoder, or the one being edited in place
+  bool focus = currentCmd == CMD_TABS && v3sTabFocus == V3_TABS + row;
+  bool edit = v3sTileEditing() && currentCmd == tileCmd[row];
+  if(focus) spr.fillRoundRect(4, y - 2, 74, 15, 4, V3C_LIME);
+  if(edit) spr.fillRoundRect(4, y - 2, 74, 15, 4, V3C_AMBER);
+  bool on = focus || edit;
+  v3sIcon(icon, 6, y, on ? V3C_BG : V3C_LIME);
+  int w = v3sText(20, y + 9, label, VF_10B, on ? V3C_BG : V3C_MUTED);
+  v3sText(76, y + 9, value, VF_115X, on ? V3C_BG : V3C_TEXT, V3_RIGHT, 76 - 22 - w);
 }
 
 void v3sInfoPanel()
@@ -305,6 +313,7 @@ void v3sDial(uint32_t freq)
 // None on the FT8 screen, where "Tune" means leaving it.
 static uint8_t activeTab()
 {
+  if(v3sTileEditing()) return V3_TAB_TUNE;
   switch(currentCmd)
   {
     case CMD_VOLUME: return V3_TAB_VOLUME;
@@ -330,14 +339,16 @@ void v3sTabBar()
   spr.fillRect(0, 147, 320, 23, V3C_BG);
   spr.drawFastHLine(0, 147, 320, V3C_LINE);
 
-  bool focus = currentCmd == CMD_TABS;
-  if(focus) active = v3sTabFocus;
+  bool knob = currentCmd == CMD_TABS;
+  bool focus = knob && v3sTabFocus < V3_TABS;
+  if(knob) active = focus ? v3sTabFocus : V3_TABS;
 
-  if(focus)
+  if(knob)
   {
     // Say what the knob does now
     spr.fillRect(0, 126, 320, 21, V3C_PANEL);
-    v3sText(160, 140, "Turn: tab - Push: open - Hold: back", VF_115X, V3C_TEXT, V3_CENTER);
+    v3sText(160, 140, focus ? "Turn: choose - Push: open - Hold: back" : "Turn: choose - Push: edit - Hold: back",
+      VF_115X, V3C_TEXT, V3_CENTER);
   }
 
   for(int i = 0 ; i < V3_TABS ; i++)

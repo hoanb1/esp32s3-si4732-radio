@@ -9,7 +9,8 @@
 // Menu.cpp provides the data and the editor state, MenuScreen.cpp draws it.
 
 #define V3ROW_SAVED  1   // the stored choice of the list being edited
-#define V3ROW_GOOD   2   // value shown in green
+#define V3ROW_GOOD   2
+#define V3ROW_OFF    4   // greyed, value says why   // value shown in green
 
 struct V3sRow
 {
@@ -55,6 +56,12 @@ bool stationEditDirty();
 bool stationEditBack();                  // true: stays in the editor (field -> list)
 
 // Screens (MenuScreen.cpp)
+int  v3sSeekPending();              // Seek direction asked by a held Tune tab, 0 if none
+void v3sSeekAim(int dir);
+void v3sSeekDone();
+bool v3sTileEditing();              // An info tile of the main screen is being edited
+void v3sTileOpen(uint16_t cmd);
+void drawV3sOverlay();
 bool drawV3sMenu();                      // false: currentCmd has no V3S screen
 
 #endif

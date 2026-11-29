@@ -149,7 +149,7 @@ void drawAboutHelp(uint8_t arrow)
   {
     spr.drawString("To see this screen again,", 130, 70 + 16 * 4, 2);
 #if defined(BOARD_V3S)
-    spr.drawString("go to Menu->About.", 130, 70 + 16 * 5, 2);
+    spr.drawString("go to Menu->System->About.", 130, 70 + 16 * 5, 2);
 #else
     spr.drawString("go to Menu->Settings->About.", 130, 70 + 16 * 5, 2);
 #endif

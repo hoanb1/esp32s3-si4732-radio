@@ -74,10 +74,8 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
   v3sFrequency(currentCmd == CMD_FREQ ? getFreqInputPos() + (pushAndRotate ? 0x80 : 0) : 100);
   drawSignalRow();
 
-  // Left column: radio settings, or the open menu on top of it
+  // Left column: radio settings (menus have screens of their own)
   v3sInfoPanel();
-  if(currentCmd != CMD_NONE && currentCmd != CMD_FREQ && currentCmd != CMD_TABS)
-    drawSideBar(currentCmd, MENU_OFFSET_X, MENU_OFFSET_Y, MENU_DELTA_X);
 
   uint32_t dialFreq = isSSB()? (currentFrequency + currentBFO/1000) : currentFrequency;
 

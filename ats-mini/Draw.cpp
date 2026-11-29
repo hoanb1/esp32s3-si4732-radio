@@ -689,6 +689,10 @@ static void drawScreenContent(const char *statusLine1, const char *statusLine2)
     drawLayoutSmeter(statusLine1, statusLine2);
   else
     drawLayoutDefault(statusLine1, statusLine2);
+
+#if defined(BOARD_V3S)
+  drawV3sOverlay();
+#endif
 }
 
 void drawScreen(const char *statusLine1, const char *statusLine2)

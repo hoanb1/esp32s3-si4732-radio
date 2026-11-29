@@ -927,6 +927,32 @@ void loop()
   // Block encoder rotation when in the locked sleep mode
   if(encCount && sleepOn() && sleepModeIdx==SLEEP_LOCKED) encCount = encCountAccel = 0;
 
+#if defined(BOARD_V3S)
+  // Tune tab held: turning meanwhile picks the seek direction, releasing starts the seek
+  if(v3sSeekPending())
+  {
+    if(encCount)
+    {
+      v3sSeekAim(encCount);
+      encCount = encCountAccel = 0;
+      needRedraw = true;
+    }
+    if(!pb1st.isPressed)
+    {
+      int8_t dir = v3sSeekPending();
+      v3sSeekDone();
+      if(currentCmd == CMD_SEEK)
+      {
+        seekStop = false;
+        doSeek(dir, dir);
+        elapsedSleep = elapsedCommand = currentTime = millis();
+        prefsRequestSave(SAVE_ALL);
+        needRedraw = true;
+      }
+    }
+  }
+#endif
+
   // Activate push and rotate mode (can span multiple loop iterations until the button is released)
   if (encCount && pb1st.isPressed) pushAndRotate = true;
 
@@ -998,10 +1024,13 @@ void loop()
           break;
 #if defined(BOARD_V3S)
         case CMD_TABS:
-          // Move the highlight along the bottom tabs
-          v3sTabFocus = (v3sTabFocus + V3_TABS + (encCount > 0 ? 1 : -1)) % V3_TABS;
+        {
+          // Move the highlight along the bottom tabs, then the info tiles if the screen has them
+          int count = uiLayoutIdx != UI_SMETER && ft8GetDigitalMode() == FT8_DIG_OFF ? V3_TABS + 4 : V3_TABS;
+          v3sTabFocus = (v3sTabFocus + count + (encCount > 0 ? 1 : -1)) % count;
           needRedraw = true;
           break;
+        }
 #endif
         default:
           // Side bar menus / settings
@@ -1107,8 +1136,8 @@ void loop()
         currentCmd = CMD_MENU;
 #if defined(BOARD_V3S)
         // The V3S screens have bottom tabs: the knob picks one first, "Menu" preselected.
-        // The S-meter layout has none, and a remote click opens the menu directly.
-        if(!remoteClick && (ft8GetDigitalMode() != FT8_DIG_OFF || uiLayoutIdx != UI_SMETER))
+        // A remote click opens the menu directly.
+        if(!remoteClick)
         {
           v3sTabFocus = V3_TAB_MENU;
           currentCmd = CMD_TABS;

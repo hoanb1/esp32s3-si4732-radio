@@ -3,6 +3,7 @@
 #include "Menu.h"
 #include "Draw.h"
 #include "Layout-FT8.h"
+#include "V3sUi.h"
 
 static int getInterpolatedStrength(int rssi)
 {
@@ -200,7 +201,9 @@ void drawLayoutSmeter(const char *statusLine1, const char *statusLine2)
 
   // Draw left-side menu/info bar
   // @@@ FIXME: Frequency display (above) intersects the side bar!
+#if !defined(BOARD_V3S)
   drawSideBar(currentCmd, ALT_MENU_OFFSET_X, ALT_MENU_OFFSET_Y, MENU_DELTA_X);
+#endif
 
   // Indicate FM pilot detection (stereo indicator)
   drawAltStereoIndicator(ALT_STEREO_OFFSET_X, ALT_STEREO_OFFSET_Y, (currentMode==FM) && rx.getCurrentPilot());
@@ -222,4 +225,8 @@ void drawLayoutSmeter(const char *statusLine1, const char *statusLine2)
       drawLargeSMeter(rssi, getInterpolatedStrength(rssi), ALT_METER_OFFSET_X, ALT_METER_OFFSET_Y);
     }
   }
+
+#if defined(BOARD_V3S)
+  if(currentCmd == CMD_TABS) v3sTabBar();
+#endif
 }

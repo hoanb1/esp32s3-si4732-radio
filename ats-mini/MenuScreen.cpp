@@ -46,7 +46,7 @@ static void drawList(uint16_t cmd)
 {
   int size = v3sListSize(cmd);
   int sel = v3sListSel(cmd);
-  bool nav = cmd == CMD_MENU || cmd == CMD_SETTINGS || cmd == CMD_CALMENU;
+  bool nav = cmd == CMD_MENU || cmd == CMD_GROUP || cmd == CMD_CALMENU;
   bool station = cmd == CMD_STATION;
   char title[24], right[32] = "";
   uint8_t icon;
@@ -64,6 +64,7 @@ static void drawList(uint16_t cmd)
   {
     if(stationEditDirty()) { strlcpy(right, "not saved", sizeof(right)); rightColor = V3C_AMBER; }
   }
+  else if(cmd == CMD_MEMORY) snprintf(right, sizeof(right), "%d/%d", sel + 1, size);
   else
   {
     if(cmd == CMD_STEP) snprintf(right, sizeof(right), "%d/%d", sel + 1, size);
@@ -81,9 +82,10 @@ static void drawList(uint16_t cmd)
     v3sListRow(cmd, first + i, row);
 
     bool saved = row.flags & V3ROW_SAVED;
-    uint16_t text = focus ? V3C_BG : V3C_TEXT;
-    uint16_t value = focus ? V3C_BG : (saved || (row.flags & V3ROW_GOOD)) ? V3C_GOOD : V3C_MUTED;
-    if(focus) spr.fillSmoothRoundRect(6, y + 1, 300, 22, 8, V3C_LIME, V3C_BG);
+    bool off = row.flags & V3ROW_OFF;
+    uint16_t text = off ? (focus ? V3C_MUTED : V3C_TICK) : focus ? V3C_BG : V3C_TEXT;
+    uint16_t value = off ? text : focus ? V3C_BG : (saved || (row.flags & V3ROW_GOOD)) ? V3C_GOOD : V3C_MUTED;
+    if(focus) spr.fillSmoothRoundRect(6, y + 1, 300, 22, 8, off ? V3C_OFF : V3C_LIME, V3C_BG);
 
     v3sIcon(saved ? VI_CHECK : (V3sIconId)row.icon, 14, y + 4, saved && !focus ? V3C_GOOD : text);
 
@@ -105,7 +107,8 @@ static void drawList(uint16_t cmd)
 
   if(nav) footer("move", "select", "back");
   else if(station) footer("move", "select", "cancel");
-  else footer(cmd == CMD_PSKR || cmd == CMD_WIFIMODE || cmd == CMD_MEMORY ? "move" : "preview", "OK", "cancel");
+  else if(cmd == CMD_MEMORY) footer("choose", "recall", "save/delete");
+  else footer(cmd == CMD_PSKR || cmd == CMD_WIFIMODE ? "move" : "preview", "OK", "cancel");
 }
 
 // The step list of AM and SSB is long and its names are short: three columns
@@ -154,7 +157,9 @@ static void drawStepGrid()
 
 static void drawNumber(const V3sNumber &n)
 {
-  header((V3sIconId)n.icon, n.title, v3sEditDirty() ? "not saved" : "", V3C_AMBER);
+  bool live = currentCmd == CMD_VOLUME;   // the volume applies at once
+
+  header((V3sIconId)n.icon, n.title, !live && v3sEditDirty() ? "not saved" : "", V3C_AMBER);
 
   char value[32], saved[32];
   snprintf(value, sizeof(value), "%s%s%s", n.value, *n.unit ? " " : "", n.unit);
@@ -166,8 +171,8 @@ static void drawNumber(const V3sNumber &n)
     spr.fillSmoothRoundRect(30, 104, 260, 8, 4, V3C_BAR_BG, V3C_BG);
     int w = (int)(260 * n.frac + 0.5f);
     if(w >= 8) spr.fillSmoothRoundRect(30, 104, w, 8, 4, V3C_LIME, V3C_BAR_BG);
-    if(n.savedFrac >= 0) spr.fillRect(30 + (int)(258 * n.savedFrac), 100, 2, 17, V3C_TEXT);
-    v3sText(160, 130, saved, VF_115B, V3C_MUTED, V3_CENTER);
+    if(!live && n.savedFrac >= 0) spr.fillRect(30 + (int)(258 * n.savedFrac), 100, 2, 17, V3C_TEXT);
+    if(!live) v3sText(160, 130, saved, VF_115B, V3C_MUTED, V3_CENTER);
     v3sText(160, 144, n.note, VF_105B, V3C_MUTED, V3_CENTER);
   }
   else
@@ -177,7 +182,8 @@ static void drawNumber(const V3sNumber &n)
     v3sText(160, 133, saved, VF_115X, V3C_GOOD, V3_CENTER);
   }
 
-  footer("preview", "OK", "cancel");
+  if(live) footer("level", "mute", "back");
+  else footer("preview", "OK", "cancel");
 }
 
 static void drawAutoCalScreen()
@@ -242,10 +248,30 @@ static void drawToast()
   v3sText(168, 125, msg, VF_13X, V3C_TEXT, V3_CENTER, 176);
 }
 
+// Over the main screen: the hint of seek, scan and tile editing, and the toast
+void drawV3sOverlay()
+{
+  uint16_t cmd = currentCmd;
+  const char *hint = nullptr;
+
+  if(cmd == CMD_SEEK) hint = "Seek - Turn: direction - Push: done - Hold: back";
+  else if(cmd == CMD_SCAN) hint = "Scan - Turn: tune - Push: scan again - Hold: back";
+  else if(v3sTileEditing()) hint = "Turn: change - Push: save - Hold: cancel";
+
+  if(hint)
+  {
+    spr.fillRect(0, 124, 320, 15, V3C_PANEL);
+    v3sText(160, 135, hint, VF_10X, V3C_LIME, V3_CENTER, 316);
+  }
+  drawToast();
+}
+
 bool drawV3sMenu()
 {
   uint16_t cmd = currentCmd;
   V3sNumber number;
+
+  if(v3sTileEditing()) return(false);
 
   if(cmd == CMD_AUTOCAL) drawAutoCalScreen();
   else if(cmd == CMD_STEP && currentMode != FM) drawStepGrid();

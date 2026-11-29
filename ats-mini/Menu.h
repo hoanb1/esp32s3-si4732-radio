@@ -48,6 +48,7 @@
 #define CMD_ABOUT     0x2F00 // |
 #define CMD_PPM       0x3000 // |
 #define CMD_AUTOCAL   0x3100 // |
+#define CMD_GROUP      0x3300 // V3S: a page of the menu tree
 #define CMD_CALMENU   0x3200 //-+
 
 // UI Layouts

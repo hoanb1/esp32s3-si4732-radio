@@ -110,14 +110,7 @@ static const char *menu[] =
   "AVC",
   "SoftMute",
   "Settings",
-#if defined(BOARD_V3S)
-  "Calibration", "About",
-#endif
 };
-#if defined(BOARD_V3S)
-#define MENU_CALITEM   15
-#define MENU_ABOUTITEM 16
-#endif
 
 static inline bool isDigitalMode() { return(ft8GetDigitalMode() != FT8_DIG_OFF); }
 
@@ -1059,11 +1052,6 @@ static void clickMenu(int cmd, bool shortPress)
 {
   // No command yet
   currentCmd = CMD_NONE;
-#if defined(BOARD_V3S)
-  if(cmd < 0) return;   // Back row
-  if(cmd == MENU_CALITEM)   { currentCmd = CMD_CALMENU; calIdx = CAL_PPM; return; }
-  if(cmd == MENU_ABOUTITEM) { currentCmd = CMD_ABOUT; return; }
-#endif
 
   switch(stepAvailable(cmd, 0, ITEM_COUNT(menu), menuAvailable))
   {
@@ -1107,9 +1095,6 @@ static void doSettings(int16_t enc)
 
 static void clickCalibration()
 {
-#if defined(BOARD_V3S)
-  if(calIdx < 0) { currentCmd = CMD_MENU; menuIdx = MENU_CALITEM; return; }   // Back row
-#endif
   switch(calIdx)
   {
     case CAL_PPM:    currentCmd = CMD_PPM; break;
@@ -1137,9 +1122,6 @@ static void clickSettings(int cmd, bool shortPress)
 {
   // No command yet
   currentCmd = CMD_NONE;
-#if defined(BOARD_V3S)
-  if(cmd < 0) { currentCmd = CMD_MENU; menuIdx = MENU_SETTINGS; return; }   // Back row
-#endif
 
   switch(stepAvailable(cmd, 0, ITEM_COUNT(settings), settingsAvailable))
   {
@@ -1178,9 +1160,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
 #if defined(BOARD_V3S)
   if(v3sIsNav(cmd))
   {
-    if(cmd == CMD_MENU) menuIdx = v3sNavStep(cmd, menuIdx, scrollDirection * enc);
-    else if(cmd == CMD_SETTINGS) settingsIdx = v3sNavStep(cmd, settingsIdx, scrollDirection * enc);
-    else calIdx = v3sNavStep(cmd, calIdx, scrollDirection * enc);
+    v3sNavTurn(cmd, scrollDirection * enc);
     return(true);
   }
   // The step list does not wrap
@@ -1242,8 +1222,13 @@ static void clickTabs(uint8_t tab, bool shortPress)
   currentCmd = CMD_NONE;
   if(shortPress) return;
 
+  // Past the tabs the focus goes over the info tiles, edited where they are
   switch(tab)
   {
+    case V3_TABS + 0: v3sTileOpen(CMD_STEP); break;
+    case V3_TABS + 1: v3sTileOpen(CMD_BANDWIDTH); break;
+    case V3_TABS + 2: currentCmd = CMD_VOLUME; break;
+    case V3_TABS + 3: v3sTileOpen(CMD_AGC); break;
     case V3_TAB_TUNE:
       // Leaves FT8/FT4; on the radio screen the knob then picks the digit to tune
       if(ft8GetDigitalMode() == FT8_DIG_OFF)

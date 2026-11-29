@@ -4,16 +4,134 @@
 
 #define V3S_TOAST_MS 1500
 
-static const uint8_t v3sMenuIcons[] =
-{ VI_MODE, VI_BAND, VI_VIEW, VI_CLEAR, VI_VOLUME, VI_STEPS, VI_SEEK, VI_SCAN, VI_MEMORY, VI_SQUELCH,
-  VI_BANDWIDTH, VI_AGC, VI_AVC, VI_SOFTMUTE, VI_GEAR, VI_TARGET, VI_INFO };
-static const uint8_t v3sSettingsIcons[] =
-{ VI_SUN, VI_TARGET, VI_RDS, VI_CLOCK, VI_GLOBE, VI_PALETTE, VI_LAYOUT, VI_ZOOM, VI_SCROLL, VI_MOON,
-  VI_POWER, VI_DOWNLOAD, VI_WIFI, VI_PERSON, VI_SEND, VI_INFO };
 static const char * const v3sViewDesc[] = { "Split", "Waterfall", "Log" };
 
-static_assert(ITEM_COUNT(v3sMenuIcons) == ITEM_COUNT(menu), "one icon per menu row");
-static_assert(ITEM_COUNT(v3sSettingsIcons) == ITEM_COUNT(settings), "one icon per settings row");
+//
+// Menu tree (docs/source/manual.md): seven root groups, at most two levels,
+// fixed rows. A row that does not apply is greyed with a short reason
+//
+enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, PG_SLEEP, PG_FM,
+       PG_CLEAR, PG_CAL, PG_MEMACT, PG_COUNT };
+
+enum { ACT_PAGE, ACT_EDIT, ACT_SEEK, ACT_SCAN, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
+       ACT_MEMSAVE, ACT_MEMDEL, ACT_MEMLEAVE };
+
+struct V3sItem
+{
+  const char *name;
+  uint8_t icon;
+  uint8_t act;
+  uint16_t arg;              // page, editor command or calibration item
+};
+
+static const V3sItem v3sRootItems[] =
+{
+  {"Band", VI_BAND, ACT_EDIT, CMD_BAND},
+  {"Mode", VI_MODE, ACT_EDIT, CMD_MODE},
+  {"Receiver", VI_BANDWIDTH, ACT_PAGE, PG_RECEIVER},
+  {"FT8", VI_RX10, ACT_PAGE, PG_FT8},
+  {"Display", VI_SUN, ACT_PAGE, PG_DISPLAY},
+  {"Network and Time", VI_GLOBE, ACT_PAGE, PG_NETWORK},
+  {"System", VI_GEAR, ACT_PAGE, PG_SYSTEM},
+};
+static const V3sItem v3sReceiverItems[] =
+{
+  {"Step", VI_STEPS, ACT_EDIT, CMD_STEP},
+  {"Bandwidth", VI_BANDWIDTH, ACT_EDIT, CMD_BANDWIDTH},
+  {"AGC/ATT", VI_AGC, ACT_EDIT, CMD_AGC},
+  {"Squelch", VI_SQUELCH, ACT_EDIT, CMD_SQUELCH},
+  {"Audio DSP", VI_AVC, ACT_PAGE, PG_DSP},
+  {"Seek", VI_SEEK, ACT_SEEK, 0},
+  {"Scan", VI_SCAN, ACT_SCAN, 0},
+};
+static const V3sItem v3sFt8Items[] =
+{
+  {"View", VI_VIEW, ACT_EDIT, CMD_FT8VIEW},
+  {"Clear Log", VI_CLEAR, ACT_PAGE, PG_CLEAR},
+  {"My Station", VI_PERSON, ACT_STATION, 0},
+  {"PSK Report", VI_SEND, ACT_EDIT, CMD_PSKR},
+};
+static const V3sItem v3sDisplayItems[] =
+{
+  {"Brightness", VI_SUN, ACT_EDIT, CMD_BRT},
+  {"Theme", VI_PALETTE, ACT_EDIT, CMD_THEME},
+  {"UI Layout", VI_LAYOUT, ACT_EDIT, CMD_UI},
+  {"Sleep", VI_MOON, ACT_PAGE, PG_SLEEP},
+  {"Scroll Direction", VI_SCROLL, ACT_EDIT, CMD_SCROLL},
+};
+static const V3sItem v3sNetworkItems[] =
+{
+  {"Wi-Fi", VI_WIFI, ACT_EDIT, CMD_WIFIMODE},
+  {"UTC Offset", VI_CLOCK, ACT_EDIT, CMD_UTCOFFSET},
+  {"Load EiBi", VI_DOWNLOAD, ACT_EIBI, 0},
+};
+static const V3sItem v3sSystemItems[] =
+{
+  {"Calibration", VI_TARGET, ACT_PAGE, PG_CAL},
+  {"FM", VI_RDS, ACT_PAGE, PG_FM},
+  {"About", VI_INFO, ACT_ABOUT, 0},
+};
+static const V3sItem v3sDspItems[] =
+{
+  {"AVC", VI_AVC, ACT_EDIT, CMD_AVC},
+  {"Soft Mute", VI_SOFTMUTE, ACT_EDIT, CMD_SOFTMUTE},
+};
+static const V3sItem v3sSleepItems[] =
+{
+  {"Sleep Timer", VI_MOON, ACT_EDIT, CMD_SLEEP},
+  {"Sleep Behaviour", VI_POWER, ACT_EDIT, CMD_SLEEPMODE},
+};
+static const V3sItem v3sFmItems[] =
+{
+  {"Region", VI_GLOBE, ACT_EDIT, CMD_FM_REGION},
+  {"RDS", VI_RDS, ACT_EDIT, CMD_RDS},
+};
+static const V3sItem v3sClearItems[] =
+{
+  {"Clear log", VI_CLEAR, ACT_CLEAR, 0},
+};
+static const V3sItem v3sCalRows[] =
+{
+  {"Auto calibrate", VI_PLAY, ACT_CAL, CAL_AUTO},
+  {"PPM correction", VI_PENCIL, ACT_CAL, CAL_PPM},
+  {"USB offset", VI_UP, ACT_CAL, CAL_USB},
+  {"LSB offset", VI_DOWN, ACT_CAL, CAL_LSB},
+};
+static const V3sItem v3sMemItems[] =
+{
+  {"Save station here", VI_SAVE12, ACT_MEMSAVE, 0},
+  {"Delete", VI_CLEAR, ACT_MEMDEL, 0},
+  {"Leave memory", VI_TUNE14, ACT_MEMLEAVE, 0},
+};
+
+#define V3S_PAGE(title, icon, parent, items) { title, icon, parent, items, ITEM_COUNT(items) }
+static const struct
+{
+  const char *title;
+  uint8_t icon, parent;
+  const V3sItem *items;
+  uint8_t count;
+} v3sPages[] =
+{
+  V3S_PAGE("Menu", VI_MENU14, PG_ROOT, v3sRootItems),
+  V3S_PAGE("Receiver", VI_BANDWIDTH, PG_ROOT, v3sReceiverItems),
+  V3S_PAGE("FT8", VI_RX10, PG_ROOT, v3sFt8Items),
+  V3S_PAGE("Display", VI_SUN, PG_ROOT, v3sDisplayItems),
+  V3S_PAGE("Network and Time", VI_GLOBE, PG_ROOT, v3sNetworkItems),
+  V3S_PAGE("System", VI_GEAR, PG_ROOT, v3sSystemItems),
+  V3S_PAGE("Audio DSP", VI_AVC, PG_RECEIVER, v3sDspItems),
+  V3S_PAGE("Sleep", VI_MOON, PG_DISPLAY, v3sSleepItems),
+  V3S_PAGE("FM", VI_RDS, PG_SYSTEM, v3sFmItems),
+  V3S_PAGE("Clear FT8 log?", VI_CLEAR, PG_FT8, v3sClearItems),
+  V3S_PAGE("Calibration", VI_TARGET, PG_SYSTEM, v3sCalRows),
+  V3S_PAGE("Memory", VI_MEMORY, PG_ROOT, v3sMemItems),
+};
+static_assert(ITEM_COUNT(v3sPages) == PG_COUNT, "one entry per page");
+
+static uint8_t v3sPage = PG_ROOT;      // page shown while currentCmd is CMD_GROUP
+static int8_t v3sIdx[PG_COUNT];        // selected row of each page, -1 is the Back row
+static bool v3sTile;                   // the open editor is an info tile of the main screen
+static int8_t v3sSeekDir;              // seek asked by a held Tune tab, 0 if none
 
 //
 // Editor session
@@ -53,9 +171,9 @@ static bool v3sIsEditor(uint16_t cmd)
 {
   switch(cmd)
   {
-    case CMD_MODE: case CMD_BAND: case CMD_VOLUME: case CMD_AGC: case CMD_BANDWIDTH: case CMD_STEP:
+    case CMD_MODE: case CMD_BAND: case CMD_AGC: case CMD_BANDWIDTH: case CMD_STEP:
     case CMD_SOFTMUTE: case CMD_AVC: case CMD_SQUELCH: case CMD_FT8VIEW: case CMD_BRT: case CMD_CAL:
-    case CMD_RDS: case CMD_UTCOFFSET: case CMD_FM_REGION: case CMD_THEME: case CMD_UI: case CMD_ZOOM:
+    case CMD_RDS: case CMD_UTCOFFSET: case CMD_FM_REGION: case CMD_THEME: case CMD_UI:
     case CMD_SCROLL: case CMD_SLEEP: case CMD_SLEEPMODE: case CMD_PSKR: case CMD_WIFIMODE: case CMD_PPM:
     case CMD_MEMORY:
       return(true);
@@ -193,6 +311,11 @@ static void v3sEditCancel()
     v3sEditRestore(cmd, v3sEdit.saved);
 }
 
+static bool v3sIsNav(uint16_t cmd)
+{
+  return(cmd == CMD_MENU || cmd == CMD_GROUP || cmd == CMD_CALMENU);
+}
+
 void v3sEditSync()
 {
   if(v3sEdit.cmd != CMD_NONE && currentCmd != v3sEdit.cmd) v3sEditCancel();
@@ -200,8 +323,7 @@ void v3sEditSync()
   if(v3sEdit.cmd == CMD_NONE && v3sIsEditor(currentCmd))
   {
     v3sEdit.cmd = currentCmd;
-    v3sEdit.parent = (v3sLastCmd == CMD_MENU || v3sLastCmd == CMD_SETTINGS || v3sLastCmd == CMD_CALMENU) ?
-      v3sLastCmd : CMD_NONE;
+    v3sEdit.parent = v3sIsNav(v3sLastCmd) ? v3sLastCmd : CMD_NONE;
     v3sPskrPreview = pskrEnabled();
     v3sEdit.ppmDirty = ssbPpmDirty;
     if(v3sMovesRadio(currentCmd)) v3sSnapshotTake();
@@ -214,10 +336,10 @@ void v3sEditSync()
     }
   }
 
-  // The menu always opens on Mode, Settings on Brightness
+  // The menu always opens on its first row
   if(currentCmd == CMD_MENU && (v3sLastCmd == CMD_NONE || v3sLastCmd == CMD_TABS || v3sLastCmd == CMD_FREQ))
-    menuIdx = MENU_MODE;
-  if(currentCmd == CMD_SETTINGS && v3sLastCmd == CMD_MENU) settingsIdx = MENU_BRIGHTNESS;
+    v3sIdx[PG_ROOT] = 0;
+  if(currentCmd != CMD_STEP && currentCmd != CMD_BANDWIDTH && currentCmd != CMD_AGC) v3sTile = false;
 
   v3sLastCmd = currentCmd;
 }
@@ -265,24 +387,165 @@ bool v3sToastExpired()
 }
 
 //
-// Push in an editor: keep the value
+// Pages
+//
+static uint8_t v3sPageOf(uint16_t cmd)
+{
+  return(cmd == CMD_MENU ? PG_ROOT : cmd == CMD_CALMENU ? PG_CAL : v3sPage);
+}
+
+static void v3sShowPage(uint8_t page)
+{
+  v3sPage = page;
+  currentCmd = page == PG_ROOT ? CMD_MENU : page == PG_CAL ? CMD_CALMENU : CMD_GROUP;
+}
+
+// Enter a page from its parent; confirmations start on the Back row
+static void v3sOpenPage(uint8_t page)
+{
+  v3sIdx[page] = (page == PG_CLEAR || page == PG_MEMACT) ? -1 : 0;
+  v3sShowPage(page);
+}
+
+// One level up; the parent keeps the row that opened the page
+static void v3sPageUp(uint8_t page)
+{
+  if(page == PG_MEMACT) openMemory();
+  else if(page == PG_ROOT) currentCmd = CMD_NONE;
+  else v3sShowPage(v3sPages[page].parent);
+}
+
+// Why a row cannot be used now, nullptr if it can
+static const char *v3sItemOff(const V3sItem &it)
+{
+  bool digital = isDigitalMode();
+  bool edit = it.act == ACT_EDIT;
+
+  if(it.act == ACT_SEEK || it.act == ACT_SCAN ||
+     (edit && (it.arg == CMD_STEP || it.arg == CMD_BANDWIDTH || it.arg == CMD_AGC || it.arg == CMD_SQUELCH)))
+    return(digital ? "not in FT8/FT4" : nullptr);
+  if(it.act == ACT_PAGE && it.arg == PG_DSP)
+    return(digital ? "not in FT8/FT4" : currentMode == FM ? "AM/SSB only" : nullptr);
+  if((edit && it.arg == CMD_FT8VIEW) || (it.act == ACT_PAGE && it.arg == PG_CLEAR))
+    return(digital ? nullptr : "FT8/FT4 only");
+  if(it.act == ACT_PAGE && it.arg == PG_FM)
+    return(currentMode == FM ? nullptr : "FM only");
+  if(it.act == ACT_MEMDEL)
+    return(memories[memoryIdx].freq ? nullptr : "empty");
+  return(nullptr);
+}
+
+//
+// Toast
+//
+static void v3sNote(const char *msg, bool good)
+{
+  strlcpy(v3sToastMsg, msg, sizeof(v3sToastMsg));
+  v3sToastGood = good;
+  v3sToastAt = millis();
+  v3sToastOn = true;
+}
+
+//
+// Memory slot actions
+//
+static void v3sMemorySave(uint8_t i)
+{
+  char name[PRESET_NAME_LEN];
+  memories[i] = newMemory;
+  presetFormatName(name, sizeof(name), newMemory.freq, newMemory.mode, newMemory.band, ft8GetDigitalMode());
+  memorySetExtra(i, name, bands[bandIdx].currentStepIdx, bands[bandIdx].bandwidthIdx);
+  prefsRequestSave(SAVE_ALL);
+}
+
+static void v3sMemoryDelete(uint8_t i)
+{
+  memories[i].freq = 0;
+  memoryClearExtra(i);
+  prefsRequestSave(SAVE_ALL);
+}
+
+static void v3sActivate()
+{
+  uint8_t page = v3sPageOf(currentCmd);
+  int idx = v3sIdx[page];
+  if(idx < 0 || idx >= v3sPages[page].count) { v3sPageUp(page); return; }
+
+  const V3sItem &it = v3sPages[page].items[idx];
+  const char *off = v3sItemOff(it);
+  if(off) { v3sNote(off, false); return; }
+
+  switch(it.act)
+  {
+    case ACT_PAGE:    v3sOpenPage(it.arg); break;
+    case ACT_EDIT:    currentCmd = it.arg; break;
+    case ACT_SEEK:    currentCmd = CMD_SEEK; break;
+    case ACT_SCAN:    currentCmd = CMD_SCAN; clickScan(true); break;
+    case ACT_CLEAR:
+      ft8ClearTraffic();
+      v3sShowPage(PG_FT8);
+      v3sNote("Log cleared", true);
+      break;
+    case ACT_STATION: currentCmd = CMD_STATION; stationEditStart(); break;
+    case ACT_EIBI:    currentCmd = CMD_NONE; eibiLoadSchedule(); break;
+    case ACT_ABOUT:   currentCmd = CMD_ABOUT; break;
+    case ACT_CAL:
+      calIdx = it.arg;
+      if(calIdx == CAL_AUTO) { currentCmd = CMD_AUTOCAL; autoCalMenuOpen(); }
+      else currentCmd = calIdx == CAL_PPM ? CMD_PPM : CMD_CAL;
+      break;
+    case ACT_MEMSAVE: v3sMemorySave(memoryIdx); openMemory(); v3sNote("Memory saved", true); break;
+    case ACT_MEMDEL:  v3sMemoryDelete(memoryIdx); openMemory(); v3sNote("Memory deleted", false); break;
+    case ACT_MEMLEAVE: currentCmd = CMD_NONE; break;
+  }
+}
+
+//
+// Push in an editor or a page
 //
 static bool v3sEditClick(uint16_t cmd, bool shortPress)
 {
-  if(!v3sIsEditor(cmd)) return(false);
-  // Short presses keep their extra action
-  if(shortPress && (cmd == CMD_VOLUME || cmd == CMD_SQUELCH || cmd == CMD_MEMORY))
+  if(v3sIsNav(cmd)) { v3sActivate(); return(true); }
+  if(cmd == CMD_ABOUT) { v3sShowPage(PG_SYSTEM); return(true); }
+
+  // The volume applies at once; a push switches the sound off and on
+  if(cmd == CMD_VOLUME)
   {
-    if(cmd == CMD_VOLUME) clickVolume(true);
-    else if(cmd == CMD_SQUELCH) clickSquelch(true);
-    else clickMemory(memoryIdx, true);
+    clickVolume(true);
+    prefsRequestSave(SAVE_ALL);
+    return(true);
+  }
+
+  if(!v3sIsEditor(cmd)) return(false);
+
+  // A push recalls a used memory slot and offers to fill an empty one
+  if(cmd == CMD_MEMORY)
+  {
+    if(memories[memoryIdx].freq)
+    {
+      v3sEdit.cmd = CMD_NONE;
+      currentCmd = CMD_NONE;
+      prefsRequestSave(SAVE_ALL);
+    }
+    else
+    {
+      v3sEditCancel();
+      v3sOpenPage(PG_MEMACT);
+    }
+    return(true);
+  }
+
+  // A short press switches the squelch off
+  if(shortPress && cmd == CMD_SQUELCH)
+  {
+    clickSquelch(true);
     v3sEditTurned();
     return(true);
   }
 
   uint16_t parent = (v3sEdit.cmd == cmd) ? v3sEdit.parent : CMD_NONE;
   if(cmd == CMD_PSKR && v3sPskrPreview != pskrEnabled()) pskrSetEnabled(v3sPskrPreview);
-  if(parent != CMD_NONE && cmd != CMD_MEMORY) v3sShowToast(true, cmd);
+  if(parent != CMD_NONE) v3sShowToast(true, cmd);
   v3sEdit.cmd = CMD_NONE;
   currentCmd = parent;
   if(cmd == CMD_WIFIMODE)
@@ -301,6 +564,14 @@ void v3sBack()
 {
   uint16_t cmd = currentCmd;
 
+  // Hold in the memory list: save or delete the shown slot
+  if(cmd == CMD_MEMORY)
+  {
+    v3sEditCancel();
+    v3sOpenPage(PG_MEMACT);
+    return;
+  }
+
   if(v3sIsEditor(cmd))
   {
     uint16_t parent = (v3sEdit.cmd == cmd) ? v3sEdit.parent : CMD_NONE;
@@ -308,51 +579,48 @@ void v3sBack()
     v3sEditCancel();
     currentCmd = parent;
     if(parent != CMD_NONE) v3sShowToast(false, cmd);
+    else if(v3sTile) v3sNote("Cancelled", false);
     return;
   }
 
+  if(v3sIsNav(cmd)) { v3sPageUp(v3sPageOf(cmd)); return; }
+
   switch(cmd)
   {
-    case CMD_SETTINGS: currentCmd = CMD_MENU; menuIdx = MENU_SETTINGS; break;
-    case CMD_CALMENU:  currentCmd = CMD_MENU; menuIdx = MENU_CALITEM; break;
-    case CMD_ABOUT:    currentCmd = CMD_MENU; menuIdx = MENU_ABOUTITEM; break;
+    case CMD_ABOUT:    v3sShowPage(PG_SYSTEM); break;
     case CMD_AUTOCAL:
       if(autoCalInfo().state != AUTOCAL_IDLE) autoCalCancel();   // also drops an unsaved result
       currentCmd = CMD_CALMENU;
       break;
     case CMD_STATION:
-      if(!stationEditBack()) currentCmd = CMD_SETTINGS;
+      if(!stationEditBack()) v3sShowPage(PG_FT8);
+      break;
+    case CMD_TABS:
+      // Hold on the Tune tab: seek
+      currentCmd = CMD_NONE;
+      if(v3sTabFocus != V3_TAB_TUNE) break;
+      if(isDigitalMode()) v3sNote("Not in FT8/FT4", false);
+      else { currentCmd = CMD_SEEK; v3sSeekDir = 1; }
       break;
     default:           currentCmd = CMD_NONE; break;
   }
 }
 
+int  v3sSeekPending()       { return(v3sSeekDir); }
+void v3sSeekAim(int dir)    { if(v3sSeekDir) v3sSeekDir = dir < 0 ? -1 : 1; }
+void v3sSeekDone()          { v3sSeekDir = 0; }
+bool v3sTileEditing()       { return(v3sTile && currentCmd != CMD_NONE); }
+void v3sTileOpen(uint16_t cmd) { currentCmd = cmd; v3sTile = true; }
+
 //
 // List model
 //
-static bool v3sIsNav(uint16_t cmd)
+// One knob step through a page; index -1 is the Back row
+static void v3sNavTurn(uint16_t cmd, int enc)
 {
-  return(cmd == CMD_MENU || cmd == CMD_SETTINGS || cmd == CMD_CALMENU);
-}
-
-static int v3sNavCount(uint16_t cmd)
-{
-  return(cmd == CMD_MENU ? ITEM_COUNT(menu) : cmd == CMD_SETTINGS ? ITEM_COUNT(settings) : ITEM_COUNT(calItems));
-}
-
-static bool v3sNavAvailable(uint16_t cmd, int idx)
-{
-  return(cmd == CMD_MENU ? menuAvailable(idx) : cmd == CMD_SETTINGS ? settingsAvailable(idx) : true);
-}
-
-// One knob step through a navigation list; index -1 is the Back row
-static int v3sNavStep(uint16_t cmd, int idx, int enc)
-{
-  int count = v3sNavCount(cmd);
-  for(int dir = enc > 0 ? 1 : -1; enc; enc -= dir)
-    do { idx += dir; if(idx >= count) idx = -1; else if(idx < -1) idx = count - 1; }
-    while(idx >= 0 && !v3sNavAvailable(cmd, idx));
-  return(idx);
+  uint8_t page = v3sPageOf(cmd);
+  int rows = v3sPages[page].count + 1;
+  v3sIdx[page] = ((v3sIdx[page] + 1 + enc) % rows + rows) % rows - 1;
 }
 
 static int v3sChoiceCount(uint16_t cmd)
@@ -434,100 +702,90 @@ static void v3sPpmText(char *out, size_t size, int32_t v)
   snprintf(out, size, "%+.1f ppm", v / 10.0f);
 }
 
-static void v3sMenuValue(int idx, V3sRow &r)
+static void v3sItemValue(const V3sItem &it, V3sRow &r)
 {
   char *v = r.value;
   size_t n = sizeof(r.value);
 
-  switch(idx)
+  if(it.act == ACT_CAL)
   {
-    case MENU_MODE:     strlcpy(v, modeMenuDesc[getModeMenuIdx()], n); break;
-    case MENU_BAND:     strlcpy(v, bands[bandIdx].bandName, n); break;
-    case MENU_FT8VIEW:  strlcpy(v, v3sViewDesc[min((int)ft8GetViewMode(), 2)], n); break;
-    case MENU_FT8CLEAR: strlcpy(v, "messages", n); break;
-    case MENU_VOLUME:
-      if(isDigitalMode() ? ft8IsSpeakerMuted() : muteOn(MUTE_MAIN))
-        snprintf(v, n, "%d muted", isDigitalMode() ? ft8GetAdcVolume() : volume);
-      else snprintf(v, n, "%d", isDigitalMode() ? ft8GetAdcVolume() : volume);
-      break;
-    case MENU_STEP:     strlcpy(v, getCurrentStep()->desc, n); break;
-    case MENU_SEEK:     strlcpy(v, seekMode() == SEEK_SCHEDULE ? "Schedule" : "Stations", n); break;
-    case MENU_SCAN:     strlcpy(v, "start", n); break;
-    case MENU_MEMORY:
-    {
-      int used = 0;
-      for(int i = 0; i < getTotalMemories(); i++) used += memories[i].freq != 0;
-      snprintf(v, n, "%d saved", used);
-      break;
-    }
-    case MENU_SQUELCH:  if(currentSquelch) snprintf(v, n, "%d", currentSquelch); else strlcpy(v, "Off", n); break;
-    case MENU_BW:       strlcpy(v, getCurrentBandwidth()->desc, n); break;
-    case MENU_AGC_ATT:  if(!agcIdx) strlcpy(v, "AGC on", n); else snprintf(v, n, "Att %02d", agcNdx); break;
-    case MENU_AVC:      snprintf(v, n, "%d dB", isSSB() ? SsbAvcIdx : AmAvcIdx); break;
-    case MENU_SOFTMUTE: snprintf(v, n, "%d", isSSB() ? SsbSoftMuteIdx : AmSoftMuteIdx); break;
-    case MENU_SETTINGS:
-    {
-      int count = 0;
-      for(int i = 0; i < ITEM_COUNT(settings); i++) count += settingsAvailable(i);
-      snprintf(v, n, "%d items", count);
-      break;
-    }
-    case MENU_CALITEM:  v3sPpmText(v, n, ssbPpmCal10); break;
-    case MENU_ABOUTITEM: snprintf(v, n, "v%d.%02d", VER_APP / 100, VER_APP % 100); break;
+    if(it.arg == CAL_PPM) v3sPpmText(v, n, ssbPpmCal10);
+    else if(it.arg == CAL_AUTO) strlcpy(v, autoCalChoiceName(autoCalChoice()), n);
+    else snprintf(v, n, "%+d Hz", it.arg == CAL_LSB ? lsbOffsetHz : usbOffsetHz);
   }
-}
-
-static void v3sSettingsValue(int idx, V3sRow &r)
-{
-  char *v = r.value;
-  size_t n = sizeof(r.value);
-
-  switch(idx)
+  else if(it.act == ACT_EIBI) strlcpy(v, eibiAvailable() ? "loaded" : "not loaded", n);
+  else if(it.act == ACT_ABOUT) snprintf(v, n, "v%d.%02d", VER_APP / 100, VER_APP % 100);
+  else if(it.act == ACT_SCAN) strlcpy(v, "start", n);
+  else if(it.act == ACT_SEEK) strlcpy(v, seekMode() == SEEK_SCHEDULE ? "Schedule" : "Stations", n);
+  else if(it.act == ACT_STATION)
   {
-    case MENU_BRIGHTNESS: snprintf(v, n, "%d", currentBrt); break;
-    case MENU_RDS:        strlcpy(v, rdsMode[rdsModeIdx].desc, n); break;
-    case MENU_UTCOFFSET:  snprintf(v, n, "%s %s", utcOffsets[utcOffsetIdx].desc, utcOffsets[utcOffsetIdx].city); break;
-    case MENU_FM_REGION:  strlcpy(v, fmRegions[FmRegionIdx].desc, n); break;
-    case MENU_THEME:      strlcpy(v, theme[themeIdx].name, n); break;
-    case MENU_UI:         strlcpy(v, uiLayoutIdx < ITEM_COUNT(uiLayoutDesc) ? uiLayoutDesc[uiLayoutIdx] : "FT8", n); break;
-    case MENU_ZOOM:       strlcpy(v, zoomMenu ? "On" : "Off", n); break;
-    case MENU_SCROLL:     strlcpy(v, scrollDirection < 0 ? "Reverse" : "Normal", n); break;
-    case MENU_SLEEP:      if(currentSleep) snprintf(v, n, "%d s", currentSleep); else strlcpy(v, "Off", n); break;
-    case MENU_SLEEPMODE:  strlcpy(v, sleepModeDesc[sleepModeIdx], n); break;
-    case MENU_LOADEIBI:   strlcpy(v, eibiAvailable() ? "loaded" : "not loaded", n); break;
-    case MENU_WIFIMODE:   strlcpy(v, wifiModeDesc[wifiModeIdx], n); break;
-    case MENU_STATION:
-      if(!*ft8TxCallsign()) strlcpy(v, "not set", n);
-      else snprintf(v, n, "%s %s", ft8TxCallsign(), ft8TxGrid());
+    const char *call = ft8TxCallsign();
+    if(call[0]) snprintf(v, n, "%s %s", call, ft8TxGrid()); else strlcpy(v, "not set", n);
+  }
+  else if(it.act == ACT_PAGE)
+  {
+    if(it.arg == PG_FM) strlcpy(v, fmRegions[FmRegionIdx].desc, n);
+    else if(it.arg == PG_SLEEP)
+    {
+      if(currentSleep) snprintf(v, n, "%d s", currentSleep); else strlcpy(v, "Off", n);
+    }
+    else if(it.arg != PG_CLEAR) strlcpy(v, ">", n);
+  }
+  else if(it.act == ACT_EDIT) switch(it.arg)
+  {
+    case CMD_MODE:      strlcpy(v, modeMenuDesc[getModeMenuIdx()], n); break;
+    case CMD_BAND:      strlcpy(v, bands[bandIdx].bandName, n); break;
+    case CMD_FT8VIEW:   strlcpy(v, v3sViewDesc[min((int)ft8GetViewMode(), 2)], n); break;
+    case CMD_STEP:      strlcpy(v, getCurrentStep()->desc, n); break;
+    case CMD_BANDWIDTH: strlcpy(v, getCurrentBandwidth()->desc, n); break;
+    case CMD_AGC:       if(!agcIdx) strlcpy(v, "AGC on", n); else snprintf(v, n, "Att %02d", agcNdx); break;
+    case CMD_SQUELCH:
+      if(currentSquelch) snprintf(v, n, "%d", currentSquelch); else strlcpy(v, "Off", n);
       break;
-    case MENU_PSKR:
+    case CMD_AVC:       snprintf(v, n, "%d dB", isSSB() ? SsbAvcIdx : AmAvcIdx); break;
+    case CMD_SOFTMUTE:  snprintf(v, n, "%d dB", isSSB() ? SsbSoftMuteIdx : AmSoftMuteIdx); break;
+    case CMD_PSKR:
       strlcpy(v, pskrEnabled() ? "On" : "Off", n);
       if(pskrEnabled()) r.flags |= V3ROW_GOOD;
       break;
+    case CMD_BRT:       snprintf(v, n, "%d", currentBrt); break;
+    case CMD_THEME:     strlcpy(v, theme[themeIdx].name, n); break;
+    case CMD_UI:
+      strlcpy(v, uiLayoutIdx < ITEM_COUNT(uiLayoutDesc) ? uiLayoutDesc[uiLayoutIdx] : "FT8", n);
+      break;
+    case CMD_SCROLL:    strlcpy(v, scrollDirection < 0 ? "Reverse" : "Normal", n); break;
+    case CMD_SLEEP:
+      if(currentSleep) snprintf(v, n, "%d s", currentSleep); else strlcpy(v, "Off", n);
+      break;
+    case CMD_SLEEPMODE: strlcpy(v, sleepModeDesc[sleepModeIdx], n); break;
+    case CMD_WIFIMODE:  strlcpy(v, wifiModeDesc[wifiModeIdx], n); break;
+    case CMD_UTCOFFSET:
+      snprintf(v, n, "%s %s", utcOffsets[utcOffsetIdx].desc, utcOffsets[utcOffsetIdx].city);
+      break;
+    case CMD_FM_REGION: strlcpy(v, fmRegions[FmRegionIdx].desc, n); break;
+    case CMD_RDS:       strlcpy(v, rdsMode[rdsModeIdx].desc, n); break;
   }
 }
 
-bool v3sIsList(uint16_t cmd) { return(v3sIsNav(cmd) || v3sChoiceCount(cmd) || cmd == CMD_STATION); }
+bool v3sIsList(uint16_t cmd)
+{
+  return(v3sIsNav(cmd) || v3sChoiceCount(cmd) || cmd == CMD_STATION || cmd == CMD_MEMORY);
+}
 
 int v3sListSize(uint16_t cmd)
 {
+  if(v3sIsNav(cmd)) return(v3sPages[v3sPageOf(cmd)].count + 1);
   if(cmd == CMD_STATION) return(5);
-  if(!v3sIsNav(cmd)) return(v3sChoiceCount(cmd));
-
-  int size = 1;
-  for(int i = 0; i < v3sNavCount(cmd); i++) size += v3sNavAvailable(cmd, i);
-  return(size);
+  if(cmd == CMD_MEMORY) return(getTotalMemories());
+  return(v3sChoiceCount(cmd));
 }
 
 int v3sListSel(uint16_t cmd)
 {
+  if(v3sIsNav(cmd)) return(v3sIdx[v3sPageOf(cmd)] + 1);
   if(cmd == CMD_STATION) return(stationEditListSel());
-  if(!v3sIsNav(cmd)) return(v3sChoiceIndex(cmd, v3sEditGet(cmd)));
-
-  int idx = cmd == CMD_MENU ? menuIdx : cmd == CMD_SETTINGS ? settingsIdx : calIdx;
-  int pos = 0;
-  for(int i = 0; i <= idx; i++) pos += v3sNavAvailable(cmd, i);
-  return(pos);
+  if(cmd == CMD_MEMORY) return(memoryIdx);
+  return(v3sChoiceIndex(cmd, v3sEditGet(cmd)));
 }
 
 void v3sListRow(uint16_t cmd, int pos, V3sRow &r)
@@ -537,6 +795,20 @@ void v3sListRow(uint16_t cmd, int pos, V3sRow &r)
   r.flags = 0;
 
   if(cmd == CMD_STATION) { stationEditListRow(pos, r); return; }
+
+  if(cmd == CMD_MEMORY)
+  {
+    r.icon = VI_MEMORY;
+    if(memories[pos].freq)
+    {
+      char name[PRESET_NAME_LEN];
+      memoryName(pos, name, sizeof(name));
+      snprintf(r.name, sizeof(r.name), "%02d %s", pos + 1, name);
+      presetFormatName(r.value, sizeof(r.value), memories[pos].freq, memories[pos].mode, memories[pos].band, 0);
+    }
+    else snprintf(r.name, sizeof(r.name), "%02d Empty", pos + 1);
+    return;
+  }
 
   if(!v3sIsNav(cmd))
   {
@@ -549,69 +821,57 @@ void v3sListRow(uint16_t cmd, int pos, V3sRow &r)
     return;
   }
 
+  uint8_t page = v3sPageOf(cmd);
   if(!pos)
   {
-    strlcpy(r.name, "Back", sizeof(r.name));
-    if(v3sListSel(cmd) == 0)
-      strlcpy(r.value, cmd == CMD_MENU ? "to radio" : "to menu", sizeof(r.value));
+    strlcpy(r.name, page == PG_CLEAR ? "Cancel" : page == PG_MEMACT ? "Back to list" : "Back", sizeof(r.name));
+    if(v3sListSel(cmd) == 0 && page != PG_CLEAR && page != PG_MEMACT)
+      strlcpy(r.value, page == PG_ROOT ? "to radio" : "to menu", sizeof(r.value));
     return;
   }
 
-  int idx = -1;
-  for(int left = pos; left > 0; left--) do idx++; while(idx < v3sNavCount(cmd) - 1 && !v3sNavAvailable(cmd, idx));
-
-  if(cmd == CMD_MENU)
+  const V3sItem &it = v3sPages[page].items[pos - 1];
+  strlcpy(r.name, it.act == ACT_MEMSAVE && memories[memoryIdx].freq ? "Replace with station" : it.name,
+    sizeof(r.name));
+  r.icon = it.icon;
+  const char *off = v3sItemOff(it);
+  if(off)
   {
-    strlcpy(r.name, menu[idx], sizeof(r.name));
-    r.icon = v3sMenuIcons[idx];
-    v3sMenuValue(idx, r);
+    r.flags |= V3ROW_OFF;
+    strlcpy(r.value, off, sizeof(r.value));
   }
-  else if(cmd == CMD_SETTINGS)
-  {
-    strlcpy(r.name, settings[idx], sizeof(r.name));
-    r.icon = v3sSettingsIcons[idx];
-    v3sSettingsValue(idx, r);
-  }
-  else
-  {
-    static const char * const names[] = { "PPM correction", "Auto calibrate", "USB offset", "LSB offset" };
-    static const uint8_t icons[] = { VI_PENCIL, VI_PLAY, VI_UP, VI_DOWN };
-    strlcpy(r.name, names[idx], sizeof(r.name));
-    r.icon = icons[idx];
-    if(idx == CAL_PPM) v3sPpmText(r.value, sizeof(r.value), ssbPpmCal10);
-    else if(idx == CAL_AUTO) strlcpy(r.value, autoCalChoiceName(autoCalChoice()), sizeof(r.value));
-    else snprintf(r.value, sizeof(r.value), "%+d Hz", idx == CAL_LSB ? lsbOffsetHz : usbOffsetHz);
-  }
+  else v3sItemValue(it, r);
 }
 
 void v3sListHeader(uint16_t cmd, char *title, size_t size, uint8_t *icon)
 {
   const char *t = "";
   *icon = VI_MENU14;
-  switch(cmd)
+
+  if(v3sIsNav(cmd))
   {
-    case CMD_MENU:      t = "Menu"; break;
-    case CMD_SETTINGS:  t = "Settings"; *icon = VI_GEAR; break;
-    case CMD_CALMENU:   t = "Calibration"; *icon = VI_TARGET; break;
-    case CMD_STATION:   t = "Station"; *icon = VI_PERSON; break;
-    case CMD_STEP:
-      snprintf(title, size, "Step - %s%s", currentMode == FM ? "FM" : isSSB() ? "SSB" : "AM", isSSB() ? " (Hz)" : "");
-      *icon = VI_STEPS;
-      return;
-    case CMD_MODE:      t = menu[MENU_MODE]; *icon = v3sMenuIcons[MENU_MODE]; break;
-    case CMD_BAND:      t = menu[MENU_BAND]; *icon = v3sMenuIcons[MENU_BAND]; break;
-    case CMD_AGC:       t = menu[MENU_AGC_ATT]; *icon = v3sMenuIcons[MENU_AGC_ATT]; break;
-    case CMD_BANDWIDTH: t = menu[MENU_BW]; *icon = v3sMenuIcons[MENU_BW]; break;
-    case CMD_FT8VIEW:   t = menu[MENU_FT8VIEW]; *icon = v3sMenuIcons[MENU_FT8VIEW]; break;
-    default:
-    {
-      int idx = cmd == CMD_RDS ? MENU_RDS : cmd == CMD_UTCOFFSET ? MENU_UTCOFFSET :
-        cmd == CMD_FM_REGION ? MENU_FM_REGION : cmd == CMD_THEME ? MENU_THEME : cmd == CMD_UI ? MENU_UI :
-        cmd == CMD_ZOOM ? MENU_ZOOM : cmd == CMD_SCROLL ? MENU_SCROLL : cmd == CMD_SLEEPMODE ? MENU_SLEEPMODE :
-        cmd == CMD_WIFIMODE ? MENU_WIFIMODE : cmd == CMD_PSKR ? MENU_PSKR : -1;
-      if(idx >= 0) { t = settings[idx]; *icon = v3sSettingsIcons[idx]; }
-    }
+    uint8_t page = v3sPageOf(cmd);
+    *icon = v3sPages[page].icon;
+    if(page == PG_MEMACT) snprintf(title, size, "Memory %02d", memoryIdx + 1);
+    else strlcpy(title, v3sPages[page].title, size);
+    return;
   }
+
+  if(cmd == CMD_STEP)
+  {
+    snprintf(title, size, "Step - %s%s", currentMode == FM ? "FM" : isSSB() ? "SSB" : "AM", isSSB() ? " (Hz)" : "");
+    *icon = VI_STEPS;
+    return;
+  }
+
+  if(cmd == CMD_STATION) { t = "My Station"; *icon = VI_PERSON; }
+  else if(cmd == CMD_MEMORY) { t = "Memory"; *icon = VI_MEMORY; }
+  else for(int page = 0; page < PG_COUNT; page++)
+    for(int i = 0; i < v3sPages[page].count; i++)
+    {
+      const V3sItem &it = v3sPages[page].items[i];
+      if(it.act == ACT_EDIT && it.arg == cmd) { t = it.name; *icon = it.icon; }
+    }
   strlcpy(title, t, size);
 }
 

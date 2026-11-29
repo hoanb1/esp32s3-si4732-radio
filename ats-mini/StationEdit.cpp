@@ -72,11 +72,11 @@ void stationEditClick()
 #if defined(BOARD_V3S)
   if(inList)
   {
-    if(listPos == 0) currentCmd = CMD_SETTINGS;                         // Back: discard
+    if(listPos == 0) currentCmd = CMD_GROUP;                            // Back: discard
     else if(listPos == ROW_SAVE)
     {
       invalid = false;
-      if(stationEditSave()) currentCmd = CMD_SETTINGS;
+      if(stationEditSave()) currentCmd = CMD_GROUP;
     }
     else { field = listPos - 1; pos = 0; inList = false; invalid = false; }
     return;
