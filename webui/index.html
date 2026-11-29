@@ -1215,7 +1215,7 @@ function playAudioChunk(ab) {
 async function loadWifiList() {
   try {
     const d = await req('/api/wifi/list');
-    $('wifiSlots').innerHTML = d.networks.map((n, i) => `<div><span class="lbl" style="width:22px">#${i + 1}</span><input type="text" id="wSsid${i}" value="${esc(n.ssid)}" placeholder="SSID ${i + 1}"><input type="password" id="wPass${i}" value="${esc(n.pass)}" placeholder="Password"></div>`).join('');
+    $('wifiSlots').innerHTML = d.networks.map((n, i) => `<div><span class="lbl" style="width:22px">#${i + 1}</span><input type="text" id="wSsid${i}" value="${esc(n.ssid)}" placeholder="SSID ${i + 1}"><input type="password" id="wPass${i}" autocomplete="new-password" placeholder="${n.has_password ? 'Saved: blank keeps it' : 'Password'}"></div>`).join('');
   } catch (e) {}
 }
 
@@ -1250,6 +1250,7 @@ async function saveWifiConfig(reconnect) {
   try {
     await req('/api/wifi/save', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: p.toString() }, 'none');
     T('wifiMsg', reconnect ? 'Saved, reconnecting…' : 'Saved');
+    if (!reconnect) loadWifiList();
   } catch (e) { T('wifiMsg', 'Save failed'); }
 }
 $('sysDetails').addEventListener('toggle', e => {

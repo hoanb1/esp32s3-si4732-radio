@@ -32,6 +32,7 @@ The user manual is [here](https://github.com/hoanb1/esp32s3-si4732-radio/blob/ma
 - A web socket race in the network task, unescaped text in JSON replies, an empty digital mode request, and short screenshot timeouts.
 - FT4 decoding, and crashes when decoding FT4 and at boot.
 - Volume and brightness are saved, the screen wakes correctly from sleep, and screenshots are current.
+- The web interface no longer sends saved Wi-Fi or login passwords to the browser.
 
 
 ### Removed

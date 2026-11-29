@@ -201,7 +201,8 @@ static void processControlQueue();
 static void performWifiScan();
 
 static void webSetConfig(AsyncWebServerRequest *request);
-static const String webInputField(const String &name, const String &value, bool pass = false);
+static const String webInputField(const String &name, const String &value);
+static const String webPasswordField(const String &name, bool saved);
 static const String webStyleSheet();
 static const String webPage(const String &body);
 static const String webUtcOffsetSelector();
@@ -617,6 +618,30 @@ static bool wifiInitAP()
   return(true);
 }
 
+// Read the saved networks (the "network" preferences must be open)
+static void readWifiSlots(String *ssids, String *passes)
+{
+  for (int i = 0; i < MAX_WIFI_SLOTS; i++) {
+    char kS[16], kP[16];
+    snprintf(kS, sizeof(kS), "wifissid%d", i + 1);
+    snprintf(kP, sizeof(kP), "wifipass%d", i + 1);
+    ssids[i] = prefs.getString(kS, "");
+    passes[i] = prefs.getString(kP, "");
+  }
+}
+
+// Passwords are never sent to a browser, so a blank one keeps what is stored for the same SSID
+// (in any slot). A new SSID never inherits a password.
+static String wifiPassToSave(const String *ssids, const String *passes, int slot,
+                             const String &ssid, const String &given)
+{
+  if (given != "" || ssid == "") return given;
+  if (ssids[slot] == ssid) return passes[slot];
+  for (int i = 0; i < MAX_WIFI_SLOTS; i++)
+    if (ssids[i] == ssid) return passes[i];
+  return given;
+}
+
 //
 // Connect to saved WiFi networks (up to 8 slots)
 //
@@ -629,13 +654,7 @@ static bool wifiConnect()
 
   String savedSsid[MAX_WIFI_SLOTS];
   String savedPass[MAX_WIFI_SLOTS];
-  for (int i = 0; i < MAX_WIFI_SLOTS; i++) {
-    char nameSSID[16], namePASS[16];
-    snprintf(nameSSID, sizeof(nameSSID), "wifissid%d", i + 1);
-    snprintf(namePASS, sizeof(namePASS), "wifipass%d", i + 1);
-    savedSsid[i] = prefs.getString(nameSSID, "");
-    savedPass[i] = prefs.getString(namePASS, "");
-  }
+  readWifiSlots(savedSsid, savedPass);
   prefs.end();
 
   // The default FAST_SCAN joins the first matching AP it hears, which on a mesh is often not the
@@ -1860,16 +1879,13 @@ static void webInit()
     String out = "{\"connected_ssid\":\"";
     if (WiFi.status() == WL_CONNECTED) out += WiFi.SSID();
     out += "\",\"networks\":[";
+    String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
+    readWifiSlots(ssids, passes);
     for (int i = 0; i < MAX_WIFI_SLOTS; i++) {
-      char kS[16], kP[16];
-      snprintf(kS, sizeof(kS), "wifissid%d", i + 1);
-      snprintf(kP, sizeof(kP), "wifipass%d", i + 1);
-      String s = prefs.getString(kS, "");
-      String p = prefs.getString(kP, "");
+      String s = ssids[i];
       s.replace("\"", "\\\"");
-      p.replace("\"", "\\\"");
       if (i > 0) out += ",";
-      out += "{\"ssid\":\"" + s + "\",\"pass\":\"" + p + "\"}";
+      out += "{\"ssid\":\"" + s + "\",\"has_password\":" + (passes[i] != "" ? "true" : "false") + "}";
     }
     out += "]}";
     prefs.end();
@@ -1897,6 +1913,8 @@ static void webInit()
   // /api/wifi/save - Save up to 8 WiFi networks and optionally reconnect immediately
   server.on("/api/wifi/save", HTTP_POST, [] (AsyncWebServerRequest *request) {
     prefs.begin("network", false, STORAGE_PARTITION);
+    String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
+    readWifiSlots(ssids, passes);
     bool haveSSID = false;
     for (int i = 0; i < MAX_WIFI_SLOTS; i++) {
       char pS[16], pP[16], kS[16], kP[16];
@@ -1908,7 +1926,7 @@ static void webInit()
         String s = request->getParam(pS, true)->value();
         String p = request->hasParam(pP, true) ? request->getParam(pP, true)->value() : "";
         prefs.putString(kS, s);
-        prefs.putString(kP, p);
+        prefs.putString(kP, wifiPassToSave(ssids, passes, i, s, p));
         if (s != "") haveSSID = true;
       }
     }
@@ -1949,12 +1967,17 @@ void webSetConfig(AsyncWebServerRequest *request)
   if(request->hasParam("username", true) && request->hasParam("password", true))
   {
     loginUsername = request->getParam("username", true)->value();
-    loginPassword = request->getParam("password", true)->value();
+    String pass = request->getParam("password", true)->value();
+    // Blank keeps the stored password; a blank username removes the login
+    if(pass == "" && loginUsername != "") pass = prefs.getString("loginpassword", "");
+    loginPassword = pass;
 
     prefs.putString("loginusername", loginUsername);
     prefs.putString("loginpassword", loginPassword);
   }
 
+  String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
+  readWifiSlots(ssids, passes);
   bool haveSSID = false;
   for(int j=0 ; j<MAX_WIFI_SLOTS ; j++)
   {
@@ -1967,7 +1990,7 @@ void webSetConfig(AsyncWebServerRequest *request)
       String ssid = request->getParam(nameSSID, true)->value();
       String pass = request->getParam(namePASS, true)->value();
       prefs.putString(nameSSID, ssid);
-      prefs.putString(namePASS, pass);
+      prefs.putString(namePASS, wifiPassToSave(ssids, passes, j, ssid, pass));
       haveSSID |= ssid != "";
     }
   }
@@ -2003,14 +2026,22 @@ void webSetConfig(AsyncWebServerRequest *request)
   }
 }
 
-static const String webInputField(const String &name, const String &value, bool pass)
+static const String webPasswordField(const String &name, bool saved)
+{
+  return(
+    "<INPUT TYPE='PASSWORD' NAME='" + name + "'" +
+    (saved? " PLACEHOLDER='Saved: blank keeps it'" : "") + ">"
+  );
+}
+
+static const String webInputField(const String &name, const String &value)
 {
   String newValue(value);
   newValue.replace("\"", "&quot;");
   newValue.replace("'", "&apos;");
 
   return(
-    "<INPUT TYPE='" + String(pass? "PASSWORD":"TEXT") + "' NAME='" +
+    "<INPUT TYPE='TEXT' NAME='" +
     name + "' VALUE='" + newValue + "'>"
   );
 }
@@ -2147,15 +2178,15 @@ const String webConfigPage()
 {
   prefs.begin("network", true, STORAGE_PARTITION);
   String wifiRows = "";
+  String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
+  readWifiSlots(ssids, passes);
   for (int i = 0; i < MAX_WIFI_SLOTS; i++) {
     char kS[16], kP[16];
     snprintf(kS, sizeof(kS), "wifissid%d", i + 1);
     snprintf(kP, sizeof(kP), "wifipass%d", i + 1);
-    String s = prefs.getString(kS, "");
-    String p = prefs.getString(kP, "");
     wifiRows += "<TR><TH COLSPAN=2 CLASS='HEADING'>WiFi Network " + String(i + 1) + "</TH></TR>";
-    wifiRows += "<TR><TD CLASS='LABEL'>SSID</TD><TD>" + webInputField(kS, s) + "</TD></TR>";
-    wifiRows += "<TR><TD CLASS='LABEL'>Password</TD><TD>" + webInputField(kP, p, false) + "</TD></TR>";
+    wifiRows += "<TR><TD CLASS='LABEL'>SSID</TD><TD>" + webInputField(kS, ssids[i]) + "</TD></TR>";
+    wifiRows += "<TR><TD CLASS='LABEL'>Password</TD><TD>" + webPasswordField(kP, passes[i] != "") + "</TD></TR>";
   }
   prefs.end();
 
@@ -2170,7 +2201,7 @@ const String webConfigPage()
   wifiRows +
   "<TR><TH COLSPAN=2 CLASS='HEADING'>This Web UI Login Credentials</TH></TR>"
   "<TR><TD CLASS='LABEL'>Username</TD><TD>" + webInputField("username", loginUsername) + "</TD></TR>"
-  "<TR><TD CLASS='LABEL'>Password</TD><TD>" + webInputField("password", loginPassword, true) + "</TD></TR>"
+  "<TR><TD CLASS='LABEL'>Password</TD><TD>" + webPasswordField("password", loginPassword != "") + "</TD></TR>"
   "<TR><TH COLSPAN=2 CLASS='HEADING'>Settings</TH></TR>"
   "<TR><TD CLASS='LABEL'>Time Zone</TD><TD><SELECT NAME='utcoffset'>" + webUtcOffsetSelector() + "</SELECT></TD></TR>"
   "<TR><TD CLASS='LABEL'>Theme</TD><TD><SELECT NAME='theme'>" + webThemeSelector() + "</SELECT></TD></TR>"
