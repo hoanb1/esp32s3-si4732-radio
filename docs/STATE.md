@@ -1,6 +1,6 @@
 # STATE (2026-11-29)
 
-ESP32 + SI4732 receiver ("ATS-Mini" firmware fork). Latest published release: [v2.34](https://github.com/hoanb1/esp32s3-si4732-radio/releases/tag/v2.34) (tag at `3ad4d71`, binaries built by CI). **v2.35** (web and V3S LCD redesign, `docs/design/v2.35/`) is prepared locally: not pushed, tagged or published yet.
+ESP32 + SI4732 receiver ("ATS-Mini" firmware fork). Latest published release: [v2.35](https://github.com/hoanb1/esp32s3-si4732-radio/releases/tag/v2.35) (tag at `e8cf3a1`, binaries built by CI; web and V3S LCD redesign, `docs/design/v2.35/`).
 
 Sessions: comms `local_45e5a0c4-745e-4885-b7aa-3a2a8658994b`, PM `local_4007313e-e324-4ec3-87f8-f24c11142071`.
 
@@ -21,10 +21,11 @@ Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3
 - **Web access:** no login by default. Requests with proxy or Cloudflare tunnel headers are listen-only; the public view still shows callsign and grid.
 
 ## Not verified
+- v2.35 release zips were downloaded and checked (SHA-256 against GitHub digests, image checksums, merged offsets, partition tables), but not flashed.
 - 2.35: physical encoder and the new tab bar, LCD screens by eye, serial click; classic UI on hardware.
 - 2.35 web page: per-digit tuning, seek, memory save, Calibration and Auto Cal, update from the new button, Wi-Fi editor, map with stations, web audio by ear. Remote blocking was tried only through a local proxy.
 - Seen on the V3S during 2.35 tests, cause unknown: battery reading fell from 3.83 V to 3.33 V; `lcd_view` changed from 2 to 0 after a reboot.
-- v2.34 release zips were downloaded and checked (SHA-256, image checksums, merged offsets, partition tables), but not flashed. Their `CHANGELOG.md` has an extra "Unreleased" section (fixed for 2.35 by folding the `changelog/` fragments).
+- v2.34 release zips were downloaded and checked (SHA-256, image checksums, merged offsets, partition tables), but not flashed. Their `CHANGELOG.md` has an extra "Unreleased" section (gone in the 2.35 zips).
 - FT8/FT4 on air, FT4 test recording, live PSK Reporter upload.
 - Access point and Wi-Fi setup flows, login-protected paths, Auto Cal save, EiBi load.
 - Update rollback: on an earlier build one clean rollback and one unexplained hang (recovered by USB reset).
