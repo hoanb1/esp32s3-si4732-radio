@@ -211,11 +211,12 @@ void v3sInfoPanel()
   infoRow(0, VI_STEP11, "Step", getCurrentStep()->desc);
   infoRow(1, VI_BW11, "BW", getCurrentBandwidth()->desc);
 
-  if(muteOn(MUTE_MAIN)) strcpy(buf, "Mute");
+  bool muted = muteOn(MUTE_MAIN) || ft8IsSpeakerMuted();
+  if(muted) strcpy(buf, "Mute");
   else if(muteOn(MUTE_SQUELCH)) snprintf(buf, sizeof(buf), "%d/sq", volume);
   else snprintf(buf, sizeof(buf), "%d", volume);
   infoRow(2, VI_VOL11, "Vol", buf);
-  if(muteOn(MUTE_MAIN)) muteCross(6, 25 + 2 * 15, 11);
+  if(muted) muteCross(6, 25 + 2 * 15, 11);
 
   if(!agcNdx && !agcIdx) strcpy(buf, "On");
   else snprintf(buf, sizeof(buf), "Att %d", agcNdx);
@@ -432,7 +433,7 @@ void v3sTabBar()
 
     // The Volume tab carries the state: mute, or the level while the knob sets it
     bool digital = ft8GetDigitalMode() != FT8_DIG_OFF;
-    bool muted = muteOn(MUTE_MAIN) || (digital && ft8IsSpeakerMuted());
+    bool muted = muteOn(MUTE_MAIN) || ft8IsSpeakerMuted();
     bool setting = currentCmd == CMD_VOLUME;
     int level = digital ? ft8GetAdcVolume() : volume;
     char text[12];

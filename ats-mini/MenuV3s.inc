@@ -278,9 +278,11 @@ static void v3sSnapshotRestore()
   bands[v3sSnap.bandIdx].bandMode = v3sSnap.mode;
   selectBand(v3sSnap.bandIdx);
   if(v3sSnap.bfo) updateBFO(v3sSnap.bfo);
+  // Only undo a mute the preview caused (a digital mode): one set from the web stays
+  bool modeMoved = ft8GetDigitalMode() != v3sSnap.digital;
   ft8SetDigitalMode(v3sSnap.digital);
   uiLayoutIdx = v3sSnap.uiLayout;
-  ft8SetSpeakerMuted(v3sSnap.speakerMuted);
+  if(modeMoved) ft8SetSpeakerMuted(v3sSnap.speakerMuted);
   ft8ApplyAudio();
 }
 

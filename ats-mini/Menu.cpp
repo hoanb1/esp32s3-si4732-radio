@@ -601,9 +601,15 @@ void doVolume(int16_t enc)
 static void clickVolume(bool shortPress)
 {
   if(!shortPress) currentCmd = CMD_NONE;
+#if defined(BOARD_V3S)
+  // One mute, shared with the web page: the speaker only, so decoders and web audio go on
+  else if(muteOn(MUTE_MAIN)) muteOn(MUTE_MAIN, false);
+  else ft8ToggleSpeakerMute();
+#else
   // In FT8/FT4 only the speaker is switched, the decoder keeps its audio
   else if(isDigitalMode()) ft8ToggleSpeakerMute();
   else muteOn(MUTE_MAIN, !muteOn(MUTE_MAIN));
+#endif
 }
 
 static void clickSquelch(bool shortPress)
