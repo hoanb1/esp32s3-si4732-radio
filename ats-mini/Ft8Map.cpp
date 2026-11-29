@@ -1,6 +1,7 @@
 #include "Ft8Map.h"
 #include "Common.h"
 #include "Draw.h"
+#include "Themes.h"
 #include "Ft8Tx.h"
 #include "Ft8MapBits.h"
 #ifdef BOARD_V3S
@@ -15,23 +16,37 @@
 #endif
 #define MAP_KEEP_MS  (15UL * 60000UL)   // a station leaves the map this long after it was last heard
 
-// RGB565; the values also survive the classic board's RGB332 sprite
-#define MRGB(r, g, b) ((uint16_t)((((r) & 0xF8) << 8) | (((g) & 0xFC) << 3) | ((b) >> 3)))
-static const uint16_t MAP_PIXEL[4] = {
-  MRGB(0, 0, 0),         // sea
-  MRGB(36, 73, 85),      // land
-  MRGB(73, 146, 170),    // coast
-  MRGB(73, 109, 85),     // border
-};
-static const uint16_t MAP_WHITE = MRGB(255, 255, 255);
-static const uint16_t MAP_HOME  = MRGB(0, 219, 255);
-static const uint16_t MAP_PATH  = MRGB(182, 182, 85);
-static const uint16_t MAP_OLD   = MRGB(146, 146, 170);
-// Strong (>= -5 dB), medium (>= -15 dB), weak; heard under 5 minutes ago / under 10 minutes ago
-static const uint16_t MAP_SNR[2][3] = {
-  { MRGB(36, 255, 0),  MRGB(255, 219, 0),  MRGB(255, 73, 0) },
-  { MRGB(36, 146, 0),  MRGB(146, 109, 0),  MRGB(146, 36, 0) },
-};
+// Colours come from the current theme only
+#ifdef BOARD_V3S
+#define MAP_SEA    V3C_BG
+#define MAP_LAND   V3C_BAR_BG
+#define MAP_COAST  V3C_TICK
+#define MAP_BORDER V3C_LINE
+#define MAP_TEXT   V3C_TEXT
+#define MAP_HOME   V3C_ACCENT2
+#define MAP_PATH   V3C_ACCENT
+#define MAP_OLD    V3C_MUTED
+#define MAP_GOOD   V3C_GOOD
+#define MAP_MEDIUM V3C_WARN
+#define MAP_WEAK   V3C_BAD
+#else
+#define MAP_SEA    TH.bg
+#define MAP_LAND   TH.smeter_bar_empty
+#define MAP_COAST  TH.text_muted
+#define MAP_BORDER TH.box_border
+#define MAP_TEXT   TH.text
+#define MAP_HOME   TH.scan_snr
+#define MAP_PATH   TH.scale_line
+#define MAP_OLD    TH.text_muted
+#define MAP_GOOD   TH.smeter_bar
+#define MAP_MEDIUM TH.batt_icon
+#define MAP_WEAK   TH.text_warn
+#endif
+
+// Half way to the background, for stations heard some minutes ago
+static uint16_t mapDim(uint16_t color) {
+  return ((color & 0xF7DE) >> 1) + ((MAP_SEA & 0xF7DE) >> 1);
+}
 
 struct MapStation {
   char call[12];
@@ -133,9 +148,10 @@ static int mapY(float lat, int y0) {
 }
 
 static void drawLand(int y0, float centerLon) {
+  const uint16_t pixel[4] = { MAP_SEA, MAP_LAND, MAP_COAST, MAP_BORDER };
   // Source column shown at screen x = 0
   int shift = ((int)lroundf(centerLon * (FT8MAP_W / 360.0f)) % FT8MAP_W + FT8MAP_W) % FT8MAP_W;
-  spr.fillRect(0, y0, FT8MAP_W, FT8MAP_H, MAP_PIXEL[0]);
+  spr.fillRect(0, y0, FT8MAP_W, FT8MAP_H, MAP_SEA);
   for (int y = 0; y < FT8MAP_H; y++) {
 #ifndef BOARD_V3S
     int yb = y0 + y - sprBandY;
@@ -151,7 +167,7 @@ static void drawLand(int y0, float centerLon) {
         v = (pgm_read_byte(row + (sx >> 2)) >> ((sx & 3) * 2)) & 3;
       }
       if (v != last || x == FT8MAP_W) {
-        if (last) spr.drawFastHLine(start, y0 + y, x - start, MAP_PIXEL[last]);
+        if (last) spr.drawFastHLine(start, y0 + y, x - start, pixel[last]);
         start = x;
         last = v;
       }
@@ -190,13 +206,13 @@ static void mapLabel(int x, int y, const char *text, uint16_t color, bool right 
 #ifdef BOARD_V3S
   int w = v3sTextWidth(text, VF_10B) + 6;
   if (right) x -= w;
-  spr.fillRect(x, y, w, 13, MAP_PIXEL[0]);
+  spr.fillRect(x, y, w, 13, MAP_SEA);
   v3sText(x + 3, y + 10, text, VF_10B, color);
 #else
   spr.setTextDatum(TL_DATUM);
   int w = spr.textWidth(text, 1) + 4;
   if (right) x -= w;
-  spr.fillRect(x, y, w, 11, MAP_PIXEL[0]);
+  spr.fillRect(x, y, w, 11, MAP_SEA);
   spr.setTextColor(color);
   spr.drawString(text, x + 2, y + 2, 1);
 #endif
@@ -227,8 +243,9 @@ void ft8MapDraw(int y0) {
     const MapStation &s = stations[i];
     uint32_t age = now - s.heardMs;
     int level = s.snr >= -5 ? 0 : s.snr >= -15 ? 1 : 2;
-    uint16_t color = age < MAP_KEEP_MS / 3 ? MAP_SNR[0][level]
-                   : age < MAP_KEEP_MS * 2 / 3 ? MAP_SNR[1][level] : MAP_OLD;
+    uint16_t color = level == 0 ? MAP_GOOD : level == 1 ? MAP_MEDIUM : MAP_WEAK;
+    if (age >= MAP_KEEP_MS * 2 / 3) color = MAP_OLD;
+    else if (age >= MAP_KEEP_MS / 3) color = mapDim(color);
     int x = mapX(s.lon, centerLon), y = mapY(s.lat, y0);
     spr.fillRect(x - 2, y - 1, 5, 3, color);   // a round 5 px dot
     spr.fillRect(x - 1, y - 2, 3, 5, color);
@@ -238,24 +255,24 @@ void ft8MapDraw(int y0) {
     int x = mapX(homeLon, centerLon), y = mapY(homeLat, y0);
     spr.fillTriangle(x - 5, y, x, y - 5, x + 5, y, MAP_HOME);
     spr.fillTriangle(x - 5, y, x, y + 5, x + 5, y, MAP_HOME);
-    spr.fillRect(x - 1, y - 1, 3, 3, MAP_PIXEL[0]);
+    spr.fillRect(x - 1, y - 1, 3, 3, MAP_SEA);
   }
 
   char text[40];
   if (latest >= 0) {
     const MapStation &s = stations[latest];
     int x = mapX(s.lon, centerLon), y = mapY(s.lat, y0);
-    spr.drawCircle(x, y, 5, MAP_WHITE);
+    spr.drawCircle(x, y, 5, MAP_TEXT);
     snprintf(text, sizeof(text), "%s %+d", s.call, s.snr);
     // The label goes right of the dot, or left of it near the right edge, and stays inside the map
     bool left = x > FT8MAP_W - 90;
-    mapLabel(left ? x - 8 : x + 8, constrain(y - 6, y0, y0 + FT8MAP_H - 27), text, MAP_WHITE, left);
+    mapLabel(left ? x - 8 : x + 8, constrain(y - 6, y0, y0 + FT8MAP_H - 27), text, MAP_TEXT, left);
     if (hasHome) {
       snprintf(text, sizeof(text), "%d km", distanceKm(homeLat, homeLon, s.lat, s.lon));
       mapLabel(FT8MAP_W - 1, y0 + FT8MAP_H - 13, text, MAP_PATH, true);
     }
   }
   snprintf(text, sizeof(text), "%u stations / 15 min", stationCount);
-  mapLabel(1, y0 + FT8MAP_H - 13, text, MAP_WHITE);
+  mapLabel(1, y0 + FT8MAP_H - 13, text, MAP_TEXT);
   if (!hasHome) mapLabel(1, y0 + 1, "Set your grid in Station", MAP_HOME);
 }
