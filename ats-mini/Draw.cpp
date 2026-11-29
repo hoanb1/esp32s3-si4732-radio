@@ -450,10 +450,8 @@ void drawFrequency(uint32_t freq, int x, int y, int ux, int uy, uint8_t hl)
 
     if(isSSB())
     {
-      // Small Hz digits, the 1 Hz one only when it is in use
-      bool ones = hz % 10 || hl < 2;
-      if(ones) snprintf(text, sizeof(text), "%s%03lu", mhz ? "" : ".", (unsigned long)(hz % 1000));
-      else snprintf(text, sizeof(text), "%s%02lu", mhz ? "" : ".", (unsigned long)(hz % 1000 / 10));
+      // Small Hz digits, always three so nothing moves
+      snprintf(text, sizeof(text), "%s%03lu", mhz ? "" : ".", (unsigned long)(hz % 1000));
       spr.setTextDatum(ML_DATUM);
       spr.drawString(text, (mhz ? 8 : 4) + x, 17 + y, 4);
       // Without the dot the small digits start further left

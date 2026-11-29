@@ -164,6 +164,7 @@ input[type=range]{accent-color:var(--accent);cursor:pointer;flex:1;min-width:80p
 .freq .ar:hover{background:var(--btn);color:var(--red);opacity:1}
 .freq .dc:hover .ar,.freq .dc:focus-within .ar{opacity:1}
 .freq .dc.off .ar{visibility:hidden}
+.freq .blank{visibility:hidden}
 @media(hover:none),(pointer:coarse),(max-width:600px){.freq .dc{min-width:32px}.freq .ar{opacity:1;height:32px;line-height:32px;font-size:.75rem}.freq .dc.sm{min-width:24px}}
 @media(max-width:380px){.freq{--dh:48px;gap:4px}.freq .dc{min-width:28px}.freq .dc.sm{min-width:22px}#unitDisplay{font-size:1rem;padding:2px 3px}}
 #freqEdit{font-size:calc(var(--dh)*.7);font-weight:900;width:7.5ch;padding:0 6px;background:var(--inset);color:var(--freq);border:2px solid var(--freq);border-radius:8px;line-height:1.3}
@@ -1024,22 +1025,27 @@ function freqText(hz, modeId, mhz) {
   return big + (mhz ? ' ' : '.') + (hz % 10 ? sub : sub.slice(0, 2));
 }
 const unitName = mhz => mhz ? 'MHz' : 'kHz';
-// Digits are updated in place, so hover and keyboard focus survive a step
+// Digits are updated in place, so hover and keyboard focus survive a step.
+// The cells come from the band's widest value (Hz included outside FM) and unused ones stay
+// blank, so the number never changes size or moves while tuning
 function drawDigits(hz, modeId, mhz) {
-  const sig = `${hz}|${modeId}|${mhz}`;
+  const isFm = modeId === 0, ssb = modeId === 1 || modeId === 2;
+  const max = Number(curStatus.band_max || 0) * (isFm ? 1e4 : 1e3);
+  const sig = `${hz}|${modeId}|${mhz}|${max}`;
   if (sig === freqDigitsSig) return;
   freqDigitsSig = sig;
-  const isFm = modeId === 0, ssb = modeId === 1 || modeId === 2;
-  const txt = freqText(hz, modeId, mhz);
-  const lowest = isFm ? (mhz ? 1e4 : 1e3) : !ssb ? 1e3 : hz % 10 ? 1 : 10;   // value of the last digit
-  const box = $('freqDisplay'), shape = txt.replace(/\d/g, '0');
-  const tail = ssb ? shape.lastIndexOf(mhz ? ' ' : '.') : -1;   // the Hz, in smaller type
+  // Non-FM texts are laid out as SSB with all three Hz digits
+  const full = v => isFm ? freqText(v, 0, mhz)
+    : `${freqText(v, 3, mhz)}${mhz ? ' ' : '.'}${String(v % 1000).padStart(3, '0')}`;
+  const txt = full(hz), widest = full(Math.max(max, hz));
+  const box = $('freqDisplay'), shape = widest.replace(/\d/g, '0');
+  const tail = isFm ? shape.length : shape.length - 4;   // separator and the Hz, in smaller type
   const key = `${shape}|${tail}`;
   if (box.dataset.shape !== key) {
     box.dataset.shape = key;
     box.textContent = '';
     for (let i = 0; i < shape.length; i++) {
-      const small = tail >= 0 && i >= tail ? ' sm' : '';
+      const small = i >= tail ? ' sm' : '';
       if (shape[i] !== '0') { const p = document.createElement('span'); p.className = (shape[i] === ' ' ? 'fgap' : 'fdot') + small; p.textContent = shape[i]; box.append(p); continue; }
       const c = document.createElement('span');
       c.className = 'dc' + small;
@@ -1047,19 +1053,26 @@ function drawDigits(hz, modeId, mhz) {
       box.append(c);
     }
   }
+  // Right-align the value in the cells; AM has no Hz, so its three cells stay blank
+  const shown = txt.replace(/\D/g, '');
   const cells = box.querySelectorAll('.dc');
-  const digits = txt.replace(/\D/g, '');
-  for (let n = 0; n < digits.length; n++) {
-    const place = lowest * Math.pow(10, digits.length - 1 - n);
+  const pad = cells.length - shown.length;
+  const noHz = !isFm && !ssb;
+  for (const el of box.querySelectorAll('.sm')) el.classList.toggle('blank', noHz);
+  const base = isFm ? (mhz ? 1e4 : 1e3) : 1;   // value of the last cell
+  for (let n = 0; n < cells.length; n++) {
+    const place = base * Math.pow(10, cells.length - 1 - n);
     const c = cells[n], dg = c.children[1];
-    // FM tunes in 10 kHz, AM in 1 kHz, SSB/CW/FT8 down to 10 Hz
-    const off = (isFm && place < 10000) || (!isFm && !ssb && place < 1000);
+    const digit = n < pad || (noHz && place < 1000) ? '' : shown[n - pad];
+    c.classList.toggle('blank', !digit);
+    // FM tunes in 10 kHz, AM in 1 kHz, SSB/CW/FT8 down to 1 Hz
+    const off = !digit || (isFm && place < 10000);
     c.classList.toggle('off', off);
     c.dataset.hz = place;
-    setDigit(dg, digits[n]);
+    setDigit(dg, digit);
     dg.tabIndex = off ? -1 : 0;
     const name = place >= 1e6 ? `${place / 1e6} MHz` : place >= 1000 ? `${place / 1000} kHz` : `${place} Hz`;
-    dg.setAttribute('aria-label', `${digits[n]}, ${name} digit`);
+    dg.setAttribute('aria-label', `${digit}, ${name} digit`);
     c.children[0].setAttribute('aria-label', `Up ${name}`);
     c.children[2].setAttribute('aria-label', `Down ${name}`);
   }
