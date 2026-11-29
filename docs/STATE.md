@@ -16,12 +16,12 @@ Si5351 outputs: CLK0 = optional 32768 Hz reference for the SI4732, CLK2 = transm
 Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3 webui/build_webui.py`.
 
 ## Board status
-- **V3S:** needs the wire SI4732 `LOUT` to `IO11` (`docs/source/mods.md`). 2.34 (local build of `3ad4d71`) was tested for Wi-Fi update, kept settings, bands, sleep/wake, an FT8 test recording, web audio and waterfall, and the remote listen-only guard. For 2.35, a local build of `ff0eaa7` was installed over Wi-Fi: it runs, and one web click opens the menu on the radio and FT8 screens. Published CI binaries were not flashed.
+- **V3S:** needs the wire SI4732 `LOUT` to `IO11` (`docs/source/mods.md`). 2.34 (local build of `3ad4d71`) was tested for Wi-Fi update, kept settings, bands, sleep/wake, an FT8 test recording, web audio and waterfall, and the remote listen-only guard. For 2.35, a local build of `ff0eaa7` was tested: it runs, and one web click opens the menu on the radio and FT8 screens. The published CI binary (`e8cf3a1`) was then installed over Wi-Fi from that 2.34-numbered build: confirmed in slot `app0`, the compared settings unchanged, web page served, no audio overruns after about 50 s.
 - **Classic:** builds but 2.34 and 2.35 were not flashed or run on hardware, including transmit and the new web page. The board in use was left untouched.
 - **Web access:** no login by default. Requests with proxy or Cloudflare tunnel headers are listen-only; the public view still shows callsign and grid.
 
 ## Not verified
-- v2.35 release zips were downloaded and checked (SHA-256 against GitHub digests, image checksums, merged offsets, partition tables), but not flashed.
+- v2.35 release zips were downloaded and checked (SHA-256 against GitHub digests, image checksums, merged offsets, partition tables). Only the V3S app image was flashed; the merged files and the classic build were not.
 - 2.35: physical encoder and the new tab bar, LCD screens by eye, serial click; classic UI on hardware.
 - 2.35 web page: per-digit tuning, seek, memory save, Calibration and Auto Cal, update from the new button, Wi-Fi editor, map with stations, web audio by ear. Remote blocking was tried only through a local proxy.
 - Seen on the V3S during 2.35 tests, cause unknown: battery reading fell from 3.83 V to 3.33 V; `lcd_view` changed from 2 to 0 after a reboot.
