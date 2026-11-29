@@ -4,6 +4,7 @@
 #include "Menu.h"
 #include "Draw.h"
 #include "FreqFont.h"
+#include "FreqUnit.h"
 #include "Storage.h"
 #include "V3sUi.h"
 #include "Layout-FT8.h"
@@ -221,58 +222,86 @@ void v3sInfoPanel()
 // hl: digit selected by the encoder (see getFreqInputPos), top bit: digit selector on, 100: none
 void v3sFrequency(uint8_t hl)
 {
-  const int right = 250;
-  char text[16];
-  int decimals;
+  const int right = 250, left = 84, sp = 11;  // sp: pitch of the small digits
+  char text[16], tail[8] = "";
+  bool fm = currentMode == FM, mhz = freqUnitMhz();
+  bool selectOn = hl & 0x80;
+  hl &= 0x7F;
 
-  if(currentMode == FM)
+  // Big digits: "7.906" MHz or "7 906" kHz. SSB adds the Hz as small digits
+  uint32_t hz = fm ? currentFrequency * 10000UL
+    : (uint32_t)currentFrequency * 1000 + (isSSB() ? currentBFO : 0);
+  freqUnitFormat(text, sizeof(text), hz, fm, mhz);
+  if(!fm && isSSB())
   {
-    snprintf(text, sizeof(text), "%u.%02u", currentFrequency / 100, currentFrequency % 100);
-    decimals = 2;
+    // The 1 Hz digit only when it is in use
+    if(hz % 10 || hl < 2) snprintf(tail, sizeof(tail), "%03lu", (unsigned long)(hz % 1000));
+    else snprintf(tail, sizeof(tail), "%02lu", (unsigned long)(hz % 1000 / 10));
   }
-  else
-  {
-    uint32_t hz = (uint32_t)currentFrequency * 1000 + (isSSB() ? currentBFO : 0);
-    snprintf(text, sizeof(text), "%lu.%03lu", (unsigned long)(hz / 1000), (unsigned long)(hz % 1000));
-    decimals = 3;
-  }
+  int small = strlen(tail);
+  // Space before the small digits, wider in kHz where it holds the decimal dot
+  int tailW = small ? small * sp + (mhz ? 5 : 8) : 0;
 
-  // The digit size for this many digits: pitch 37 px (4 digits) down to 19 px (8)
+  // The largest digits that fit between the info panel and the unit
   static const FreqDigits *const sizes[] = { &freqDigits37, &freqDigits31, &freqDigits25, &freqDigits21, &freqDigits19 };
-  int n = strlen(text) - 1;
-  const FreqDigits &set = *sizes[constrain(n - 4, 0, 4)];
-  int w = set.w, h = set.h, pitch = w + 2, dotW = pitch * 7 / 20;
+  const FreqDigits *set = sizes[0];
+  for(int i = 0 ; i < ITEM_COUNT(sizes) ; i++)
+  {
+    set = sizes[i];
+    int width = tailW;
+    for(const char *c = text ; *c ; c++)
+      width += *c == '.' ? (set->w + 2) * 7 / 20 : *c == ' ' ? set->h / 7 : set->w + 2;
+    if(width <= right - left) break;
+  }
+  int w = set->w, h = set->h, pitch = w + 2, dotW = pitch * 7 / 20, gapW = h / 7;
   int y = 67 - h / 2;
 
-  // Digit places count from the right
-  auto digitX = [&](int place) { return right - w - place * pitch - (place >= decimals ? dotW : 0); };
+  // Left edge and width of every digit shown, from the right
+  int px[16], pw[16], count = 0;
+  for(int i = small - 1 ; i >= 0 ; i--, count++)
+  {
+    px[count] = right - (count + 1) * sp;
+    pw[count] = sp - 1;
+    char c[2] = { tail[i], 0 };
+    v3sText(px[count] + sp / 2, y + h, c, VF_17X, V3C_AMBER, V3_CENTER);
+  }
+  if(small && !mhz)
+    spr.fillRoundRect(right - small * sp - 6, y + h - 4, 4, 4, 1, V3C_AMBER);
 
-  for(int i = strlen(text) - 1, place = 0 ; i >= 0 ; i--)
+  int edge = right - tailW;  // Right edge of the next big digit
+  for(int i = strlen(text) - 1 ; i >= 0 ; i--)
   {
     if(text[i] == '.')
     {
       int dot = h / 8 + 1;
-      int gapL = digitX(decimals) + w, gapR = digitX(decimals - 1);
-      spr.fillRoundRect((gapL + gapR - dot + 1) / 2, y + h - dot, dot, dot, 1, V3C_AMBER);
+      spr.fillRoundRect(edge + 1 - (dotW + 2 + dot) / 2, y + h - dot, dot, dot, 1, V3C_AMBER);
+      edge -= dotW;
     }
+    else if(text[i] == ' ')
+      edge -= gapW;
     else
     {
-      drawFreqDigit(digitX(place), y, set, text[i], V3C_AMBER);
-      place++;
+      px[count] = edge - w;
+      pw[count] = w;
+      drawFreqDigit(px[count++], y, *set, text[i], V3C_AMBER);
+      edge -= pitch;
     }
   }
 
-  v3sText(258, 91, currentMode == FM ? "MHz" : "kHz", VF_15X, V3C_AMBER);
+  v3sText(258, 91, mhz ? "MHz" : "kHz", VF_15X, V3C_AMBER);
 
   // Underline of the selected digit; odd positions (steps of 5) cover two digits
-  bool selectOn = hl & 0x80;
-  hl &= 0x7F;
-  if(hl < (currentMode == FM ? 9 : 15))
+  if(hl < (fm ? 9 : 15))
   {
-    int place = hl / 2;
-    int x0 = digitX(place + (hl & 1));
-    int x1 = digitX(place) + w;
-    if(x0 < 84) x0 = 84;
+    // Places count from 10 kHz on FM and from 1 Hz elsewhere: take off the ones not shown
+    int lowest = fm ? (mhz ? 0 : -1) : small ? 3 - small : 3;
+    int low = hl / 2 - lowest, high = low + (hl & 1);
+    if(low < 0) return;
+    // Positions past the leftmost digit are its leading zeros
+    auto digitX = [&](int d) { return d < count ? px[d] : px[count - 1] - (d - count + 1) * pitch; };
+    int x0 = digitX(high);
+    int x1 = digitX(low) + (low < count ? pw[low] : w);
+    if(x0 < left) x0 = left;
     spr.fillRect(x0, y + h + 2, x1 - x0, 3, selectOn ? V3C_RED : V3C_LIME);
   }
 }
@@ -296,9 +325,10 @@ void v3sDial(uint32_t freq)
     if(major)
     {
       char label[12];
-      if(currentMode == FM) snprintf(label, sizeof(label), "%ld.%ld", (long)(unit / 10), (long)(unit % 10));
-      else if(unit >= 100) snprintf(label, sizeof(label), "%ld.%02ld", (long)(unit / 100), (long)(unit % 100));
-      else snprintf(label, sizeof(label), "%ld", (long)(unit * 10));
+      // A scale unit is 100 kHz on FM and 10 kHz elsewhere
+      if(!freqUnitMhz()) snprintf(label, sizeof(label), "%ld", (long)(unit * (currentMode == FM ? 100 : 10)));
+      else if(currentMode == FM) snprintf(label, sizeof(label), "%ld.%ld", (long)(unit / 10), (long)(unit % 10));
+      else snprintf(label, sizeof(label), "%ld.%02ld", (long)(unit / 100), (long)(unit % 100));
       bool centre = x > 152 && x < 168;
       if(x > 12 && x < 308)
         v3sText(x, 143, label, centre ? VF_105X : VF_105B, centre ? V3C_TEXT : V3C_MUTED, V3_CENTER);

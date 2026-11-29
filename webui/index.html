@@ -127,7 +127,9 @@ input[type=range]{accent-color:var(--accent);cursor:pointer;flex:1;min-width:80p
 .pill.on{color:var(--green);border-color:var(--green)}
 .freq{display:flex;align-items:center;justify-content:center;gap:var(--s2);cursor:text;--dh:clamp(52px,9vw,120px)}
 .freq b{display:inline-flex;align-items:center;color:var(--freq);line-height:1;gap:clamp(1px,.5vw,6px)}
-.freq>span{font-size:1.3rem;color:var(--freq);font-weight:800;align-self:center}
+#unitDisplay{font-size:1.2rem;color:var(--freq);font-weight:800;align-self:center;background:none;border:1px solid var(--border);border-radius:6px;padding:2px 6px;min-height:36px;cursor:pointer;flex:none}
+#unitDisplay:hover,#unitDisplay:focus-visible{background:var(--btn);border-color:var(--freq)}
+#unitDisplay::after{content:' ⇄';font-size:.75em;color:var(--accent)}
 .freq .dc{display:inline-flex;flex-direction:column;align-items:center;user-select:none;-webkit-user-select:none}
 .freq .dg{display:block;border-radius:6px;height:var(--dh);width:calc(var(--dh)*.6)}
 .freq .dg svg{display:block;width:100%;height:100%;fill:currentColor}
@@ -135,11 +137,16 @@ input[type=range]{accent-color:var(--accent);cursor:pointer;flex:1;min-width:80p
 .fdot{align-self:center;width:calc(var(--dh)*.11);height:var(--dh);position:relative;font-size:0}
 .fdot::after{content:'';position:absolute;left:0;bottom:calc(var(--dh)*.03);width:100%;aspect-ratio:1;border-radius:50%;background:var(--freq)}
 .freq .dc:not(.off):hover .dg,.freq .dg:focus-visible{background:rgba(255,84,54,.18);color:var(--red);outline:none}
+.freq .dc.sm{margin-top:calc(var(--dh)*.34)}
+.freq .dc.sm .dg{height:calc(var(--dh)*.66);width:calc(var(--dh)*.4)}
+.fgap{width:calc(var(--dh)*.14);font-size:0}.fgap.sm{width:calc(var(--dh)*.1)}
+.fdot.sm{width:calc(var(--dh)*.08);top:calc(var(--dh)*.01)}
 .freq .ar{display:block;width:100%;height:17px;min-height:0;padding:0;border:0;border-radius:4px;background:none;color:var(--accent);font-size:.62rem;line-height:17px;opacity:.55;touch-action:manipulation}
 .freq .ar:hover{background:var(--btn);color:var(--red);opacity:1}
 .freq .dc:hover .ar,.freq .dc:focus-within .ar{opacity:1}
 .freq .dc.off .ar{visibility:hidden}
-@media(hover:none),(pointer:coarse),(max-width:600px){.freq .dc{min-width:32px}.freq .ar{opacity:1;height:32px;line-height:32px;font-size:.75rem}}
+@media(hover:none),(pointer:coarse),(max-width:600px){.freq .dc{min-width:32px}.freq .ar{opacity:1;height:32px;line-height:32px;font-size:.75rem}.freq .dc.sm{min-width:24px}}
+@media(max-width:380px){.freq{--dh:48px;gap:4px}.freq .dc{min-width:28px}.freq .dc.sm{min-width:22px}#unitDisplay{font-size:1rem;padding:2px 3px}}
 #freqEdit{font-size:calc(var(--dh)*.7);font-weight:900;width:7.5ch;padding:0 6px;background:var(--inset);color:var(--freq);border:2px solid var(--freq);border-radius:8px;line-height:1.3}
 .stline{display:flex;justify-content:center;align-items:center;gap:var(--s1) var(--s2);flex-wrap:wrap;text-align:center}
 .stline .ic{color:var(--accent)}
@@ -362,8 +369,8 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
           <span class="mono">RSSI <b id="rssiVal">0</b> dBµV · SNR <b id="snrVal">0</b> dB</span>
           <span class="pill" id="stereoPill">MONO</span>
         </div>
-        <div class="freq mono" id="freqBox" title="Click the number to type a frequency (kHz or MHz) · ▲ ▼ or mouse wheel step a digit">
-          <b id="freqDisplay">---</b><input id="freqEdit" class="mono hidden" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="7074"><span id="unitDisplay">kHz</span>
+        <div class="freq mono" id="freqBox" title="Click the number to type a frequency (7.074, 7074k, 7.074M) · ▲ ▼ or mouse wheel step a digit">
+          <b id="freqDisplay">---</b><input id="freqEdit" class="mono hidden" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="7074"><button type="button" id="unitDisplay" title="Switch between kHz and MHz">kHz</button>
         </div>
         <div class="stline"><svg class="ic" aria-hidden="true"><use href="#i-antenna"/></svg><b id="stationDisplay">---</b> <span id="rdsTextDisplay" class="muted sm"></span>
           <span class="chip mono">BFO <b id="bfoChip">0 Hz</b></span><button class="chip mono" id="calBtn" onclick="openCalHelp()" title="What is this?"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Offset <b id="calChip">0 Hz</b></button></div>
@@ -953,45 +960,60 @@ let stepTarget = null, stepSent = null, stepTimer = 0, stepBusy = false, stepHol
 function renderFreq(d) {
   if (freqEditing) return;
   if (stepTarget !== null) {   // optimistic value stays until the radio reports it, or gives up
-    const shown = Math.round(parseFloat(d.freq_khz) * (d.mode_id === 0 ? 1e6 : 1e3));
-    if (stepBusy || stepTimer || (shown !== stepTarget && Date.now() < stepHold)) return;
+    if (stepBusy || stepTimer || (statusHz(d) !== stepTarget && Date.now() < stepHold)) return;
     stepTarget = null;
   }
-  drawDigits(String(d.freq_khz), d.mode_id);
+  drawDigits(statusHz(d), d.mode_id, !!d.mhz);
 }
+// freq_khz is in MHz in FM
+function statusHz(d) { return Math.round(parseFloat(d.freq_khz) * (d.mode_id === 0 ? 1e6 : 1e3)); }
+// Thousands set apart: 7906 -> 7 906 (medium wave stays 1071)
+const khzText = khz => khz >= 1800 ? `${Math.floor(khz / 1000)} ${String(khz % 1000).padStart(3, '0')}` : String(khz);
+// 7.906 01 MHz or 7 906.01 kHz (SSB, with the Hz), 7.906 MHz or 7 906 kHz (AM); FM 96.00 MHz or 96 000 kHz
+function freqText(hz, modeId, mhz) {
+  if (modeId === 0) return mhz ? (hz / 1e6).toFixed(2) : khzText(Math.round(hz / 1e3));
+  const khz = Math.floor(hz / 1e3), big = mhz ? (khz / 1e3).toFixed(3) : khzText(khz);
+  if (modeId === 3) return big;
+  const sub = String(hz % 1000).padStart(3, '0');   // the 1 Hz digit only when it is in use
+  return big + (mhz ? ' ' : '.') + (hz % 10 ? sub : sub.slice(0, 2));
+}
+const unitName = mhz => mhz ? 'MHz' : 'kHz';
 // Digits are updated in place, so hover and keyboard focus survive a step
-function drawDigits(txt, modeId) {
-  const sig = `${txt}|${modeId}`;
+function drawDigits(hz, modeId, mhz) {
+  const sig = `${hz}|${modeId}|${mhz}`;
   if (sig === freqDigitsSig) return;
   freqDigitsSig = sig;
-  const dot = txt.indexOf('.'), isFm = modeId === 0, ssb = modeId === 1 || modeId === 2;
-  const unitHz = isFm ? 1e6 : 1e3;   // value of the digit just left of the dot
+  const isFm = modeId === 0, ssb = modeId === 1 || modeId === 2;
+  const txt = freqText(hz, modeId, mhz);
+  const lowest = isFm ? (mhz ? 1e4 : 1e3) : !ssb ? 1e3 : hz % 10 ? 1 : 10;   // value of the last digit
   const box = $('freqDisplay'), shape = txt.replace(/\d/g, '0');
-  if (box.dataset.shape !== shape) {
-    box.dataset.shape = shape;
+  const tail = ssb ? shape.lastIndexOf(mhz ? ' ' : '.') : -1;   // the Hz, in smaller type
+  const key = `${shape}|${tail}`;
+  if (box.dataset.shape !== key) {
+    box.dataset.shape = key;
     box.textContent = '';
-    for (const ch of shape) {
-      if (ch !== '0') { const p = document.createElement('span'); p.className = 'fdot'; p.textContent = ch; box.append(p); continue; }
+    for (let i = 0; i < shape.length; i++) {
+      const small = tail >= 0 && i >= tail ? ' sm' : '';
+      if (shape[i] !== '0') { const p = document.createElement('span'); p.className = (shape[i] === ' ' ? 'fgap' : 'fdot') + small; p.textContent = shape[i]; box.append(p); continue; }
       const c = document.createElement('span');
-      c.className = 'dc';
+      c.className = 'dc' + small;
       c.innerHTML = '<button type="button" class="ar" data-dir="1" tabindex="-1">▲</button><span class="dg"></span><button type="button" class="ar" data-dir="-1" tabindex="-1">▼</button>';
       box.append(c);
     }
   }
   const cells = box.querySelectorAll('.dc');
-  for (let i = 0, n = 0; i < txt.length; i++) {
-    if (shape[i] !== '0') continue;
-    const pos = dot < 0 ? txt.length - 1 - i : (i < dot ? dot - 1 - i : -(i - dot));
-    const place = Math.round(unitHz * Math.pow(10, pos));
-    const c = cells[n++], dg = c.children[1];
+  const digits = txt.replace(/\D/g, '');
+  for (let n = 0; n < digits.length; n++) {
+    const place = lowest * Math.pow(10, digits.length - 1 - n);
+    const c = cells[n], dg = c.children[1];
     // FM tunes in 10 kHz, AM in 1 kHz, SSB/CW/FT8 down to 10 Hz
     const off = (isFm && place < 10000) || (!isFm && !ssb && place < 1000);
     c.classList.toggle('off', off);
     c.dataset.hz = place;
-    setDigit(dg, txt[i]);
+    setDigit(dg, digits[n]);
     dg.tabIndex = off ? -1 : 0;
     const name = place >= 1e6 ? `${place / 1e6} MHz` : place >= 1000 ? `${place / 1000} kHz` : `${place} Hz`;
-    dg.setAttribute('aria-label', `${txt[i]}, ${name} digit`);
+    dg.setAttribute('aria-label', `${digits[n]}, ${name} digit`);
     c.children[0].setAttribute('aria-label', `Up ${name}`);
     c.children[2].setAttribute('aria-label', `Down ${name}`);
   }
@@ -1001,14 +1023,14 @@ function drawDigits(txt, modeId) {
 function digitStep(c, dir) {
   const d = curStatus;
   if (!c || c.classList.contains('off') || d.mode_id === undefined) return;
-  const isFm = d.mode_id === 0, shownUnit = isFm ? 1e6 : 1e3;
+  const isFm = d.mode_id === 0;
   const rawUnit = isFm ? 1e4 : 1e3;   // band limits come in 10 kHz (FM) or kHz
-  let hz = stepTarget !== null ? stepTarget : Math.round(parseFloat(d.freq_khz) * shownUnit);
+  let hz = stepTarget !== null ? stepTarget : statusHz(d);
   hz += dir * Number(c.dataset.hz);
   if (d.band_min) hz = Math.max(hz, d.band_min * rawUnit);
   if (d.band_max) hz = Math.min(hz, d.band_max * rawUnit);
   stepTarget = hz;
-  drawDigits((hz / shownUnit).toFixed(2), d.mode_id);
+  drawDigits(hz, d.mode_id, !!d.mhz);
   if (!stepTimer && !stepBusy) stepTimer = setTimeout(sendStep, 80);
 }
 async function sendStep() {
@@ -1043,6 +1065,7 @@ $('freqDisplay').addEventListener('keydown', ev => {
 $('freqBox').addEventListener('click', ev => {
   const ar = ev.target.closest('.ar');
   if (ar) digitStep(ar.parentNode, Number(ar.dataset.dir));
+  else if (ev.target.id === 'unitDisplay') sendCtrl('freq_unit', { val: curStatus.mhz ? 'khz' : 'mhz' });
   else if (ev.target.id !== 'freqEdit') openFreqEdit('');
 });
 function openFreqEdit(initial) {
@@ -1052,7 +1075,7 @@ function openFreqEdit(initial) {
   $('freqDisplay').classList.add('hidden');
   inp.classList.remove('hidden');
   inp.value = initial;
-  inp.placeholder = String(curStatus.freq_khz || '');
+  inp.placeholder = curStatus.freq_khz ? freqText(statusHz(curStatus), curStatus.mode_id, !!curStatus.mhz) : '';
   inp.focus();
 }
 function closeFreqEdit() {
@@ -1062,11 +1085,15 @@ function closeFreqEdit() {
   $('freqDisplay').classList.remove('hidden');
   if (curStatus.freq_khz) renderFreq(curStatus);
 }
-// Auto unit like the firmware: 99.9 -> MHz FM, 7.074 -> MHz, 7074 -> kHz
+// Accepts 7.074, 7074k, 7.074M and the shown 7.074.00; without a unit the radio picks one (7.074 MHz, 7074 kHz)
 async function setDirectFreq(text) {
-  const val = parseFloat(String(text).trim().replace(',', '.'));
-  if (isNaN(val) || val <= 0) return;
-  await sendCtrl('freq', { freq: val, unit: '' });
+  const m = String(text).toLowerCase().replace(/,/g, '.').replace(/\s/g, '').match(/^(\d*\.?\d+(?:\.\d+)*)\.?(mhz|khz|hz|m|k)?$/);
+  if (!m) return;
+  const parts = m[1].split('.');
+  let unit = { m: 'mhz', mhz: 'mhz', k: 'khz', khz: 'khz', hz: 'hz' }[m[2]] || '';
+  if (parts.length > 2 && !unit) unit = 'mhz';   // grouped MHz.kHz.Hz
+  const val = parseFloat(parts.length > 1 ? `${parts[0]}.${parts.slice(1).join('')}` : parts[0]);
+  if (val > 0) await sendCtrl('freq', { freq: val, unit });
 }
 $('freqEdit').addEventListener('keydown', ev => {
   if (ev.key === 'Enter') { const v = ev.target.value; closeFreqEdit(); setDirectFreq(v); }
@@ -1107,7 +1134,7 @@ const scaleCanvas = $('scaleCanvas');
 const scaleCtx = scaleCanvas.getContext('2d');
 let scaleSig = '';
 function drawTuningScale(d) {
-  const sig = `${d.raw_freq}|${d.band_min}|${d.band_max}|${d.mode_id}`;
+  const sig = `${d.raw_freq}|${d.band_min}|${d.band_max}|${d.mode_id}|${d.mhz}`;
   if (sig === scaleSig) return;
   scaleSig = sig;
   const w = scaleCanvas.width, h = scaleCanvas.height, ctx = scaleCtx;
@@ -1134,7 +1161,8 @@ function drawTuningScale(d) {
     if (x < 0 || x > w) continue;
     if (f % 50 === 0) {
       major.moveTo(x, 6); major.lineTo(x, 28);
-      ctx.fillText(isFm ? (f / 100).toFixed(f % 100 === 0 ? 0 : 1) : String(f), x, 46);
+      const label = !d.mhz ? String(isFm ? f * 10 : f) : isFm ? (f / 100).toFixed(f % 100 === 0 ? 0 : 1) : (f / 1000).toFixed(2);
+      ctx.fillText(label, x, 46);
     } else {
       minor.moveTo(x, 6); minor.lineTo(x, 18);
     }
@@ -1200,9 +1228,11 @@ function applyStatus(d) {
     V('tzSel', d.utc_off);
     if (d.utc_off !== utcOff) { utcOff = d.utc_off; T('tzName', tzName(utcOff)); renderTrafficTable(); if (txState.events) renderTx(txState); }
   }
-  T('hdrSum', `${d.freq_khz} ${d.unit || 'kHz'} · ${mode}`);
+  const shown = `${freqText(statusHz(d), d.mode_id, !!d.mhz)} ${unitName(d.mhz)}`;
+  T('hdrSum', `${shown} · ${mode}`);
   renderFreq(d);
-  T('unitDisplay', d.unit || 'kHz');
+  T('unitDisplay', unitName(d.mhz));
+  if (d.unit_map !== unitMap) { unitMap = d.unit_map; renderBookmarks(); }
   const bs = $('dialBandSelect');
   if (bs !== document.activeElement && bs.value !== String(d.band_id)) bs.value = d.band_id;
   const activeMode = (dig || mode === 'CW') ? mode : ['FM', 'LSB', 'USB', 'AM'][d.mode_id];
@@ -1285,7 +1315,7 @@ function applyStatus(d) {
   T('slotText', `Slot ${slotCur} / ${isFt4 ? '7.5' : '15'} s`);
   S('slotFill', 'width', Math.min(100, Math.round(slotCur / slotMax * 100)) + '%');
   C('slotFill', d.decoding ? 'slot-fill dec' : 'slot-fill');
-  T('decodeStatusBadge', dig ? (d.decoding ? `Decoding ${lbl}…` : `Listening ${lbl} · ${d.freq_khz} kHz`) : 'Idle');
+  T('decodeStatusBadge', dig ? (d.decoding ? `Decoding ${lbl}…` : `Listening ${lbl} · ${shown}`) : 'Idle');
   const live = dig || wsprView;
   if (live !== wasDig) { wasDig = live; if (live) { lastMsgCount = -1; fetchTx(); pskrFetch(); renderHeard(); } }
   if (d.last_duration_ms > 0) T('lastDurText', `last ${d.last_duration_ms} ms`);
@@ -1299,7 +1329,6 @@ const MEM_SLOTS = 99, NAME_BYTES = 31;
 const PRESET_GROUP = { ft8: 'FT8 · FT4', ham: 'Ham calling', time: 'Time standard', fm: 'Broadcast VN', vov: 'VOV MW/SW',
   swbc: 'International SW', volmet: 'VOLMET', beacon: 'NCDXF beacon', coast: 'Coast/Maritime' };
 const MODES = ['FM', 'LSB', 'USB', 'AM'];
-const presetFreq = p => p.mode === 'FM' ? (p.freq_hz / 1e6).toFixed(1) + ' M' : p.freq_hz / 1000 + ' k';
 async function loadBookmarks() {
   try {
     const all = await req('/api/presets');
@@ -1311,6 +1340,16 @@ async function loadBookmarks() {
 const icon = id => `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`;
 let editKey = null;   // 'm<slot>' or 'p<id>': the item open in the editor
 
+let unitMap;
+// A frequency in a list, in its band's unit (default: FM and 1.8 MHz up in MHz, LW/MW in kHz)
+function listFreq(hz, isFm, bandId, band) {
+  const choice = (unitMap || '')[bandId];
+  const mhz = choice === '2' || (choice !== '1' && (isFm || (hz >= 1.8e6 && !String(band || '').startsWith('MW'))));
+  const khz = Math.floor(hz / 1e3), rest = isFm ? 0 : hz % 1000;   // keep half-kHz channels such as 7047.5
+  const sub = String(rest).padStart(3, '0').replace(/0$/, '');
+  if (mhz) return `${isFm ? (hz / 1e6).toFixed(2) : (khz / 1e3).toFixed(3)}${rest ? ' ' + sub : ''} MHz`;
+  return `${khzText(khz)}${rest ? '.' + sub.replace(/0$/, '') : ''} kHz`;
+}
 function memRow(it, key, tune) {
   const gone = it.deleted;
   const mark = gone ? `<span class="badge err">${icon('trash')}deleted</span>` : it.edited ? `<span class="badge warn">${icon('edit')}edited</span>` : '';
@@ -1319,7 +1358,7 @@ function memRow(it, key, tune) {
     : `<button class="go" onclick="event.stopPropagation();openEditor('${key}')" title="Edit" aria-label="Edit ${esc(it.name)}">${icon('edit')}</button>` +
       (it.builtin ? '' : `<button onclick="event.stopPropagation();deleteBookmark(${it.slot})" title="Delete" aria-label="Delete ${esc(it.name)}">${icon('trash')}</button>`);
   return `<tr class="bm${gone ? ' gone' : ''}"${gone ? '' : ` title="Tune to ${esc(it.name)}" onclick="${tune}"`}>` +
-    `<td><span class="nm">${esc(it.name)}</span>${mark}${it.note ? `<small>${esc(it.note)}</small>` : ''}</td><td class="mono">${presetFreq(it)}</td>` +
+    `<td><span class="nm">${esc(it.name)}</span>${mark}${it.note ? `<small>${esc(it.note)}</small>` : ''}</td><td class="mono">${listFreq(it.freq_hz, it.mode === 'FM', it.band_id, it.band)}</td>` +
     `<td>${esc(it.dig || it.mode)}</td><td class="mono">${esc(it.band)}</td><td class="act">${act}</td></tr>` +
     (editKey === key && !gone ? editorRow(it) : '');
 }
@@ -2004,7 +2043,7 @@ function bandName(khz) {
   const b = [[1800,2000,'160m'],[3500,4000,'80m'],[5300,5410,'60m'],[7000,7300,'40m'],[10100,10150,'30m'],[14000,14350,'20m'],
              [18068,18168,'17m'],[21000,21450,'15m'],[24890,24990,'12m'],[28000,29700,'10m']];
   const f = b.find(x => khz >= x[0] && khz <= x[1]);
-  return f ? f[2] : (khz ? Math.round(khz) + ' kHz' : '?');
+  return f ? f[2] : (khz ? listFreq(Math.round(khz) * 1000, false) : '?');
 }
 // Sender and grid of a message: "CQ [DX|POTA|..] CALL GRID" or "TO FROM GRID"
 function parseGridMsg(msg) {
@@ -2344,8 +2383,8 @@ function renderTx(st) {
   else {
     ok = true;
     plan = st.si
-      ? `${st.call} ${st.grid} · ${(st.rf / 1e3).toFixed(3)} kHz via Si5351 CLK2 · T/R relay ${st.relay ? 'TX' : 'RX'}`
-      : `${st.call} ${st.grid} · ${(st.rf / 1e3).toFixed(3)} kHz on GPIO${st.pin} · tone error ${st.tone_err >= 0 ? '+' : ''}${st.tone_err.toFixed(2)} Hz`;
+      ? `${st.call} ${st.grid} · ${rfText(st.rf)} via Si5351 CLK2 · T/R relay ${st.relay ? 'TX' : 'RX'}`
+      : `${st.call} ${st.grid} · ${rfText(st.rf)} on GPIO${st.pin} · tone error ${st.tone_err >= 0 ? '+' : ''}${st.tone_err.toFixed(2)} Hz`;
     plan +=
       (st.enabled ? '' : ' · turn Enable TX on to transmit');
   }
@@ -2406,15 +2445,16 @@ async function fetchTx() {
     try { await txFetch(); } catch (e) {}
   }
 }
+const rfText = hz => curStatus.mhz ? `${(hz / 1e6).toFixed(6)} MHz` : `${(hz / 1e3).toFixed(3)} kHz`;
 async function txBand(khz) {
   if (txState.on || (txState.qso && txState.qso !== 'idle')) { T('bandNote', 'Stop first'); setTimeout(() => T('bandNote', ''), 2500); return; }
-  T('bandNote', 'tuning ' + khz + ' kHz...');
+  T('bandNote', `tuning ${listFreq(khz * 1000, false)}...`);
   await sendCtrl('freq', { freq: khz, unit: 'khz' });
   await new Promise(r => setTimeout(r, 2500));
   try { await txFetch(); } catch (e) {}
   const ok = !hasTx ? Math.abs(parseFloat(curStatus.freq_khz) - khz) < 0.5
     : txState.offset ? (txState.rf || 0) > khz * 1000 : Math.abs((txState.rf || 0) - (khz * 1000 + (parseInt($('txAudio').value) || 1500))) < 1;
-  T('bandNote', ok ? khz + ' kHz ready' : 'tune failed, check the radio');
+  T('bandNote', ok ? `${listFreq(khz * 1000, false)} ready` : 'tune failed, check the radio');
   setTimeout(() => T('bandNote', ''), 4000);
 }
 async function txRelayTest() {
