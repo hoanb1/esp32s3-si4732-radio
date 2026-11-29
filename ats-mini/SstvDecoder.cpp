@@ -17,6 +17,9 @@ static const float CENTER_HZ = 1700.0f;       // 1700/6000 = 17/60: the oscillat
 static const float SPM = SAMPLE_RATE / 1000.0f; // Samples per millisecond
 static const int PRE_SAMPLES = 360;           // History kept before the end of the header
 static const int SYNC_SEARCH_STEP = 12;       // Header search every 2 ms
+static const float SYNC_BELOW_HZ = 1360.0f;   // Smoothed frequency of a sync pulse (offset up to about 150 Hz)
+static const int SYNC_HISTORY = 2000;         // Samples kept before a first sync found without a header (Scottie: 278 ms)
+static const float LOST_SYNC_MS = 9000.0f;    // A picture without header ends after this long without a sync
 
 static const ModeInfo MODES[MODE_COUNT] = {
   { "-",          0,   320, 256, 0.0f,    0.0f,   0.0f,    0.0f },
@@ -61,6 +64,11 @@ void Decoder::reset()
   dcValid = false;
   count = 0;
   candMode = MODE_NONE;
+  nPulses = 0;
+  smoothSum = 0;
+  lowStart = lowEnd = 0;
+  for (int i = 0; i < SMOOTH; i++) { smooth[i] = 1900; smoothSum += 1900; }
+  fromSyncs = false;
   rx = false;
   curMode = MODE_NONE;
   len = 0;
@@ -114,8 +122,12 @@ void Decoder::process(const int16_t *samples, size_t n)
     if (candMode != MODE_NONE && count - candEnd >= 120) {
       Mode m = candMode;
       candMode = MODE_NONE;
-      startImage(m, candOffset, candEnd);
+      fromSyncs = false;
+      // freq[0] is PRE_SAMPLES before the end of the header. The demodulator filter delays the stream by half
+      // its length; the header end was measured on the same delayed stream, so no correction is needed
+      startImage(m, candOffset, candEnd - PRE_SAMPLES, PRE_SAMPLES + modeInfo(m).firstMs * SPM);
     }
+    if (!rx) searchSyncs(f);
     if (rx && (count % 60 == 0)) stepLines();
   }
 }
@@ -193,7 +205,74 @@ void Decoder::searchHeader()
   candEnd = end;
 }
 
-void Decoder::startImage(Mode m, float off, uint32_t headerEnd)
+// Collect pulses at the sync frequency: runs of 3 to 14 ms of the smoothed frequency below SYNC_BELOW_HZ
+void Decoder::searchSyncs(int16_t f)
+{
+  int slot = count % SMOOTH;
+  smoothSum += f - smooth[slot];
+  smooth[slot] = f;
+
+  if (smoothSum < SYNC_BELOW_HZ * SMOOTH) {
+    if (!lowStart) lowStart = count;
+    lowEnd = count;
+    return;
+  }
+  if (!lowStart || count - lowEnd < 6) return;      // Bridge dips shorter than 1 ms
+  uint32_t from = lowStart, width = lowEnd - lowStart + 1;
+  lowStart = 0;
+  if (width < 3 * SPM || width > 14 * SPM || from < SMOOTH) return;
+
+  // The average lags the stream by half its length
+  from -= SMOOTH / 2;
+  float sum = 0;
+  for (uint32_t i = from + 6; i < from + width - 6; i++) sum += ring[i % RING];
+  Pulse &p = pulses[nPulses++ % PULSES];
+  p.centre = from + width / 2;
+  p.width = (uint16_t)width;
+  p.freq = sum / (width - 12);
+  matchSyncs();
+}
+
+// Do the newest pulse and the ones before it repeat at the line period of a mode?
+void Decoder::matchSyncs()
+{
+  const Pulse &last = pulses[(nPulses - 1) % PULSES];
+  int stored = nPulses < PULSES ? nPulses : PULSES;
+
+  for (int m = 1; m < MODE_COUNT; m++) {
+    const ModeInfo &mi = MODES[m];
+    // Width limits keep Martin (5 ms) apart from the 9 ms modes: 3 Robot36 lines are close to one Martin line
+    float lo = mi.syncMs < 7.0f ? 3.0f : 6.5f, hi = mi.syncMs < 7.0f ? 7.5f : 13.0f;
+    if (last.width < lo * SPM || last.width > hi * SPM) continue;
+    int back = mi.lineMs < 200.0f ? 8 : 5, need = back - 1;
+    double period = mi.lineMs * SPM;
+    int found = 0;
+    float freqSum = last.freq;
+    for (int k = 1; k <= back; k++) {
+      double expect = last.centre - k * period;
+      double tol = 1.5 * SPM + k * period * 0.002;
+      for (int j = 1; j < stored; j++) {
+        const Pulse &p = pulses[(nPulses - 1 - j) % PULSES];
+        if (p.width < lo * SPM || p.width > hi * SPM || fabs(p.centre - expect) > tol) continue;
+        found++;
+        freqSum += p.freq;
+        break;
+      }
+    }
+    if (found < need) continue;
+    float off = freqSum / (found + 1) - 1200.0f;
+    if (off < -150.0f || off > 150.0f) continue;
+
+    double sync = last.centre - mi.syncMs * SPM / 2.0;
+    if (sync < SYNC_HISTORY || count < RING / 2) return;
+    uint32_t from = (uint32_t)sync - SYNC_HISTORY;
+    fromSyncs = true;
+    startImage((Mode)m, off, from, sync - from);
+    return;
+  }
+}
+
+void Decoder::startImage(Mode m, float off, uint32_t from, double firstSync)
 {
   if (rx && nextLine >= 32) finishImage();
 
@@ -201,17 +280,14 @@ void Decoder::startImage(Mode m, float off, uint32_t headerEnd)
   offset = off;
   ppm = 0;
   nHeaders++;
-  nextLine = nSync = 0;
+  nextLine = nSync = lastSynced = 0;
   rx = true;
+  nPulses = 0;
+  lowStart = 0;
 
-  // freq[0] is PRE_SAMPLES before the end of the header
-  uint32_t from = headerEnd - PRE_SAMPLES;
   len = 0;
   for (uint32_t i = from; i != count && len < cap; i++) freq[len++] = ring[i % RING];
-
-  // The demodulator filter delays the stream by half its length; the header end was
-  // measured on the same delayed stream, so no correction is needed
-  startPos = PRE_SAMPLES + modeInfo(m).firstMs * SPM;
+  startPos = firstSync;
   for (int i = 0; i < MAX_HEIGHT; i++) syncPos[i] = -1.0f;
   memset(img, 0, MAX_WIDTH * MAX_HEIGHT * sizeof(uint16_t));
   memset(chroma, 128, sizeof(chroma));
@@ -390,14 +466,24 @@ void Decoder::stepLines()
     if (findSync(predicted, window, &found)) {
       syncPos[nextLine] = (float)found;
       nSync++;
+      lastSynced = nextLine + 1;
     }
     nextLine++;
     fit(&base, &period);
     renderLine(nextLine - 1, base, period);
     rev++;
 
-    // A header without any line sync after it was a false detection
-    if (nextLine == 16 && nSync < 3) {
+    // A header or sync train without further line syncs was a false detection
+    if (nextLine == 16 && nSync < (fromSyncs ? 8 : 3)) {
+      rx = false;
+      nextLine = 0;
+      rev++;
+      return;
+    }
+    // Joined mid-picture the transmission ends before the last line: stop at its last sync
+    if (fromSyncs && (nextLine - lastSynced) * mi.lineMs > LOST_SYNC_MS) {
+      nextLine = lastSynced;
+      if (nextLine >= 16) break;
       rx = false;
       nextLine = 0;
       rev++;
