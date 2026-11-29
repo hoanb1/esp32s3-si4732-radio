@@ -672,7 +672,8 @@ static int v3sSavedChoice(uint16_t cmd)
   {
     if(v3sSnap.mode == FM) return(LAST_ITEM(modeMenuDesc));
     if(v3sSnap.mode == USB) return(v3sSnap.digital == FT8_DIG_FT8 ? 3 : v3sSnap.digital == FT8_DIG_FT4 ? 4 :
-                                  v3sSnap.digital == FT8_DIG_SSTV ? 5 : 1);
+                                  v3sSnap.digital == FT8_DIG_SSTV ? 5 :
+                                  v3sSnap.bands[v3sSnap.bandIdx].bandwidthIdx == 0 ? 6 : 1);
     return(v3sSnap.mode == AM ? 2 : 0);
   }
   return(cmd == CMD_SCROLL ? v3sEdit.saved < 0 : v3sEdit.saved);

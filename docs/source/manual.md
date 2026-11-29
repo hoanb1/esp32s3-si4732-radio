@@ -52,7 +52,7 @@ On the V3S the encoder differs from the table: a **click** (any press under 0.8 
 
 The menu can be invoked by clicking the encoder button and is closed automatically after a couple of seconds.
 
-* **Mode** - FM (only available on the VHF band); LSB, USB, AM (available on other bands). The receiver doesn't support the NFM mode (on any band, including the CB) due to limitations of the SI4732 chip.
+* **Mode** - FM (only available on the VHF band); LSB, USB, AM (available on other bands). The receiver doesn't support the NFM mode (on any band, including the CB) due to limitations of the SI4732 chip. The Mode list also has **CW** (USB with the 0.5 kHz filter) on the V3S; there is no automatic pitch offset, so tune a few hundred Hz below the signal.
 * **Band** - List of [Bands](#bands-table).
 * **Volume** - 0 (silent) ... 63 (max). The headphone volume level can be low (compared to the built-in speaker) due to limitation of the initial hardware design. Use short press to mute/unmute.
 * **Step** - Tuning step (not every step is available on every band and mode).
