@@ -43,6 +43,8 @@
 
 // SI4732 crystal error default in 0.1 ppm: not measured on this board yet
 #define RX_PPM_CAL10_DEFAULT 0
+// SI4732 REFCLK_FREQ on its own crystal: nominal, the FM peak is on the dial with it
+#define RX_REFCLK_HZ  32768
 #define TUNE_DELAY_DEFAULT 10       // ms after a frequency change: adds to the encoder to screen latency
 #define MUTE_SETTLE_MS     10       // ms between the amplifier going off and the SI4732 mute
 #define BAND_SETTLE_MS     10       // ms before unmuting after a band or mode change
@@ -87,6 +89,8 @@
 
 // SI4732 crystal error default in 0.1 ppm, measured on this board (see ats-mini.ino)
 #define RX_PPM_CAL10_DEFAULT 8929
+// SI4732 REFCLK_FREQ on its own crystal: trimmed for this board's crystal error
+#define RX_REFCLK_HZ  32802
 #define TUNE_DELAY_DEFAULT 30       // ms after a frequency change
 #define MUTE_SETTLE_MS     50       // ms between the amplifier going off and the SI4732 mute
 #define BAND_SETTLE_MS     100      // ms before unmuting after a band or mode change

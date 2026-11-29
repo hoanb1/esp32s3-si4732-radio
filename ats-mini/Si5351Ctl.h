@@ -27,6 +27,6 @@ bool extRefBegin();            // before the SI4732 reset: starts CLK0 if enable
 void extRefDone();             // after rx.setup() returned: this boot got through
 bool extRefActive();
 void extRefEnable(bool on);    // saved to NVS
-uint16_t rxRefClockHz();       // REFCLK_FREQ for the SI4732: 32768 with the Si5351, 32802 (crystal error trim) without
+uint16_t rxRefClockHz();       // REFCLK_FREQ for the SI4732: 32768 with the Si5351, RX_REFCLK_HZ (Board.h) without
 
 #endif

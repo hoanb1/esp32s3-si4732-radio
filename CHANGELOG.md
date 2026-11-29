@@ -35,6 +35,7 @@ Source: <https://github.com/hoanb1/esp32s3-si4732-radio>
 
 ### Fixed
 
+- V3S: FM (and the other bands) tuned about 1000 ppm low (about 94 kHz at 91 MHz) because the reference clock carried the classic board's crystal trim. Redo **Auto** calibration if you saved a PPM value measured before this fix.
 - The web waterfall keeps one look from page load on: the history now has the same resolution, colours and level scaling as the live rows (on the V3S a full page of history appears within about 2 s), and the automatic level changes smoothly.
 - Choosing a band or a mode now adjusts the other one instead of locking it.
 - 80 m FT4 dial frequency, FT4 on 1840 kHz, and PSK Reporter spot frequencies now include the BFO.

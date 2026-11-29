@@ -75,6 +75,8 @@ static bool extRefOn = false;
 
 bool extRefBegin()
 {
+  if(!HAS_TX) return false;   // the Si5351 comes with the transmit path: never look for it without one
+
   Preferences p;
   bool enabled = false;
   if(p.begin("radiocal", false))
@@ -130,4 +132,4 @@ void extRefEnable(bool on)
   }
 }
 
-uint16_t rxRefClockHz() { return extRefOn ? 32768 : 32802; }
+uint16_t rxRefClockHz() { return extRefOn ? 32768 : RX_REFCLK_HZ; }
