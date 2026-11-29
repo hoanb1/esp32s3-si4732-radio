@@ -392,6 +392,12 @@ uint16_t rxGetFrequency()
   return rx.getFrequency() + rxTuneShiftKhz;
 }
 
+// Same, from the last status read (no I2C traffic)
+uint16_t rxTunedKhz()
+{
+  return rx.getCurrentFrequency() + rxTuneShiftKhz;
+}
+
 void ssbPpmLoad()
 {
   // With the Si5351 reference the crystal's ~893 ppm error is gone: own calibration key, default 0

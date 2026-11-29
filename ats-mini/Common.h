@@ -196,6 +196,7 @@ int ssbOffsetHz();           // Offset of the current sideband, 0 outside SSB
 void setSsbOffset(bool lsb, int hz);
 void rxSetFrequency(uint16_t khz);
 uint16_t rxGetFrequency();
+uint16_t rxTunedKhz();   // dial kHz from the last status read, no I2C
 void ssbPpmLoad();
 void ssbPpmSave();
 bool ntpSyncTime();

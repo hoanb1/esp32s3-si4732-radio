@@ -2,7 +2,7 @@
 #include "Utils.h"
 #include "Menu.h"
 
-// Tuning delays after rx.setFrequency()
+// Tuning delays after tuning
 #define TUNE_DELAY_FM      60
 #define TUNE_DELAY_AM_SSB  80
 
@@ -98,9 +98,9 @@ static bool scanTickTime()
   }
 
   // If frequency not yet set, set it and wait until next call to measure
-  if(rx.getCurrentFrequency() != freq)
+  if(rxTunedKhz() != freq)
   {
-    rx.setFrequency(freq); // Implies tuning delay
+    rxSetFrequency(freq); // Implies tuning delay
     scanTime = millis() - SCAN_POLL_TIME;
     return(true);
   }
@@ -123,7 +123,7 @@ static bool scanTickTime()
   if((++scanCount >= SCAN_POINTS) || !isFreqInBand(getCurrentBand(), freq) || checkStopSeeking())
     scanStatus = SCAN_DONE;
   else
-    rx.setFrequency(freq); // Implies tuning delay
+    rxSetFrequency(freq); // Implies tuning delay
 
   // Save last scan time
   scanTime = millis() - SCAN_POLL_TIME;
@@ -144,11 +144,11 @@ void scanRun(uint16_t centerFreq, uint16_t step)
   // Flag is set by rotary encoder and cleared on seek/scan entry
   seekStop = false;
   // Save current frequency
-  uint16_t curFreq = rx.getFrequency();
+  uint16_t curFreq = rxGetFrequency();
   // Scan the whole range
   for(scanInit(centerFreq, step) ; scanTickTime(););
   // Restore current frequency
-  rx.setFrequency(curFreq);
+  rxSetFrequency(curFreq);
   // Unmute the audio
   muteOn(MUTE_TEMP, false);
   // Restore tuning delay
