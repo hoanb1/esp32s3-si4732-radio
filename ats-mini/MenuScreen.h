@@ -50,8 +50,8 @@ void v3sBack();                          // long press: one level up, nothing sa
 const char *v3sToast(bool *saved);       // "Saved ..." / "Cancelled ...", nullptr if none
 bool v3sToastExpired();                  // true once, when the toast has to be removed
 
-// Memory list (Menu.cpp): the position shown in its header, and whether the category row is picked
-void v3sMemStatus(char *right, size_t size, bool *onFilter);
+// Memory list (Menu.cpp): the position shown in its header; returns what a push does
+const char *v3sMemStatus(char *right, size_t size);
 
 // Station list (StationEdit.cpp)
 bool stationEditInList();

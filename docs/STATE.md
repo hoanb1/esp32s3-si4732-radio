@@ -22,7 +22,7 @@ Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3
 - **Web access:** no login by default. Requests with proxy or Cloudflare tunnel headers are listen-only; the public view still shows callsign and grid.
 
 ## Not verified
-- 2.36 hardware: physical knob gestures (focus-only rotation, Tune open and its 10 s return, tab focus 3 s return, volume in place with its 2 s return, click never leaving, 0.8 s hold back, 3 s hold sleep, Tune step selector, Memory Edit entries), the classic UI on hardware (including transmit), SSTV on air; web changes were not re-tested in a browser after the cleanup; volume auto-close countdown; Memory list LCD/web parity in detail.
+- 2.36 hardware: physical knob gestures (focus-only rotation, Tune open and its 10 s return, tab focus 3 s return, volume in place with its 2 s return, click never leaving, 0.8 s hold back, Back and Exit rows, Sleep from Menu > System and wake by a push, Tune step selector, Memory Edit entries), the classic UI on hardware (including transmit), SSTV on air; web changes were not re-tested in a browser after the cleanup; volume auto-close countdown; Memory list LCD/web parity in detail.
 - v2.35 release zips were downloaded and checked (SHA-256 against GitHub digests, image checksums, merged offsets, partition tables). Only the V3S app image was flashed; the merged files and the classic build were not.
 - 2.35: physical encoder and the new tab bar, LCD screens by eye, serial click; classic UI on hardware.
 - 2.35 web page: per-digit tuning, seek, memory save, Calibration and Auto Cal, update from the new button, Wi-Fi editor, map with stations, web audio by ear. Remote blocking was tried only through a local proxy.

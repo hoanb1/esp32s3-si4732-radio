@@ -1,8 +1,7 @@
 // V3S memory list: the memories and built-in presets of MemList.h, as the web page shows them.
 // Included by MenuV3s.inc.
 //
-// Row 0 picks the category. Turn previews a row, push recalls it (or opens its actions
-// while "Edit entries" is on), hold leaves.
+// Rows: Back, the category filter, the entries, Exit. Turn previews a row, push recalls it.
 
 static const char *const v3sMemCatName[PRESET_CATEGORIES] =
 {
@@ -11,7 +10,8 @@ static const char *const v3sMemCatName[PRESET_CATEGORIES] =
 };
 
 static uint8_t v3sMemCat = PRESET_MEMORY;
-static bool v3sMemOnFilter;
+enum { MEM_BACK, MEM_FILTER, MEM_ENTRY, MEM_EXIT };
+static int8_t v3sMemCursor = MEM_ENTRY;
 static uint16_t v3sMemId;      // selected preset
 static int v3sMemPos;          // and its place, used when it is no longer listed
 
@@ -31,25 +31,32 @@ static int v3sMemPresetPos()
   return(constrain(v3sMemPos, 0, max(0, count - 1)));
 }
 
-static int v3sMemSize()
+static int v3sMemCount()
 {
-  return(1 + (v3sMemCat == PRESET_MEMORY ? getTotalMemories() : presetListCount(v3sMemCat)));
+  return(v3sMemCat == PRESET_MEMORY ? getTotalMemories() : presetListCount(v3sMemCat));
 }
+
+static int v3sMemSize() { return(v3sMemCount() + 3); }
 
 static int v3sMemSel()
 {
-  if(v3sMemOnFilter || v3sMemSize() < 2) return(0);
-  return(1 + (v3sMemCat == PRESET_MEMORY ? memoryIdx : v3sMemPresetPos()));
+  if(v3sMemCursor == MEM_BACK) return(0);
+  if(v3sMemCursor == MEM_EXIT) return(v3sMemSize() - 1);
+  if(v3sMemCursor == MEM_FILTER || !v3sMemCount()) return(1);
+  return(2 + (v3sMemCat == PRESET_MEMORY ? memoryIdx : v3sMemPresetPos()));
 }
+
+// The selected entry, -1 when the cursor is on another row
+static int v3sMemEntry() { return(v3sMemSel() >= 2 && v3sMemCursor == MEM_ENTRY ? v3sMemSel() - 2 : -1); }
 
 // Receiver on the selected row; a row without a station keeps the one it came from
 static void v3sMemPreview()
 {
-  int sel = v3sMemSel();
+  int entry = v3sMemEntry();
   bool tuned = false;
 
-  if(sel && v3sMemCat == PRESET_MEMORY) tuned = tuneToMemory(&memories[memoryIdx]);
-  else if(sel) tuned = presetPreview(presetListAt(v3sMemCat, sel - 1));
+  if(entry >= 0 && v3sMemCat == PRESET_MEMORY) tuned = tuneToMemory(&memories[memoryIdx]);
+  else if(entry >= 0) tuned = presetPreview(presetListAt(v3sMemCat, entry));
   if(!tuned) tuneToMemory(&newMemory);
 }
 
@@ -58,14 +65,14 @@ static void v3sMemTurn(int enc)
   int size = v3sMemSize();
   int pos = ((v3sMemSel() + enc) % size + size) % size;
 
-  v3sMemOnFilter = !pos;
-  if(pos && v3sMemCat == PRESET_MEMORY) memoryIdx = pos - 1;
-  else if(pos)
+  v3sMemCursor = !pos ? MEM_BACK : pos == 1 ? MEM_FILTER : pos == size - 1 ? MEM_EXIT : MEM_ENTRY;
+  if(v3sMemCursor == MEM_ENTRY && v3sMemCat == PRESET_MEMORY) memoryIdx = pos - 2;
+  else if(v3sMemCursor == MEM_ENTRY)
   {
     Preset p;
-    builtinPreset(presetListAt(v3sMemCat, pos - 1), &p);
+    builtinPreset(presetListAt(v3sMemCat, pos - 2), &p);
     v3sMemId = p.id;
-    v3sMemPos = pos - 1;
+    v3sMemPos = pos - 2;
   }
   v3sMemPreview();
 }
@@ -74,17 +81,17 @@ static uint8_t v3sMemActPage() { return(v3sMemTarget.preset ? PG_PREACT : PG_MEM
 
 static void v3sMemOpenActions()
 {
-  int sel = v3sMemSel();
-  if(!sel) return;
+  int entry = v3sMemEntry();
+  if(entry < 0) return;
   v3sMemTarget.preset = v3sMemCat != PRESET_MEMORY;
   v3sMemTarget.slot = memoryIdx;
   if(v3sMemTarget.preset)
   {
     Preset p;
-    builtinPreset(presetListAt(v3sMemCat, sel - 1), &p);
+    builtinPreset(presetListAt(v3sMemCat, entry), &p);
     v3sMemTarget.id = p.id;
     v3sMemId = p.id;
-    v3sMemPos = sel - 1;
+    v3sMemPos = entry;
   }
   v3sOpenPage(v3sMemActPage());
 }
@@ -175,12 +182,11 @@ static void v3sMemAction(const V3sItem &it)
       break;
     case ACT_MEMCAT:
       v3sMemCat = it.arg;
-      v3sMemOnFilter = false;
+      v3sMemCursor = MEM_ENTRY;
       v3sMemPos = 0;
       v3sMemId = 0;
       openMemory();
       break;
-    case ACT_MEMLEAVE: currentCmd = CMD_NONE; break;
     case ACT_MEMEDIT:
       v3sMemEdit = !v3sMemEdit;
       openMemory();
@@ -188,12 +194,17 @@ static void v3sMemAction(const V3sItem &it)
   }
 }
 
+static void v3sMemHold();
+
 // Push in the list
 static void v3sMemClick()
 {
-  int sel = v3sMemSel();
+  // Back and Exit both lead to the main screen: the list is one level deep
+  if(v3sMemCursor == MEM_BACK || v3sMemCursor == MEM_EXIT) { v3sMemHold(); return; }
 
-  if(!sel)
+  int entry = v3sMemEntry();
+
+  if(entry < 0)
   {
     v3sEditCancel();
     v3sOpenPage(PG_MEMCAT);
@@ -209,7 +220,7 @@ static void v3sMemClick()
   }
 
   bool recalled = v3sMemCat == PRESET_MEMORY ? memories[memoryIdx].freq != 0 :
-                  presetTune(presetListAt(v3sMemCat, sel - 1));
+                  presetTune(presetListAt(v3sMemCat, entry));
   if(recalled)
   {
     v3sEdit.cmd = CMD_NONE;
@@ -227,7 +238,7 @@ static void v3sMemClick()
 static void v3sMemHold()
 {
   v3sEditCancel();
-  v3sMemOnFilter = false;
+  v3sMemCursor = MEM_ENTRY;
   currentCmd = CMD_NONE;
 }
 
@@ -287,12 +298,15 @@ static void v3sMemRow(int pos, V3sRow &r)
   strlcpy(r.value, p.name, sizeof(r.value));
 }
 
-void v3sMemStatus(char *right, size_t size, bool *onFilter)
+const char *v3sMemStatus(char *right, size_t size)
 {
-  int sel = v3sMemSel();
-  *onFilter = !sel;
+  int entry = v3sMemEntry();
   right[0] = '\0';
-  if(sel) snprintf(right, size, "%d/%d", sel, v3sMemSize() - 1);
+  if(entry >= 0) snprintf(right, size, "%d/%d", entry + 1, v3sMemCount());
+  if(v3sMemCursor == MEM_BACK) return("back");
+  if(v3sMemCursor == MEM_EXIT) return("exit");
+  if(entry < 0) return("categories");
+  return(v3sMemEdit ? "edit" : "recall");
 }
 
 // Title of the action and confirmation pages, false for the other pages

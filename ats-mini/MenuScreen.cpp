@@ -45,13 +45,22 @@ void v3sFooter(const char *turn, const char *push, const char *hold)
   }
 }
 
+// Header counter of a list that starts with Back and ends with Exit
+static void listCounter(char *out, size_t size, int sel, int rows)
+{
+  if(!sel) strlcpy(out, "Back", size);
+  else if(sel == rows - 1) strlcpy(out, "Exit", size);
+  else snprintf(out, size, "%d/%d", sel, rows - 2);
+}
+
 static void drawList(uint16_t cmd)
 {
   int size = v3sListSize(cmd);
   int sel = v3sListSel(cmd);
   bool nav = cmd == CMD_MENU || cmd == CMD_GROUP || cmd == CMD_CALMENU;
   bool station = cmd == CMD_STATION;
-  bool memory = cmd == CMD_MEMORY, onFilter = false;
+  bool memory = cmd == CMD_MEMORY;
+  const char *push = "OK";
   char title[24], right[32] = "";
   uint8_t icon;
   uint16_t rightColor = V3C_MUTED;
@@ -61,20 +70,20 @@ static void drawList(uint16_t cmd)
 
   if(nav)
   {
-    if(sel) snprintf(right, sizeof(right), "%d/%d", sel, size - 1);
-    else strlcpy(right, "Back", sizeof(right));
+    push = "select";
+    listCounter(right, sizeof(right), sel, size);
   }
   else if(station)
   {
     if(stationEditDirty()) { strlcpy(right, "not saved", sizeof(right)); rightColor = V3C_AMBER; }
   }
-  else if(memory) v3sMemStatus(right, sizeof(right), &onFilter);
+  else if(memory) push = v3sMemStatus(right, sizeof(right));
   else
   {
-    if(cmd == CMD_STEP) snprintf(right, sizeof(right), "%d/%d", sel + 1, size);
-    else if(v3sEditDirty()) strlcpy(right, "not saved", sizeof(right));
-    else snprintf(right, sizeof(right), "%d/%d", sel + 1, size);
-    if(v3sEditDirty()) rightColor = V3C_AMBER;
+    if(!sel) push = "back";
+    else if(sel == size - 1) push = "exit";
+    if(v3sEditDirty()) { strlcpy(right, "not saved", sizeof(right)); rightColor = V3C_AMBER; }
+    else listCounter(right, sizeof(right), sel, size);
   }
   v3sHeader(icon, title, right, rightColor);
 
@@ -111,11 +120,9 @@ static void drawList(uint16_t cmd)
     spr.fillRect(312, 27 + (120 - h) * first / (size - LIST_ROWS), 3, h, V3C_LIME);
   }
 
-  if(nav) v3sFooter("move", "select", "back");
-  else if(station) v3sFooter("move", "select", "back");
-  else if(memory && onFilter) v3sFooter("choose", "categories", "back");
-  else if(memory) v3sFooter("choose", v3sMemEditing() ? "edit" : "recall", "back");
-  else v3sFooter(cmd == CMD_PSKR || cmd == CMD_WIFIMODE ? "move" : "preview", "OK", "back");
+  if(nav || station) v3sFooter("move", "select", "back");
+  else if(memory) v3sFooter("choose", push, "back");
+  else v3sFooter(cmd == CMD_PSKR || cmd == CMD_WIFIMODE ? "move" : "preview", push, "back");
 }
 
 // The step list of AM and SSB is long and its names are short: three columns
@@ -127,7 +134,7 @@ static void drawStepGrid()
   uint8_t icon;
 
   v3sListHeader(CMD_STEP, title, sizeof(title), &icon);
-  snprintf(right, sizeof(right), "%d/%d", sel + 1, size);
+  listCounter(right, sizeof(right), sel, size);
   for(int i = 0 ; v3sEditDirty() && i < size ; i++)
   {
     V3sRow row;
@@ -159,7 +166,7 @@ static void drawStepGrid()
     v3sText(x + 49, y + 22, row.name, VF_13X, color, V3_CENTER, saved ? 54 : 90);
   }
 
-  v3sFooter("preview", "OK", "back");
+  v3sFooter("preview", !sel ? "back" : sel == size - 1 ? "exit" : "OK", "back");
 }
 
 static void drawNumber(const V3sNumber &n)
@@ -200,12 +207,15 @@ static void drawAutoCalScreen()
     case AUTOCAL_IDLE:
       v3sHeader(VI_PLAY, "Auto calibrate");
       v3sText(160, 52, "reference station", VF_115B, V3C_MUTED, V3_CENTER);
-      snprintf(buf, sizeof(buf), "<  %s  >", autoCalChoiceName(autoCalChoice()));
+    {
+      int cursor = autoCalMenuCursor();
+      snprintf(buf, sizeof(buf), "<  %s  >", cursor < 0 ? "Back" : cursor > 0 ? "Exit" : autoCalChoiceName(autoCalChoice()));
       v3sText(160, 90, buf, VF_22X, V3C_LIME, V3_CENTER);
       v3sText(160, 117, "5 - 10 - 15 MHz or Current", VF_115B, V3C_TEXT, V3_CENTER);
       v3sText(160, 135, "speaker off ~15 s", VF_115B, V3C_TEXT, V3_CENTER);
-      v3sFooter("choose", "start", "back");
+      v3sFooter("choose", cursor < 0 ? "back" : cursor > 0 ? "exit" : "start", "back");
       break;
+    }
 
     case AUTOCAL_RUNNING:
       v3sHeader(VI_PLAY, "Auto calibrate", "measuring", V3C_AMBER);

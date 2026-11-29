@@ -38,5 +38,6 @@ bool autoCalSaveSelected();
 void autoCalMenuOpen();
 void autoCalMenuRotate(int dir);
 void autoCalMenuClick();
+int  autoCalMenuCursor();    // V3S: -1 Back, 0 a reference, 1 Exit
 
 #endif

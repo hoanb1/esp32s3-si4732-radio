@@ -391,12 +391,23 @@ void v3sTabBar()
   bool focus = knob && v3sTabFocus < V3_TABS;
   if(knob) active = focus ? v3sTabFocus : V3_TABS;
 
-  if(knob && v3sTabHint)
+  bool back = knob && v3sTabFocus == V3_TAB_BACK;
+  if(back || (knob && v3sTabHint))
   {
     // Say what the knob does now
     spr.fillRect(0, 124, 320, 23, V3C_PANEL); // The whole dial strip
-    v3sText(160, 140, focus ? "Turn: tabs - Push: open" : "Turn: tabs - Push: edit",
-      VF_115X, V3C_TEXT, V3_CENTER);
+    bool digital = ft8GetDigitalMode() != FT8_DIG_OFF;
+    if(back)
+    {
+      // The Back row of the tab chooser, drawn like a focused tab
+      spr.fillRoundRect(2, 126, 76, 20, 10, V3C_TEXT);
+      spr.fillRoundRect(4, 128, 72, 16, 8, V3C_LIME);
+      v3sText(40, 140, "Back", VF_11X, V3C_BG, V3_CENTER);
+      v3sText(200, 140, digital ? "Push: back - Hold: back" : "Push: back", VF_115X, V3C_TEXT, V3_CENTER);
+    }
+    else
+      v3sText(160, 140, focus ? (digital ? "Push: open - Hold: back" : "Turn: tabs - Push: open")
+        : "Turn: tabs - Push: edit", VF_115X, V3C_TEXT, V3_CENTER);
   }
 
   for(int i = 0 ; i < V3_TABS ; i++)

@@ -1188,6 +1188,13 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     v3sNavTurn(cmd, scrollDirection * enc);
     return(true);
   }
+  // Option lists also stop on Back and Exit
+  if(v3sIsOpt(cmd))
+  {
+    int step = enc;
+    if(v3sOptTurn(cmd, step)) return(true);
+    enc = enca = step;
+  }
   // The step list does not wrap
   if(cmd == CMD_STEP)
   {
