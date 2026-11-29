@@ -634,12 +634,7 @@ int remoteDoCommand(char key)
     }
     case '9': // Quick tune AM 17.740 MHz (16m broadcast)
     {
-      for (int i = getTotalBands() - 1; i >= 0; i--) {
-        if (bands[i].bandMode != FM && 17740 >= bands[i].minimumFreq && 17740 <= bands[i].maximumFreq) {
-          bandIdx = i;
-          break;
-        }
-      }
+      bandIdx = findBandForKhz(17740);
       bands[bandIdx].bandMode = AM;
       bands[bandIdx].currentFreq = 17740;
       selectBand(bandIdx, false);

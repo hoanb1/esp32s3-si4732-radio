@@ -1190,6 +1190,15 @@ bool clickHandler(uint16_t cmd, bool shortPress)
 // Selecting given band
 //
 
+// Band to switch to for an AM/SSB frequency: the last non-FM band containing it,
+// else the ALL band (bands[1])
+int findBandForKhz(uint16_t khz)
+{
+  for(int i = getTotalBands() - 1; i >= 2; i--)
+    if(bands[i].bandMode != FM && isFreqInBand(&bands[i], khz)) return(i);
+  return(1);
+}
+
 void selectBand(uint8_t idx, bool drawLoadingSSB)
 {
   g_si4732Busy = true;

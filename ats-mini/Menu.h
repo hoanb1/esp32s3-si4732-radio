@@ -103,6 +103,7 @@ void doSelectDigit(int16_t enc);
 bool clickHandler(uint16_t cmd, bool shortPress);
 bool calibrationBack();  // long press in the calibration menus: one level up
 void selectBand(uint8_t idx, bool drawLoadingSSB = true);
+int findBandForKhz(uint16_t khz);
 void setBandwidth();
 int getTotalBands();
 int getTotalModes();

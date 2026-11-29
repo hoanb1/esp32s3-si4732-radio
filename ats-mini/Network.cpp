@@ -953,14 +953,7 @@ static void runControlAction(const ControlRequest &cr)
           if (isDigFreq) keepMode = USB;
 
           if (bandIdx == 0 || !isFreqInBand(getCurrentBand(), khz) || (isDigFreq && currentMode != USB)) {
-            int matchedBand = 1; // Fallback to ALL band (150..30000 kHz)
-            for (int i = getTotalBands() - 1; i >= 2; i--) {
-              if (bands[i].bandMode != FM && isFreqInBand(&bands[i], khz)) {
-                matchedBand = i;
-                break;
-              }
-            }
-            bandIdx = matchedBand;
+            bandIdx = findBandForKhz(khz);
             bands[bandIdx].currentFreq = khz;
             if (currentMode != FM || isDigFreq) {
               bands[bandIdx].bandMode = keepMode;
@@ -994,14 +987,7 @@ static void runControlAction(const ControlRequest &cr)
         int16_t savedBfo = currentBFO;
         uint8_t keepMode = currentMode;
         if (!isFreqInBand(getCurrentBand(), (uint16_t)newKhz)) {
-          int matchedBand = 1; // ALL band (150..30000 kHz)
-          for (int i = getTotalBands() - 1; i >= 2; i--) {
-            if (bands[i].bandMode != FM && isFreqInBand(&bands[i], (uint16_t)newKhz)) {
-              matchedBand = i;
-              break;
-            }
-          }
-          bandIdx = matchedBand;
+          bandIdx = findBandForKhz((uint16_t)newKhz);
           bands[bandIdx].currentFreq = (uint16_t)newKhz;
           bands[bandIdx].bandMode = keepMode;
           selectBand(bandIdx, false);
