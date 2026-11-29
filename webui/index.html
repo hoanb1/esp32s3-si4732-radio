@@ -847,8 +847,10 @@ async function fetchStatus() {
 }
 
 let hasTx = false;
+let isRemote = false;   // set by /api/status only; the /ws push does not carry it, so it stays
 function applyStatus(d) {
   setOnline(true);
+  if (d.remote) { isRemote = true; $('fwCard').classList.add('hidden'); }
   curStatus = d;
   const mode = d.mode || 'FM';
   const isFt4 = mode === 'FT4', dig = mode === 'FT8' || isFt4;
@@ -2075,7 +2077,7 @@ autoCalPoll();
 let fw = null;
 function fwShow(d) {
   fw = d;
-  $('fwCard').classList.remove('hidden');
+  if (!isRemote) $('fwCard').classList.remove('hidden');
   T('fwVer', 'v' + d.version + ' · ' + d.built);
   $('fwBtn').disabled = !d.max;
   T('fwMsg', !d.max ? '⚠ USB flash needed once before updates over Wi-Fi'

@@ -174,6 +174,11 @@ static void storeHiResRow(const uint8_t *mag, int numBins, uint32_t rowNo, uint8
   for (int b = 0; b < numBins; b++) hist[wf_read_u8(&mag[b])]++;
   int half = numBins / 2, acc = 0, med = 0;
   for (; med < 255; med++) { acc += hist[med]; if (acc > half) break; }
+  // The level follows the median slowly so rows do not flicker in brightness; a step over 6 dB is taken at once
+  static int level4 = 0;   // quarter units
+  if (!hrStored || numBins != hrBins || abs(med * 4 - level4) > 48) level4 = med * 4;
+  else level4 += (med * 4 - level4) / 4;
+  med = (level4 + 2) / 4;
   uint8_t *dst = hrRows[rowNo % FT8_HIRES_ROWS];
   memset(dst, 0, HR_MAX_BINS / 2);
   for (int b = 0; b < numBins; b++) {

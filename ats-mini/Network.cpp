@@ -130,6 +130,28 @@ class GuardedWebServer : public AsyncWebServer
     }
 };
 
+//
+// The public address reaches this web server through a cloudflared tunnel on a LAN host, and there
+// is no login by default: pages that show or change Wi-Fi, login or firmware are for the LAN only
+//
+#define TUNNEL_HOST IPAddress(192, 168, 3, 24)
+
+bool webIsRemote(AsyncWebServerRequest *request)
+{
+  return request->hasHeader("Cf-Connecting-IP") || request->hasHeader("Cf-Ray") ||
+         request->hasHeader("X-Forwarded-For") ||
+         (request->client() && request->client()->remoteIP() == TUNNEL_HOST);
+}
+
+static bool webLanOnly(const String &url)
+{
+  // Each entry also covers everything below it
+  static const char *const paths[] = { "/api/ota", "/api/wifi", "/config", "/setconfig" };
+  for (const char *p : paths)
+    if (url == p || url.startsWith(String(p) + "/")) return true;
+  return false;
+}
+
 // AsyncWebServer object on port 80
 GuardedWebServer server(80);
 
@@ -1646,6 +1668,11 @@ static void webInit()
       sendBusy(request);
       return;
     }
+    // An upload is received before this runs, so /api/ota also checks while receiving
+    if (webLanOnly(request->url()) && webIsRemote(request)) {
+      request->send(403, "application/json", "{\"ok\":false,\"error\":\"local network only\"}");
+      return;
+    }
     next();
   });
 
@@ -1697,8 +1724,14 @@ static void webInit()
   });
 
   server.on("/api/status", HTTP_GET, [] (AsyncWebServerRequest *request) {
-    static char json[1344];
-    int len = buildStatusJson(json, sizeof(json));
+    // Tells the page to leave out what only works on the local network
+    static const char tail[] = ",\"remote\":true}";
+    static char json[1344 + sizeof(tail)];
+    int len = buildStatusJson(json, 1344);
+    if (webIsRemote(request) && len > 0 && json[len - 1] == '}') {
+      memcpy(json + len - 1, tail, sizeof(tail));
+      len += sizeof(tail) - 2;
+    }
     AsyncWebServerResponse *response = new FlashResponse(200, "application/json", (const uint8_t *)json, (size_t)len);
     response->addHeader("Cache-Control", "no-store");
     request->send(response);
