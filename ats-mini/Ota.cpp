@@ -1,0 +1,168 @@
+#include "Common.h"
+#include "Ota.h"
+
+#if defined(BOARD_V3S)
+
+#include <WiFi.h>
+#include <Update.h>
+#include <esp_ota_ops.h>
+
+//
+// POST /api/ota streams an application image (ats-mini.ino.bin) into the unused app slot.
+// A new image boots "pending": it is confirmed once Wi-Fi and the web server have been up
+// for OTA_HEALTHY_MS, and the bootloader goes back to the previous one if the radio resets
+// before that.
+//
+#define OTA_HEALTHY_MS    30000
+#define OTA_RESTART_MS    2000    // lets the reply reach the browser
+#define OTA_IMAGE_MAGIC   0xE9
+#define OTA_CHIP_ESP32S3  9       // chip id at byte 12 of the image header
+#define OTA_DESC_MAGIC    0xABCD5432u // application descriptor at byte 32 (bootloaders have none)
+#define OTA_HEADER_LEN    36
+
+static const String *otaUser = NULL;
+static const String *otaPassword = NULL;
+static AsyncWebServerRequest *otaOwner = NULL;  // the upload being written
+static AsyncWebServerRequest *otaDone = NULL;   // the upload that succeeded
+static volatile uint32_t otaRestartAt = 0;
+static bool otaWebUp = false;
+
+// Tells the Arduino core not to confirm a new image at start-up: otaTickTime() does it
+extern "C" bool verifyRollbackLater() { return true; }
+
+static bool otaPending()
+{
+  esp_ota_img_states_t state;
+  return esp_ota_get_state_partition(esp_ota_get_running_partition(), &state) == ESP_OK &&
+         state == ESP_OTA_IMG_PENDING_VERIFY;
+}
+
+// The slot an update goes into, NULL with a single-slot partition table
+static const esp_partition_t *otaTarget()
+{
+  const esp_partition_t *next = esp_ota_get_next_update_partition(NULL);
+  const esp_partition_t *running = esp_ota_get_running_partition();
+  return next && running && next->address != running->address ? next : NULL;
+}
+
+static bool otaAllowed(AsyncWebServerRequest *request)
+{
+  if (*otaUser == "" || *otaPassword == "") return true;
+  return request->authenticate(otaUser->c_str(), otaPassword->c_str());
+}
+
+// Why the upload starting with these bytes must be refused, NULL if it may be written
+static const char *otaCheck(AsyncWebServerRequest *request, const uint8_t *data, size_t len)
+{
+  // A custom header makes browsers refuse this request coming from another web site
+  if (!request->hasHeader("X-OTA-Confirm")) return "not confirmed";
+  if (otaRestartAt) return "restarting";
+  if (otaOwner) return "another update is running";
+  if (!otaTarget()) return "no second app slot: flash this version over USB first";
+  if (otaPending()) return "new firmware not confirmed yet: try again in a minute";
+
+  uint32_t desc = 0;
+  if (len >= OTA_HEADER_LEN) memcpy(&desc, data + 32, sizeof(desc));
+  if (len < OTA_HEADER_LEN || data[0] != OTA_IMAGE_MAGIC) return "not a firmware image";
+  if ((data[12] | (data[13] << 8)) != OTA_CHIP_ESP32S3) return "wrong chip: use the v3s firmware";
+  if (desc != OTA_DESC_MAGIC) return "not an application image: use ats-mini.ino.bin";
+  return NULL;
+}
+
+// Remember the first error in the request (freed with it) and drop the half-written image
+static void otaFail(AsyncWebServerRequest *request, const char *why)
+{
+  Serial.printf("[OTA] Refused: %s\r\n", why);
+  if (!request->_tempObject) request->_tempObject = strdup(why);
+  if (otaOwner == request) {
+    Update.abort();
+    otaOwner = NULL;
+  }
+}
+
+static void otaUpload(AsyncWebServerRequest *request, const String &filename, size_t index,
+                      uint8_t *data, size_t len, bool final)
+{
+  if (request->_tempObject || !otaAllowed(request)) return;
+
+  if (index == 0) {
+    const char *why = otaCheck(request, data, len);
+    if (why) return otaFail(request, why);
+    if (!Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)) return otaFail(request, Update.errorString());
+    otaOwner = request;
+    request->onDisconnect([request] () {
+      if (otaOwner == request) {
+        Serial.println("[OTA] Upload interrupted");
+        Update.abort();
+        otaOwner = NULL;
+      }
+    });
+    Serial.println("[OTA] Receiving firmware");
+  }
+  if (otaOwner != request) return;
+
+  if (len && Update.write(data, len) != len) return otaFail(request, Update.errorString());
+  if (final) {
+    // Checks the whole image before making it the boot slot
+    if (!Update.end(true)) return otaFail(request, Update.errorString());
+    Serial.printf("[OTA] %u bytes written, restarting\r\n", (unsigned)(index + len));
+    otaOwner = NULL;
+    otaDone = request;
+    otaRestartAt = (millis() + OTA_RESTART_MS) | 1;
+  }
+}
+
+void otaRegisterRoutes(AsyncWebServer &server, const String &user, const String &password)
+{
+  otaUser = &user;
+  otaPassword = &password;
+  otaWebUp = true;
+
+  server.on("/api/ota", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    // ?auth=1 makes the browser ask for the password before it starts a long upload
+    if (request->hasParam("auth") && !otaAllowed(request)) return request->requestAuthentication();
+
+    const esp_partition_t *target = otaTarget();
+    char json[200];
+    snprintf(json, sizeof(json),
+             "{\"version\":\"%d.%02d\",\"built\":\"%s\",\"slot\":\"%s\",\"max\":%u,\"pending\":%s}",
+             VER_APP / 100, VER_APP % 100, __DATE__, esp_ota_get_running_partition()->label,
+             target ? (unsigned)target->size : 0u, otaPending() ? "true" : "false");
+    request->send(200, "application/json", json);
+  });
+
+  server.on("/api/ota", HTTP_POST, [] (AsyncWebServerRequest *request) {
+    if (!otaAllowed(request)) return request->requestAuthentication();
+    if (otaDone == request) {
+      otaDone = NULL;
+      request->send(200, "application/json", "{\"ok\":true}");
+      return;
+    }
+    const char *why = request->_tempObject ? (const char *)request->_tempObject : "no file received";
+    char json[160];
+    snprintf(json, sizeof(json), "{\"ok\":false,\"error\":\"%s\"}", why);
+    request->send(400, "application/json", json);
+  }, otaUpload);
+}
+
+void otaTickTime()
+{
+  if (otaRestartAt && (int32_t)(millis() - otaRestartAt) >= 0) ESP.restart();
+
+  static uint32_t checkedAt = 0, healthyAt = 0;
+  static bool confirmed = false;
+  if (confirmed || millis() - checkedAt < 1000) return;
+  checkedAt = millis();
+
+  if (!otaWebUp || !(WiFi.status() == WL_CONNECTED || (WiFi.getMode() & WIFI_MODE_AP))) {
+    healthyAt = 0;
+  } else if (!healthyAt) {
+    healthyAt = checkedAt | 1;
+  } else if (checkedAt - healthyAt >= OTA_HEALTHY_MS) {
+    confirmed = true;
+    if (otaPending() && esp_ota_mark_app_valid_cancel_rollback() == ESP_OK)
+      Serial.println("[OTA] New firmware confirmed");
+  }
+}
+
+#endif // BOARD_V3S

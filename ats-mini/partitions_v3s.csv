@@ -1,0 +1,10 @@
+# Name,   Type, SubType,  Offset,   Size,     Flags
+# V3S (16 MB flash): partitions.csv plus a second app slot for updates over Wi-Fi.
+# The classic board (4 MB) keeps partitions.csv. Offsets shared by both files must match.
+nvs,      data, nvs,      0x9000,   0x5000,
+otadata,  data, ota,      0xe000,   0x2000,
+app0,     app,  ota_0,    0x10000,  0x2F0000,
+littlefs, data, littlefs, 0x300000, 0xC0000,
+settings, data, nvs,      0x3C0000, 0x10000,
+coredump, data, coredump, 0x3D0000, 0x10000,
+app1,     app,  ota_1,    0x3E0000, 0x2F0000,

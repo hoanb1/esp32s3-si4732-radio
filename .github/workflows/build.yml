@@ -44,11 +44,25 @@ jobs:
             fqbn: esp32:esp32:esp32:PartitionScheme=huge_app
             artifact-suffix: classic
             build-dir: esp32.esp32.esp32
+            cli-compile-flags: |
+              - --profile
+              - classic
+              - --export-binaries
           - profile: v3s
             # If you change this line, change it in sketch.yaml as well
             fqbn: esp32:esp32:esp32s3:CDCOnBoot=cdc,USBMode=hwcdc,PSRAM=opi,FlashSize=16M,FlashMode=qio,PartitionScheme=custom,DebugLevel=none
             artifact-suffix: v3s
             build-dir: esp32.esp32.esp32s3
+            # Two app slots for updates over Wi-Fi: partitions_v3s.csv replaces the copy of
+            # partitions.csv (see ats-mini/Makefile)
+            cli-compile-flags: |
+              - --profile
+              - v3s
+              - --export-binaries
+              - --build-property
+              - 'recipe.hooks.prebuild.9.pattern=cp "{build.source.path}/partitions_v3s.csv" "{build.path}/partitions.csv"'
+              - --build-property
+              - upload.maximum_size=3080192
 
     outputs:
       slug: ${{ steps.slug.outputs.slug }}
@@ -73,10 +87,7 @@ jobs:
           sketch-paths: |
             - ats-mini
           fqbn: ${{ matrix.board.fqbn }}
-          cli-compile-flags: |
-            - --profile
-            - ${{ matrix.board.profile }}
-            - --export-binaries
+          cli-compile-flags: ${{ matrix.board.cli-compile-flags }}
           # Disabled to prevent building artifact for a previous commit
           enable-deltas-report: false
           enable-warnings-report: true
