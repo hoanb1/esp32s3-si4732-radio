@@ -1,4 +1,5 @@
 #include "Layout-FT8.h"
+#include "DigitalFreqs.h"
 #include "Common.h"
 #include "Themes.h"
 #include "Utils.h"
@@ -1541,34 +1542,39 @@ const char* ft8GetDisplayModeDesc() {
   return bandModeDesc[currentMode];
 }
 
+static_assert(sizeof(DIGITAL_FREQS) / sizeof(DIGITAL_FREQS[0]) == FT8_LAST_BAND - FT8_FIRST_BAND + 1,
+              "one DIGITAL_FREQS row per amateur band");
+
+// Receiver settings used for FT8/FT4 (caller applies them to the chip)
+static void setDigitalRxProfile(Band &band) {
+  SsbAgcIdx = 0;
+  SsbAvcIdx = 84;
+  SsbSoftMuteIdx = 0;
+  band.bandwidthIdx = 5; // 4.0k wide flat passband for FT8/FT4
+}
+
+static void applyDigitalRxProfile() {
+  setDigitalRxProfile(bands[bandIdx]);
+  doAgc(0);
+  doAvc(0);
+  doBandwidth(0);
+}
+
 void ft8CheckFrequencyDigitalMode(uint16_t freqKhz, uint8_t mode) {
-  static const uint16_t ft8Khz[9] = { 1840, 3573, 7074, 10136, 14074, 18100, 21074, 24915, 28074 };
-  static const uint16_t ft4Khz[8] = { 3575, 7047, 10140, 14080, 18104, 21140, 24919, 28180 };
   if (mode == USB) {
-    for (int i = 0; i < 9; i++) {
-      if (freqKhz == ft8Khz[i]) {
-        SsbAgcIdx = 0;
-        SsbAvcIdx = 84;
-        SsbSoftMuteIdx = 0;
-        bands[bandIdx].bandwidthIdx = 5; // 4.0k wide flat passband for FT8
-        doAgc(0);
-        doAvc(0);
-        doBandwidth(0);
+    // All FT8 dials are checked before the FT4 ones
+    for (const DigitalFreq &d : DIGITAL_FREQS) {
+      if (freqKhz == d.ft8Khz) {
+        applyDigitalRxProfile();
         // 1840 is in use by both modes: keep FT4 if it is already selected
-        bool keepFt4 = freqKhz == 1840 && ft8GetDigitalMode() == FT8_DIG_FT4;
+        bool keepFt4 = freqKhz == d.ft4Khz && ft8GetDigitalMode() == FT8_DIG_FT4;
         ft8SetDigitalMode(keepFt4 ? FT8_DIG_FT4 : FT8_DIG_FT8);
         return;
       }
     }
-    for (int i = 0; i < 8; i++) {
-      if (freqKhz == ft4Khz[i]) {
-        SsbAgcIdx = 0;
-        SsbAvcIdx = 84;
-        SsbSoftMuteIdx = 0;
-        bands[bandIdx].bandwidthIdx = 5; // 4.0k wide flat passband for FT4
-        doAgc(0);
-        doAvc(0);
-        doBandwidth(0);
+    for (const DigitalFreq &d : DIGITAL_FREQS) {
+      if (freqKhz == d.ft4Khz) {
+        applyDigitalRxProfile();
         ft8SetDigitalMode(FT8_DIG_FT4);
         return;
       }
@@ -1578,22 +1584,16 @@ void ft8CheckFrequencyDigitalMode(uint16_t freqKhz, uint8_t mode) {
 }
 
 void ft8TuneBandDigitalFreq(int bId, uint8_t digMode) {
-  static const uint16_t ft8Khz[9] = { 1840, 3573, 7074, 10136, 14074, 18100, 21074, 24915, 28074 };
-  static const uint16_t ft4Khz[9] = { 1840, 3575, 7047, 10140, 14080, 18104, 21140, 24919, 28180 };
-  static const int16_t  ft4Bfo[9] = {    0,    0,  500,     0,     0,     0,     0,     0,     0 };
-  if (bId < 18 || bId > 26) {
+  if (bId < FT8_FIRST_BAND || bId > FT8_LAST_BAND) {
     bId = 24; // Default 15M (21.074 MHz) amateur band
   }
-  int idx = bId - 18;
-  uint16_t khz = (digMode == FT8_DIG_FT4) ? ft4Khz[idx] : ft8Khz[idx];
-  int16_t  bfo = (digMode == FT8_DIG_FT4) ? ft4Bfo[idx] : 0;
-  SsbAgcIdx = 0;
-  SsbAvcIdx = 84;
-  SsbSoftMuteIdx = 0;
+  const DigitalFreq &d = DIGITAL_FREQS[bId - FT8_FIRST_BAND];
+  uint16_t khz = (digMode == FT8_DIG_FT4) ? d.ft4Khz : d.ft8Khz;
+  int16_t  bfo = (digMode == FT8_DIG_FT4) ? d.ft4Bfo : 0;
+  setDigitalRxProfile(bands[bId]);
   ft8SetDigitalMode(digMode);
   bandIdx = (uint8_t)bId;
   bands[bId].bandMode = USB;
-  bands[bId].bandwidthIdx = 5; // 4.0k wide flat passband for FT8/FT4
   bands[bId].currentFreq = khz;
   selectBand((uint8_t)bId, false);
   updateFrequency(khz, false);

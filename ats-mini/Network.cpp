@@ -6,6 +6,7 @@
 #include "Menu.h"
 #include "Draw.h"
 #include "Layout-FT8.h"
+#include "DigitalFreqs.h"
 #include "Ft8Tx.h"
 #include "Si5351Ctl.h"
 #include "PskReporter.h"
@@ -947,19 +948,9 @@ static void runControlAction(const ControlRequest &cr)
           uint16_t khz = (uint16_t)(hz / 1000UL);
           int16_t remBfo = (int16_t)(hz % 1000UL);
           uint8_t keepMode = (currentMode == FM) ? AM : currentMode;
-          static const uint16_t digKhz[17] = {
-            1840, 3573, 7074, 10136, 14074, 18100, 21074, 24915, 28074,
-            3575, 7047, 10140, 14080, 18104, 21140, 24919, 28180
-          };
           // keep=1 (digit stepping) tunes like the step buttons: no forced switch to USB on a digital dial frequency
-          bool isDigFreq = false;
-          for (int i = 0; i < 17 && getParamStr("keep") != "1"; i++) {
-            if (khz == digKhz[i]) {
-              keepMode = USB;
-              isDigFreq = true;
-              break;
-            }
-          }
+          bool isDigFreq = getParamStr("keep") != "1" && isDigitalDial(khz);
+          if (isDigFreq) keepMode = USB;
 
           if (bandIdx == 0 || !isFreqInBand(getCurrentBand(), khz) || (isDigFreq && currentMode != USB)) {
             int matchedBand = 1; // Fallback to ALL band (150..30000 kHz)
