@@ -123,6 +123,10 @@ When on the go, you can set up a mobile Wi-Fi hotspot on your smartphone and use
 
 <!-- ### Receiver settings available via Wi-Fi only -->
 
+## Web page tuning
+
+Each digit of the large frequency on the web page has a ▲ above it and a ▼ below it (shown on hover, and always on touch screens). Click an arrow, use the mouse wheel over a digit, or focus a digit and press the up and down arrow keys to step that place; the value carries into the higher digits and stops at the band limits. Click the number itself to type a frequency.
+
 ## Schedule
 
 The receiver can download the [EiBi](http://eibispace.de/dx/eibi.txt) shortwave schedule and use it to display broadcasting stations, allowing you to quickly tune to them. Here’s how it works:

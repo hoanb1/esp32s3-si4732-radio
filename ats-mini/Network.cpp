@@ -921,8 +921,9 @@ static void runControlAction(const ControlRequest &cr)
             1840, 3573, 7074, 10136, 14074, 18100, 21074, 24915, 28074,
             3575, 7047, 10140, 14080, 18104, 21140, 24919, 28180
           };
+          // keep=1 (digit stepping) tunes like the step buttons: no forced switch to USB on a digital dial frequency
           bool isDigFreq = false;
-          for (int i = 0; i < 17; i++) {
+          for (int i = 0; i < 17 && getParamStr("keep") != "1"; i++) {
             if (khz == digKhz[i]) {
               keepMode = USB;
               isDigFreq = true;

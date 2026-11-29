@@ -84,12 +84,17 @@ input[type=range]{accent-color:var(--accent);cursor:pointer;flex:1;min-width:80p
 .sb{width:5px;background:var(--line);border-radius:1px}.sb.on{background:var(--green)}.sb.plus{background:var(--red)}
 .pill{padding:1px 6px;border-radius:4px;background:var(--line);color:var(--muted);border:1px solid var(--border);font-size:.68rem}
 .pill.on{background:var(--sel);color:#fff;border-color:var(--accent)}
-.freq{display:flex;align-items:baseline;justify-content:center;gap:var(--s2);padding:var(--s2) 0;cursor:text}
-.freq b{font-size:3rem;font-weight:900;color:#fff;letter-spacing:1px;line-height:1}
+.freq{display:flex;align-items:center;justify-content:center;gap:var(--s2);padding:var(--s2) 0;cursor:text}
+.freq b{display:inline-flex;align-items:center;font-size:3rem;font-weight:900;color:#fff;letter-spacing:1px;line-height:1}
 .freq>span{font-size:1rem;color:var(--muted);font-weight:800}
-.freq b .dg{display:inline-block;border-radius:4px;user-select:none;-webkit-user-select:none}
-.freq b .dg:hover{background:rgba(255,48,48,.18);color:var(--red)}
-.freq b .dg.off:hover{background:none;color:inherit}
+.freq .dc{display:inline-flex;flex-direction:column;align-items:center;user-select:none;-webkit-user-select:none}
+.freq .dg{border-radius:4px}
+.freq .dc:not(.off):hover .dg,.freq .dg:focus-visible{background:rgba(255,48,48,.18);color:var(--red)}
+.freq .ar{display:block;width:100%;height:17px;min-height:0;padding:0;border:0;border-radius:4px;background:none;color:var(--muted);font-size:.6rem;line-height:17px;opacity:0;touch-action:manipulation}
+.freq .ar:hover{background:var(--btn);color:var(--red)}
+.freq .dc:hover .ar,.freq .dc:focus-within .ar{opacity:1}
+.freq .dc.off .ar{visibility:hidden}
+@media(hover:none),(pointer:coarse),(max-width:600px){.freq .ar{opacity:1;height:22px;line-height:22px}}
 #freqEdit{font-size:2.4rem;font-weight:900;width:7.5ch;padding:0 6px;background:var(--inset);color:#fff;border:2px solid var(--red);border-radius:8px;line-height:1.1}
 @media(max-width:420px){.freq b{font-size:2.4rem}#freqEdit{font-size:2rem}}
 .steps{display:flex;flex-wrap:wrap;gap:3px}
@@ -213,7 +218,7 @@ main{padding:6px;gap:6px}
         <span class="pill" id="stereoPill">MONO</span>
       </div>
     </div>
-    <div class="freq mono" id="freqBox" title="Click to type a frequency (kHz or MHz) · mouse wheel on a digit tunes it">
+    <div class="freq mono" id="freqBox" title="Click the number to type a frequency (kHz or MHz) · ▲ ▼ or mouse wheel step a digit">
       <b id="freqDisplay">---</b><input id="freqEdit" class="mono hidden" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="7074"><span id="unitDisplay">kHz</span>
     </div>
     <div class="row sp">
@@ -609,65 +614,108 @@ async function selectRadioMode(m) {
   if (c) await sendCtrl(c[0], c[0] === 'mode' ? { mode: c[1] } : { val: c[1] });
 }
 
-// Frequency display: wheel on a digit tunes its decade, click types a value
-let freqDigitsSig = '', tunePendingHz = 0, tuneBusy = false, freqEditing = false;
+// Frequency display: click types a value; the arrows, wheel or Up/Down keys on a digit step its place
+let freqDigitsSig = '', freqEditing = false;
+let stepTarget = null, stepSent = null, stepTimer = 0, stepBusy = false, stepHold = 0;
 function renderFreq(d) {
   if (freqEditing) return;
-  const sig = `${d.freq_khz}|${d.mode_id}`;
+  if (stepTarget !== null) {   // optimistic value stays until the radio reports it, or gives up
+    const shown = Math.round(parseFloat(d.freq_khz) * (d.mode_id === 0 ? 1e6 : 1e3));
+    if (stepBusy || stepTimer || (shown !== stepTarget && Date.now() < stepHold)) return;
+    stepTarget = null;
+  }
+  drawDigits(String(d.freq_khz), d.mode_id);
+}
+// Digits are updated in place, so hover and keyboard focus survive a step
+function drawDigits(txt, modeId) {
+  const sig = `${txt}|${modeId}`;
   if (sig === freqDigitsSig) return;
   freqDigitsSig = sig;
-  const txt = String(d.freq_khz), dot = txt.indexOf('.');
-  const isFm = d.mode_id === 0, ssb = d.mode_id === 1 || d.mode_id === 2;
+  const dot = txt.indexOf('.'), isFm = modeId === 0, ssb = modeId === 1 || modeId === 2;
   const unitHz = isFm ? 1e6 : 1e3;   // value of the digit just left of the dot
-  const box = $('freqDisplay');
-  box.textContent = '';
-  for (let i = 0; i < txt.length; i++) {
-    const ch = txt[i];
-    if (ch < '0' || ch > '9') { box.append(ch); continue; }
+  const box = $('freqDisplay'), shape = txt.replace(/\d/g, '0');
+  if (box.dataset.shape !== shape) {
+    box.dataset.shape = shape;
+    box.textContent = '';
+    for (const ch of shape) {
+      if (ch !== '0') { box.append(ch); continue; }
+      const c = document.createElement('span');
+      c.className = 'dc';
+      c.innerHTML = '<button type="button" class="ar" data-dir="1" tabindex="-1">▲</button><span class="dg"></span><button type="button" class="ar" data-dir="-1" tabindex="-1">▼</button>';
+      box.append(c);
+    }
+  }
+  const cells = box.querySelectorAll('.dc');
+  for (let i = 0, n = 0; i < txt.length; i++) {
+    if (shape[i] !== '0') continue;
     const pos = dot < 0 ? txt.length - 1 - i : (i < dot ? dot - 1 - i : -(i - dot));
     const place = Math.round(unitHz * Math.pow(10, pos));
-    const e = document.createElement('span');
-    e.className = 'dg';
-    e.textContent = ch;
-    e.dataset.hz = place;
+    const c = cells[n++], dg = c.children[1];
     // FM tunes in 10 kHz, AM in 1 kHz, SSB/CW/FT8 down to 10 Hz
-    if ((isFm && place < 10000) || (!isFm && !ssb && place < 1000)) e.classList.add('off');
-    box.append(e);
+    const off = (isFm && place < 10000) || (!isFm && !ssb && place < 1000);
+    c.classList.toggle('off', off);
+    c.dataset.hz = place;
+    dg.textContent = txt[i];
+    dg.tabIndex = off ? -1 : 0;
+    const name = place >= 1e6 ? `${place / 1e6} MHz` : place >= 1000 ? `${place / 1000} kHz` : `${place} Hz`;
+    dg.setAttribute('aria-label', `${txt[i]}, ${name} digit`);
+    c.children[0].setAttribute('aria-label', `Up ${name}`);
+    c.children[2].setAttribute('aria-label', `Down ${name}`);
   }
 }
 
-// Coalesce wheel/click steps: one control request in flight, the rest add up
-function tuneByHz(hz) {
-  tunePendingHz += hz;
-  if (!tuneBusy) flushTune();
+// Steps add up on an optimistic target with carry and borrow, clamped to the band; one request in flight
+function digitStep(c, dir) {
+  const d = curStatus;
+  if (!c || c.classList.contains('off') || d.mode_id === undefined) return;
+  const isFm = d.mode_id === 0, shownUnit = isFm ? 1e6 : 1e3;
+  const rawUnit = isFm ? 1e4 : 1e3;   // band limits come in 10 kHz (FM) or kHz
+  let hz = stepTarget !== null ? stepTarget : Math.round(parseFloat(d.freq_khz) * shownUnit);
+  hz += dir * Number(c.dataset.hz);
+  if (d.band_min) hz = Math.max(hz, d.band_min * rawUnit);
+  if (d.band_max) hz = Math.min(hz, d.band_max * rawUnit);
+  stepTarget = hz;
+  drawDigits((hz / shownUnit).toFixed(2), d.mode_id);
+  if (!stepTimer && !stepBusy) stepTimer = setTimeout(sendStep, 80);
 }
-async function flushTune() {
-  tuneBusy = true;
-  while (tunePendingHz) {
-    const hz = tunePendingHz;
-    tunePendingHz = 0;
-    const ssb = curStatus.mode_id === 1 || curStatus.mode_id === 2;
-    if (Math.abs(hz) >= 1000 || !ssb) await sendCtrl('tune', { delta: Math.trunc(hz / 1000) || Math.sign(hz) });
-    else await sendCtrl('bfo_step', { delta: hz });
+async function sendStep() {
+  stepTimer = 0;
+  stepBusy = true;
+  while (stepTarget !== null && stepTarget !== stepSent) {
+    stepSent = stepTarget;
+    await sendCtrl('freq', { freq: stepSent, unit: 'hz', keep: 1 });
+    stepHold = Date.now() + 1500;
+    if (stepTarget !== stepSent) await new Promise(r => setTimeout(r, 80));
   }
-  tuneBusy = false;
+  stepSent = null;
+  stepBusy = false;
 }
 
-function digitStep(e, dir) {
-  if (e.classList.contains('off')) return;
-  tuneByHz(dir * Number(e.dataset.hz));
-  freqDigitsSig = '';   // redraw from the next status
-}
 $('freqDisplay').addEventListener('wheel', ev => {
-  const e = ev.target.closest('.dg');
-  if (!e) return;
+  const c = ev.target.closest('.dc');
+  if (!c || c.classList.contains('off') || !ev.deltaY) return;
   ev.preventDefault();
-  digitStep(e, ev.deltaY < 0 ? 1 : -1);
+  digitStep(c, ev.deltaY < 0 ? 1 : -1);
 }, { passive: false });
-$('freqBox').addEventListener('click', ev => { if (ev.target.id !== 'freqEdit') openFreqEdit(''); });
+$('freqDisplay').addEventListener('keydown', ev => {
+  const c = ev.target.closest('.dc');
+  if (!c) return;
+  if (ev.key === 'ArrowUp' || ev.key === 'ArrowDown') { ev.preventDefault(); digitStep(c, ev.key === 'ArrowUp' ? 1 : -1); }
+  else if (ev.key === 'ArrowLeft' || ev.key === 'ArrowRight') {
+    const cells = [...$('freqDisplay').querySelectorAll('.dc:not(.off)')];
+    const next = cells[cells.indexOf(c) + (ev.key === 'ArrowLeft' ? -1 : 1)];
+    if (next) { ev.preventDefault(); next.children[1].focus(); }
+  } else if (ev.key === 'Enter') { ev.preventDefault(); openFreqEdit(''); }
+});
+$('freqBox').addEventListener('click', ev => {
+  const ar = ev.target.closest('.ar');
+  if (ar) digitStep(ar.parentNode, Number(ar.dataset.dir));
+  else if (ev.target.id !== 'freqEdit') openFreqEdit('');
+});
 function openFreqEdit(initial) {
   const inp = $('freqEdit');
   freqEditing = true;
+  stepTarget = null;
   $('freqDisplay').classList.add('hidden');
   inp.classList.remove('hidden');
   inp.value = initial;
