@@ -322,7 +322,7 @@ void presetOverridesLoad()
 
 void presetFormatName(char *buf, size_t len, uint32_t freqHz, uint8_t mode, uint8_t band, uint8_t dig)
 {
-  const char *modeName = dig == FT8_DIG_FT8 ? "FT8" : dig == FT8_DIG_FT4 ? "FT4" :
+  const char *modeName = dig == FT8_DIG_FT8 ? "FT8" : dig == FT8_DIG_FT4 ? "FT4" : dig == FT8_DIG_SSTV ? "SSTV" :
                          mode < getTotalModes() ? bandModeDesc[mode] : "?";
 
   if(mode == FM)

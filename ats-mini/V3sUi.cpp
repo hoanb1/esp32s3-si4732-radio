@@ -31,7 +31,7 @@ static const V3sIcon *const icons[] =
   &I_TARGET, &I_INFO, &I_SUN, &I_RDS, &I_CLOCK, &I_GLOBE, &I_PALETTE, &I_LAYOUT,
   &I_ZOOM, &I_SCROLL, &I_MOON, &I_POWER, &I_DOWNLOAD, &I_WIFI, &I_PERSON, &I_SEND,
   &I_PENCIL, &I_PLAY, &I_UP, &I_DOWN, &I_CHECK, &I_WARNING, &I_TURN, &I_PUSH,
-  &I_HOLD
+  &I_HOLD, &I_IMAGE14
 };
 
 // Blend a w x h block of 4-bit alpha pixels into the sprite

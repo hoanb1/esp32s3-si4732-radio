@@ -11,6 +11,7 @@
 #include "Storage.h"
 #include "Ft8Tx.h"
 #include "PskReporter.h"
+#include "SstvRx.h"
 
 #include "Si5351Ctl.h"
 #include <Preferences.h>
@@ -562,6 +563,7 @@ static void adcTask(void *arg) {
         blkSet(wBuf, sampleIdx, (int32_t)lroundf(acc));
         uint8_t *ring = webAudRing;
 #ifdef BOARD_V3S
+        sstvFeed(acc);
         static bool webAudWas = false;
         if (ring && !webAudWas) webAudDc = acc;   // start at the present DC level: no thump
         webAudWas = ring != NULL;
@@ -833,7 +835,8 @@ static void pushMonitorRowToWaterfalls(const monitor_t *mon, int blockIdx) {
 
   // Scroll waterfall (WEB_WF_ROWS x 120 cols) down by 1 row
   memmove(&webWf[120], &webWf[0], (WEB_WF_ROWS - 1) * 120);
-  bool slotAligned = (ft8DigitalMode != FT8_DIG_OFF) && (currentMode == USB || currentMode == LSB) && monSlotUsable;
+  bool slotAligned = (ft8DigitalMode == FT8_DIG_FT8 || ft8DigitalMode == FT8_DIG_FT4) &&
+                     (currentMode == USB || currentMode == LSB) && monSlotUsable;
   storeHiResRow(rowMag0, numBins, webWfRowCount, slotAligned ? (uint8_t)blockIdx : 255, (uint8_t)(monSlotId % 240));
   webWfRowCount++;
   bool ssbMode = isSSB();
@@ -1323,6 +1326,10 @@ bool ft8TickWaterfall() {
   uint8_t slotSec = s % 15;
   bool digActive = ft8DigitalMode != FT8_DIG_OFF && !autoCalActive() && (currentMode == USB || currentMode == LSB);
   bool ft4Mode = HAS_FT4 && digActive && ft8DigitalMode == FT8_DIG_FT4;
+  bool sstvMode = digActive && ft8DigitalMode == FT8_DIG_SSTV;
+#ifdef BOARD_V3S
+  sstvSetActive(sstvMode);
+#endif
 
 
   // Drain any pending 160ms ADC blocks from the lock-free ring buffer
@@ -1433,7 +1440,7 @@ bool ft8TickWaterfall() {
 
     // In non-digital mode (FM / AM / SSB Voice), wrap monitor blocks continuously so waterfall never pauses
     // (also while web audio holds part of the buffer: FT8 cannot decode then, so just keep scrolling)
-    bool scrollOnly = !digActive || ft4Mode || webAudBorrowed;
+    bool scrollOnly = !digActive || ft4Mode || sstvMode || webAudBorrowed;
     if (scrollOnly && liveMon.wf.num_blocks >= liveMon.wf.max_blocks) {
       monitor_reset(&liveMon);
     }
@@ -1456,7 +1463,7 @@ bool ft8TickWaterfall() {
   }
 
   // Trigger live FT8 LDPC decoding at 84 blocks (13.44s) so the ~1.07s decode finishes at ~14.51s (before :00.0s of next slot)
-  if (digActive && !ft4Mode && !slotDecoded && !webAudBorrowed) {
+  if (digActive && !ft4Mode && !sstvMode && !slotDecoded && !webAudBorrowed) {
     if (liveMon.wf.num_blocks >= 84 || ((slotSec == 13 && subMs >= 440 || slotSec >= 14) && liveMon.wf.num_blocks >= 55)) {
       slotDecoded = true;
       int cnt = ft8LiveDecode(&liveMon);
@@ -1524,7 +1531,11 @@ uint8_t ft8GetViewMode() {
 }
 
 void ft8SetDigitalMode(uint8_t digMode) {
-  if (digMode > 2) digMode = FT8_DIG_OFF;
+#ifdef BOARD_V3S
+  if (digMode > FT8_DIG_SSTV) digMode = FT8_DIG_OFF;
+#else
+  if (digMode > FT8_DIG_OFF) digMode = FT8_DIG_OFF;
+#endif
   ft8AbortDecode();
   // FT8/FT4 run the SI4732 loud for the ADC, so silence the speaker when entering them and restore it when leaving
   if (digMode != ft8DigitalMode) ft8SpeakerMuted = (digMode != FT8_DIG_OFF);
@@ -1544,6 +1555,7 @@ const char* ft8GetDisplayModeDesc() {
   if (currentMode == USB) {
     if (ft8DigitalMode == FT8_DIG_FT8) return "FT8";
     if (ft8DigitalMode == FT8_DIG_FT4) return "FT4";
+    if (ft8DigitalMode == FT8_DIG_SSTV) return "SSTV";
     if (bands[bandIdx].bandwidthIdx == 0) return "CW";
   }
   return bandModeDesc[currentMode];
@@ -1586,6 +1598,8 @@ void ft8CheckFrequencyDigitalMode(uint16_t freqKhz, uint8_t mode) {
         return;
       }
     }
+    // SSTV has no fixed dial: it stays on while tuning
+    if (ft8DigitalMode == FT8_DIG_SSTV) return;
   }
   ft8SetDigitalMode(FT8_DIG_OFF);
 }
@@ -1594,8 +1608,10 @@ void ft8TuneBandDigitalFreq(int bId, uint8_t digMode) {
   if (bId < FT8_FIRST_BAND || bId > FT8_LAST_BAND) {
     bId = 24; // Default 15M (21.074 MHz) amateur band
   }
+  if (digMode == FT8_DIG_SSTV && !sstvDialKhz(bId - FT8_FIRST_BAND)) bId = 22; // 20M
   const DigitalFreq &d = DIGITAL_FREQS[bId - FT8_FIRST_BAND];
   uint16_t khz = (digMode == FT8_DIG_FT4) ? d.ft4Khz : d.ft8Khz;
+  if (digMode == FT8_DIG_SSTV) khz = sstvDialKhz(bId - FT8_FIRST_BAND);
   int16_t  bfo = (digMode == FT8_DIG_FT4) ? d.ft4Bfo : 0;
   setDigitalRxProfile(bands[bId]);
   ft8SetDigitalMode(digMode);
@@ -2123,6 +2139,81 @@ static void ft8DrawIdle(int cx) {
   }
 }
 
+// Image shown on the SSTV screen: the live one or a saved one picked with the knob
+static const uint16_t *sstvShown(SstvImageInfo &info) {
+  const uint16_t *pixels = NULL;
+  int view = sstvViewIndex();
+  if (view && sstvGetImage(view - 1, info, &pixels)) return pixels;
+  SstvStatus st;
+  sstvGetStatus(st);
+  info = st.live;
+  return info.mode ? sstvLivePixels() : NULL;
+}
+
+// Header line of the SSTV screen: lines received of the shown image
+static void sstvDrawProgress() {
+  char buf[32];
+  SstvImageInfo info = {};
+  sstvShown(info);
+  int height = sstv::modeInfo((sstv::Mode)info.mode).height;
+  int lines = info.mode ? info.lines : 0;
+  SstvStatus st;
+  sstvGetStatus(st);
+  v3sIcon(VI_IMAGE14, 3, 23, V3C_LIME);
+  v3sText(19, 33, "Line", VF_10B, V3C_MUTED);
+  spr.fillRoundRect(42, 26, 226, 7, 3, V3C_BAR_BG);
+  int fill = height ? lines * 226 / height : 0;
+  if (fill >= 6) spr.fillRoundRect(42, 26, fill, 7, 3, st.receiving && !sstvViewIndex() ? V3C_AMBER : V3C_LIME);
+  snprintf(buf, sizeof(buf), "%d/%d", lines, height);
+  v3sText(317, 33, buf, VF_11X, V3C_TEXT, V3_RIGHT);
+}
+
+// SSTV screen body: thumbnail on the left, mode and reception data on the right
+static void sstvDrawBody() {
+  char buf[40];
+  SstvImageInfo info = {};
+  const uint16_t *pixels = sstvShown(info);
+  if (!pixels || !info.mode) {
+    v3sIcon(VI_IMAGE14, 153, 46, V3C_LIME);
+    v3sText(160, 76, "Listening for SSTV", VF_13X, V3C_TEXT, V3_CENTER);
+    v3sText(160, 94, "Martin M1  Scottie S1  Robot36", VF_11B, V3C_MUTED, V3_CENTER);
+    snprintf(buf, sizeof(buf), "Audio Vpp %d  RMS %.0f", lastAdcVpp, lastBlockRms);
+    v3sText(160, 111, buf, VF_11B, V3C_MUTED, V3_CENTER);
+    return;
+  }
+
+  const sstv::ModeInfo &m = sstv::modeInfo((sstv::Mode)info.mode);
+  const int tw = 120, th = tw * m.height / m.width;
+  const int ty = 38 + (96 - th) / 2;
+  for (int y = 0; y < th; y++) {
+    const uint16_t *row = pixels + (y * m.height / th) * sstv::MAX_WIDTH;
+    for (int x = 0; x < tw; x++) spr.drawPixel(3 + x, ty + y, row[x * m.width / tw]);
+  }
+  spr.drawRect(2, ty - 1, tw + 2, th + 2, V3C_LINE);
+
+  SstvStatus st;
+  sstvGetStatus(st);
+  int view = sstvViewIndex();
+  v3sText(132, 52, m.name, VF_15X, V3C_TEXT);
+  if (view) snprintf(buf, sizeof(buf), "Saved %d/%d", view, sstvImageCount());
+  else strcpy(buf, st.receiving ? "Receiving" : "Done");
+  v3sText(317, 52, buf, VF_11X, view ? V3C_MUTED : st.receiving ? V3C_AMBER : V3C_GOOD, V3_RIGHT);
+  snprintf(buf, sizeof(buf), "VIS %u    %u x %u", m.vis, m.width, m.height);
+  v3sText(132, 72, buf, VF_11B, V3C_MUTED);
+  snprintf(buf, sizeof(buf), "Offset %+d Hz", info.offsetHz);
+  v3sText(132, 90, buf, VF_11B, V3C_MUTED);
+  snprintf(buf, sizeof(buf), "Slant %+d ppm", info.slantPpm);
+  v3sText(132, 108, buf, VF_11B, V3C_MUTED);
+  if (info.epoch) {
+    uint32_t s = info.epoch % 86400;
+    uint8_t h = s / 3600, mi = (s / 60) % 60;
+    clockToLocal(&h, &mi);
+    snprintf(buf, sizeof(buf), "Time %02u:%02u:%02u", h, mi, (unsigned)(s % 60));
+  } else strcpy(buf, "Time --:--");
+  v3sIcon(VI_CLOCK12, 132, 117, V3C_MUTED);
+  v3sText(148, 127, buf, VF_11B, V3C_MUTED);
+}
+
 static void ft8DrawHeader() {
   char buf[32];
   spr.fillRect(0, 0, 320, 22, V3C_PANEL);
@@ -2157,6 +2248,11 @@ static void ft8DrawHeader() {
     v3sText(318, 15, buf, VF_10X, V3C_TEXT, V3_RIGHT);
   }
 
+  if (ft8GetDigitalMode() == FT8_DIG_SSTV) {
+    sstvDrawProgress();
+    return;
+  }
+
   // Slot progress, amber while the decoder runs
   uint32_t slotLen = ft8GetDigitalMode() == FT8_DIG_FT4 ? 7500 : 15000;
   uint32_t slotMs = (clockS * 1000UL + utcMs) % slotLen;
@@ -2172,19 +2268,24 @@ static void ft8DrawHeader() {
 static void ft8DrawFooter(const char *statusLine) {
   char buf[32];
   spr.drawFastHLine(0, 135, 320, V3C_LINE);
-  if (ft8ViewMode != FT8_VIEW_LOG) {
+  bool sstvScreen = ft8GetDigitalMode() == FT8_DIG_SSTV;
+  if (ft8ViewMode != FT8_VIEW_LOG && !sstvScreen) {
     v3sText(3, 145, "200", VF_10B, V3C_MUTED);
     v3sText(ft8ViewMode == FT8_VIEW_SPLIT ? 81 : 82, 145, ft8ViewMode == FT8_VIEW_SPLIT ? "2.9k Hz" : "- 2.9k Hz",
             VF_10B, V3C_MUTED, ft8ViewMode == FT8_VIEW_SPLIT ? V3_RIGHT : V3_LEFT);
   }
 
-  int left = ft8ViewMode == FT8_VIEW_WATERFALL ? 150 : 87;
+  int left = ft8ViewMode == FT8_VIEW_WATERFALL && !sstvScreen ? 150 : 87;
   if (statusLine && statusLine[0]) {
     v3sText(left, 145, statusLine, VF_11X, V3C_TEXT, V3_LEFT, 318 - left);
     return;
   }
 
-  if (ft8ViewMode != FT8_VIEW_WATERFALL) {
+  if (sstvScreen) {
+    v3sIcon(VI_IMAGE14, 4, 133, V3C_MUTED);
+    snprintf(buf, sizeof(buf), "%d saved", sstvImageCount());
+    v3sText(22, 145, buf, VF_105X, V3C_TEXT);
+  } else if (ft8ViewMode != FT8_VIEW_WATERFALL) {
     if (ft8IsDecoding) v3sText(87, 145, "Decoding", VF_105X, V3C_AMBER);
     else {
       v3sIcon(VI_RX10, 87, 136, V3C_MUTED);
@@ -2202,7 +2303,7 @@ static void ft8DrawFooter(const char *statusLine) {
   spr.fillRect(166, 139, afW, 6, lastAdcMin < 16 ? V3C_RED : V3C_GOOD);
   if (ft8SpeakerMuted) v3sText(199, 145, "Muted", VF_10B, V3C_AMBER);
 
-  if (pskrEnabled()) {
+  if (pskrEnabled() && !sstvScreen) {
     bool error = pskrHasError();
     if (error) strcpy(buf, "PSK error");
     else snprintf(buf, sizeof(buf), "PSK %lu sent", (unsigned long)pskrSentCount());
@@ -2217,7 +2318,10 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
   spr.fillSprite(V3C_BG);
   ft8DrawHeader();
 
-  if (ft8ViewMode == FT8_VIEW_SPLIT) {
+  bool sstvScreen = ft8GetDigitalMode() == FT8_DIG_SSTV;
+  if (sstvScreen) {
+    sstvDrawBody();
+  } else if (ft8ViewMode == FT8_VIEW_SPLIT) {
     ft8DrawWaterfall(3, 38, 78, 94);
     if (ft8TrafficCount) ft8DrawMessages(false);
     else ft8DrawIdle(202);

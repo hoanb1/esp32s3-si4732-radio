@@ -36,6 +36,7 @@ PATHS = {
     "mode": "M3 18h3c4 0 3-12 6-12s2 12 6 12h3",
     "bars": "M5 20v-6M10 20V4M15 20V9M20 20v-3",
     "menu": "M4 6h16M4 12h16M4 18h16",
+    "image": "M3 5H21V19H3ZM3 16L9 11L13 14L16 12L21 16M15 8.5H16.5",
     "bolt": "M13 3 6 13h5l-1 8 7-10h-5z",
     "save": "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
     "back": "M9 6l-5 5 5 5M4 11h11a5 5 0 0 1 0 10h-3",
@@ -121,6 +122,7 @@ ICONS = [  # C name, path, scale, stroke width (view box units)
     ("TURN", "turn", 0.5, 2.4),
     ("PUSH", "push", 0.5, 2.4),
     ("HOLD", "back", 0.5, 2.4),
+    ("IMAGE14", "image", .58, 2.4),
 ]
 
 SS = 8  # supersampling

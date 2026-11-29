@@ -7,6 +7,7 @@
 #include "Draw.h"
 #include "EIBI.h"
 #include "Layout-FT8.h"
+#include "DigitalFreqs.h"
 #include "PskReporter.h"
 #include "StationEdit.h"
 #include "AutoCal.h"
@@ -122,7 +123,7 @@ static bool menuAvailable(int idx)
   switch(idx)
   {
     case MENU_FT8VIEW:
-    case MENU_FT8CLEAR: return(isDigitalMode());
+    case MENU_FT8CLEAR: return(isDigitalMode() && ft8GetDigitalMode() != FT8_DIG_SSTV);
     case MENU_STEP:
     case MENU_SEEK:
     case MENU_SCAN:
@@ -876,15 +877,20 @@ void doAgc(int16_t enc)
   rx.setAutomaticGainControl(disableAgc, agcNdx);
 }
 
-// LCD Mode menu: 0=LSB, 1=USB, 2=AM, 3=FT8, 4=FT4, 5=FM
-static const char * const modeMenuDesc[6] = { "LSB", "USB", "AM", "FT8", "FT4", "FM" };
+// LCD Mode menu: 0=LSB, 1=USB, 2=AM, 3=FT8, 4=FT4, (V3S: SSTV,) FM last
+#ifdef BOARD_V3S
+static const char * const modeMenuDesc[] = { "LSB", "USB", "AM", "FT8", "FT4", "SSTV", "FM" };
+#else
+static const char * const modeMenuDesc[] = { "LSB", "USB", "AM", "FT8", "FT4", "FM" };
+#endif
 
 static int getModeMenuIdx()
 {
-  if (currentMode == FM) return 5;
+  if (currentMode == FM) return LAST_ITEM(modeMenuDesc);
   if (currentMode == USB) {
     if (ft8GetDigitalMode() == FT8_DIG_FT8) return 3;
     if (ft8GetDigitalMode() == FT8_DIG_FT4) return 4;
+    if (ft8GetDigitalMode() == FT8_DIG_SSTV) return 5;
     return 1;
   }
   if (currentMode == AM) return 2;
@@ -901,6 +907,12 @@ static const int ALL_BAND_IDX = 1;
 static int lastHfBand = -1;   // Band to return to when leaving FM
 
 static bool isHamBand(int idx) { return(idx >= FT8_FIRST_BAND && idx <= FT8_LAST_BAND); }
+
+// A band the digital mode has a dial frequency on
+static bool hasDigitalDial(int idx, uint8_t dig)
+{
+  return isHamBand(idx) && (dig != FT8_DIG_SSTV || sstvDialKhz(idx - FT8_FIRST_BAND));
+}
 
 static void saveBandState()
 {
@@ -932,9 +944,9 @@ void changeBand(int idx, bool drawLoadingSSB, bool autoDigital)
   bool cw = mode == USB && bands[bandIdx].bandwidthIdx == 0;
   saveBandState();
 
-  // FT8/FT4 are kept between the amateur bands and switched off elsewhere
+  // Digital modes are kept between the bands they are used on and switched off elsewhere
   if (dig != FT8_DIG_OFF) {
-    if (isHamBand(idx)) {
+    if (hasDigitalDial(idx, dig)) {
       ft8TuneBandDigitalFreq(idx, dig);
       return;
     }
@@ -977,14 +989,21 @@ void changeMode(uint8_t mode, bool cw, bool drawLoadingSSB)
 
 void changeDigitalMode(uint8_t dig)
 {
-  if (dig != FT8_DIG_FT8 && dig != FT8_DIG_FT4) {
+#ifdef BOARD_V3S
+  bool sstv = dig == FT8_DIG_SSTV;
+#else
+  bool sstv = false;
+#endif
+  if (dig != FT8_DIG_FT8 && dig != FT8_DIG_FT4 && !sstv) {
     digitalOff();
     return;
   }
 
   // Off the amateur bands there is no FT8/FT4 traffic: go to a nearby amateur band
   int idx = bandIdx;
-  if (idx == VHF_BAND_IDX)
+  if (sstv) {
+    if (!hasDigitalDial(idx, dig)) idx = hasDigitalDial(lastHfBand, dig) ? lastHfBand : 22; // 20M
+  } else if (idx == VHF_BAND_IDX)
     idx = isHamBand(lastHfBand) ? lastHfBand : 22; // 20M
   else if (!isHamBand(idx))
     idx = ft8NearestBand(currentFrequency + currentBFO / 1000);
@@ -999,6 +1018,10 @@ void doMode(int16_t enc)
 
   if (mIdx == 3 || mIdx == 4)
     changeDigitalMode(mIdx == 4 ? FT8_DIG_FT4 : FT8_DIG_FT8);
+#ifdef BOARD_V3S
+  else if (mIdx == 5)
+    changeDigitalMode(FT8_DIG_SSTV);
+#endif
   else
     changeMode(mIdx == 0 ? LSB : mIdx == 1 ? USB : mIdx == 2 ? AM : FM, false, true);
 }
@@ -1237,7 +1260,7 @@ static void clickTabs(uint8_t tab, bool shortPress)
     case V3_TABS + 2: currentCmd = CMD_VOLUME; break;
     case V3_TABS + 3: v3sTileOpen(CMD_AGC); break;
     case V3_TAB_TUNE:
-      // Leaves FT8/FT4; on the radio screen the knob then picks the digit to tune
+      // Leaves FT8/FT4/SSTV; on the radio screen the knob then picks the digit to tune
       if(ft8GetDigitalMode() == FT8_DIG_OFF)
         currentCmd = CMD_FREQ;
       else

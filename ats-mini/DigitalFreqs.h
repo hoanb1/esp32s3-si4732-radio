@@ -25,6 +25,12 @@ static constexpr DigitalFreq DIGITAL_FREQS[] =
   { 28074, 28180,   0 },
 };
 
+// Usual SSTV calling frequencies (USB) of a row, 0: none
+static inline uint16_t sstvDialKhz(int row)
+{
+  return row == 2 ? 7171 : row == 4 ? 14230 : 0;
+}
+
 // True if khz is an FT8 or FT4 dial frequency
 static inline bool isDigitalDial(uint16_t khz)
 {

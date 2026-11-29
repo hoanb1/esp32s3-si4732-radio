@@ -38,8 +38,16 @@ body:not(.notx) .rxonly{display:none}
 main{max-width:1280px;margin:0 auto;padding:var(--s2);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);align-items:start}
 .colL,.colR{display:contents}
 main>*,.colL>*,.colR>*{min-width:0;scroll-margin-top:110px}
-#secRx{order:1}#waRow{order:2}#secAud{order:3}#secMem{order:4}#secWf{order:5}#secFt8{order:6}#mapCard{order:10}#foot{order:11}
+#secRx{order:1}#waRow{order:2}#secAud{order:3}#secMem{order:4}#secWf{order:5}#secFt8{order:6}#secSstv{order:6}#mapCard{order:10}#foot{order:11}
 body:not(.dig):not(.showft) #secFt8{display:none}
+body:not(.sstv):not(.showsstv) #secSstv{display:none}
+#sstvCanvas{width:100%;max-width:640px;height:auto;margin:0 auto;background:#000;border:1px solid var(--border);border-radius:10px;image-rendering:pixelated}
+.sstvbar{height:6px;border-radius:999px;background:var(--inset);overflow:hidden}.sstvbar i{display:block;height:100%;width:0;background:var(--accent)}
+.sstvinfo{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s1)}
+#sstvList{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:var(--s2)}
+#sstvList figure{margin:0;display:flex;flex-direction:column;gap:var(--s1)}
+#sstvList canvas{width:100%;height:auto;border-radius:8px;background:#000}
+#sstvList figcaption{display:flex;justify-content:space-between;align-items:center;gap:var(--s1);font-size:.72rem}
 @media(min-width:1100px){main{grid-template-columns:minmax(0,1fr) 370px}.colL,.colR{display:flex;flex-direction:column;gap:var(--s2);min-width:0}.colL{grid-column:1;order:1}.colR{grid-column:2;order:2}.colL>*,.colR>*{order:0}#mapCard,#foot{grid-column:1/-1}}
 #secFt8 .cols{grid-template-columns:minmax(0,1fr)}
 #backdrop{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:25;display:none}
@@ -327,7 +335,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
 <div id="loadBar" role="status"><span class="spin"></span>Loading radio…</div>
 <div id="toast" class="hidden" role="status" aria-live="polite"><span class="tic"></span><span id="toastMsg"></span><button class="s hidden" id="toastBtn"></button></div>
 <dialog id="askDlg" aria-labelledby="askTitle"><form method="dialog"><h3 id="askTitle"></h3><p><b id="askName"></b><br><span class="note" id="askDetail"></span></p><div id="askBtns"></div></form></dialog>
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-step" viewBox="0 0 24 24"><path d="M3 18h5v-6h5V6h8"/></symbol><symbol id="i-bw" viewBox="0 0 24 24"><path d="M3 19c5 0 4-13 9-13s4 13 9 13"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 15 4-5"/></symbol><symbol id="i-squelch" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol><symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 11v10M8 21h8M8.5 14a5 5 0 0 1 0-8M15.5 6a5 5 0 0 1 0 8M5.5 17a9 9 0 0 1 0-14M18.5 3a9 9 0 0 1 0 14"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol><symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 13a10 10 0 0 1 13 0M9 17a5 5 0 0 1 6 0"/><path d="M12 20.5v.1"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 11v2M10 11v2"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5 9 12l10 7zM5 5v14"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol><symbol id="i-phones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2l2-7 4 14 3-10 2 5 2-2h3"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.1M4 12h.1M4 18h.1"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.5-5.4M4 4v4h4"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8z"/></symbol><symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="m6 9 11-6"/><circle cx="15.5" cy="14.5" r="2.5"/><path d="M7 13h3M7 16h3"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></symbol><symbol id="i-ruler" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v4M10 8v3M14 8v4M18 8v3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 0 0-14 0c0 4.900 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol></svg>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 6-5 4 3 3-2 5 4M15 9h1"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-step" viewBox="0 0 24 24"><path d="M3 18h5v-6h5V6h8"/></symbol><symbol id="i-bw" viewBox="0 0 24 24"><path d="M3 19c5 0 4-13 9-13s4 13 9 13"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 15 4-5"/></symbol><symbol id="i-squelch" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol><symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 11v10M8 21h8M8.5 14a5 5 0 0 1 0-8M15.5 6a5 5 0 0 1 0 8M5.5 17a9 9 0 0 1 0-14M18.5 3a9 9 0 0 1 0 14"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol><symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 13a10 10 0 0 1 13 0M9 17a5 5 0 0 1 6 0"/><path d="M12 20.5v.1"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 11v2M10 11v2"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5 9 12l10 7zM5 5v14"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol><symbol id="i-phones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2l2-7 4 14 3-10 2 5 2-2h3"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.1M4 12h.1M4 18h.1"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.5-5.4M4 4v4h4"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8z"/></symbol><symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="m6 9 11-6"/><circle cx="15.5" cy="14.5" r="2.5"/><path d="M7 13h3M7 16h3"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></symbol><symbol id="i-ruler" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v4M10 8v3M14 8v4M18 8v3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 0 0-14 0c0 4.900 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol></svg>
 <div id="top">
   <div id="bar">
     <h1>Amberwave <em id="hdrBoard"></em></h1>
@@ -382,6 +390,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <button id="mBtnCW" onclick="selectRadioMode('CW')">CW</button>
       <button id="mBtnFT8" onclick="selectRadioMode('FT8')">FT8</button>
       <button id="mBtnFT4" onclick="selectRadioMode('FT4')">FT4</button>
+      <button id="mBtnSSTV" class="hidden" onclick="selectRadioMode('SSTV')">SSTV</button>
     </div>
     <div class="steps mono hidden" id="fineRow">
       <button onclick="tuneHz(-100)" title="Fine tune">-100 Hz</button><button onclick="tuneHz(-10)">-10 Hz</button>
@@ -414,6 +423,21 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     <div class="wf" id="wfView"><canvas id="wfCanvas" width="120" height="200"></canvas><canvas id="wfOverlay"></canvas></div>
     <div class="wf-axis mono"><span>200</span><span>740</span><span>1280</span><span>1820</span><span>2360</span><span>2900 Hz</span></div>
    </div></div>
+<div id="secSstv" class="col">
+  <div class="card">
+    <div class="row sp"><span class="row"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><b class="mono">SSTV</b> <span class="badge" id="sstvBadge">Off</span></span>
+      <span class="row"><button class="s" onclick="sstvBand(20)" title="14.230 MHz USB"><svg class="ic" aria-hidden="true"><use href="#i-radio"/></svg>20 m</button><button class="s" onclick="sstvBand(40)" title="7.171 MHz USB"><svg class="ic" aria-hidden="true"><use href="#i-radio"/></svg>40 m</button></span></div>
+    <canvas id="sstvCanvas" width="320" height="256" aria-label="Live SSTV image"></canvas>
+    <div class="sstvbar"><i id="sstvFill"></i></div>
+    <div class="sstvinfo mono"><span class="chip" id="sstvMode">--</span><span class="chip" id="sstvLines">0 lines</span><span class="chip" title="Time the header arrived"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> <b id="sstvTime">--:--:--</b></span><span class="chip">Offset <b id="sstvOfs">--</b></span><span class="chip">Slant <b id="sstvPpm">--</b></span></div>
+    <span class="note">Martin M1 · Scottie S1 · Robot36, detected from the header. Receives in USB.</span>
+  </div>
+  <div class="card">
+    <div class="ch"><h2><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg>Received images</h2></div>
+    <div id="sstvList"></div>
+    <span class="note" id="sstvEmpty">No image yet. The radio keeps the last 4 until restart.</span>
+  </div>
+</div>
 <div id="secFt8" class="col">
 
  <div class="cols eq">
@@ -622,6 +646,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
    </div>
 <button class="vr txonly" onclick="pageGo('heardCard')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Heard me</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
 <button class="vr" onclick="pageGo('secFt8')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Decoded list</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+<button class="vr hidden" id="sstvRow" onclick="pageGo('secSstv')"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span>SSTV images</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
  </details>
  <details class="card grp" id="gDisp">
   <summary><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><h2>Display</h2><b class="gv" id="sumTheme">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
@@ -758,7 +783,7 @@ const BW_OPTIONS = {
   AM:  ['1.0k', '1.8k', '2.0k', '2.5k', '3.0k', '4.0k', '6.0k'],
   SSB: ['0.5k', '1.0k', '1.2k', '2.2k', '3.0k', '4.0k']
 };
-const MODE_CMD = { FT8: ['dig_mode', 0], FT4: ['dig_mode', 1], FM: ['mode', 0], LSB: ['mode', 1], USB: ['mode', 2], AM: ['mode', 3], CW: ['mode', 4] };
+const MODE_CMD = { FT8: ['dig_mode', 0], FT4: ['dig_mode', 1], SSTV: ['dig_mode', 3], FM: ['mode', 0], LSB: ['mode', 1], USB: ['mode', 2], AM: ['mode', 3], CW: ['mode', 4] };
 // v2.35 navigation: tabs and shortcut rows scroll to the existing controls
 function goTo(id) { $(id).scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 // Bottom tabs: Tune, Volume and Memory (a sheet), Menu (the drawer)
@@ -766,7 +791,7 @@ function setTabs(on) { for (const k of ['tab_tune', 'tab_vol', 'tab_mem', 'setBt
 function goTab() {
   closeSheet();
   closeDrawer();
-  document.body.classList.remove('showft');
+  document.body.classList.remove('showft', 'showsstv');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 // The sheet borrows a card from the page and puts it back on close
@@ -796,7 +821,8 @@ $('sheetBody').addEventListener('click', e => { if (e.target.closest('tr.bm')) c
 // Menu rows whose controls live on the page: close the drawer and show them
 function pageGo(id) {
   closeDrawer();
-  if (id !== 'mapCard' && id !== 'wfCard') document.body.classList.add('showft');
+  if (id === 'secSstv') { document.body.classList.add('showsstv'); sstvAt = 0; kick(0); }
+  else if (id !== 'mapCard' && id !== 'wfCard') document.body.classList.add('showft');
   $(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 // Opens the menu group that holds the control and scrolls to it
@@ -1213,11 +1239,12 @@ function applyStatus(d) {
   curStatus = d;
   // the decoder takes over the radio speaker: say so when the user's own action switched it on
   if (!firstStatus && !wasDecoding && d.dig_mode !== undefined && d.dig_mode !== 2 && Date.now() - userTuneAt < 10000)
-    toast('info', `${d.dig_mode === 1 ? 'FT4' : 'FT8'} decoder on${d.mute ? ', radio speaker off' : ''}`, 8000, ['Turn off', () => sendCtrl('dig_mode', { val: 2 })]);
+    toast('info', `${d.dig_mode === 1 ? 'FT4' : d.dig_mode === 3 ? 'SSTV' : 'FT8'} decoder on${d.mute ? ', radio speaker off' : ''}`, 8000, ['Turn off', () => sendCtrl('dig_mode', { val: 2 })]);
   const mode = d.mode || 'FM';
-  const isFt4 = mode === 'FT4', dig = mode === 'FT8' || isFt4;
+  const isFt4 = mode === 'FT4', dig = mode === 'FT8' || isFt4, isSstv = mode === 'SSTV';
   const wsprView = mode === 'USB' && parseFloat(d.freq_khz) >= 14095 && parseFloat(d.freq_khz) <= 14097;   // WSPR 20 m: keep the transmit section
   document.body.classList.toggle('dig', dig || wsprView);
+  document.body.classList.toggle('sstv', isSstv);
   // firmware capability: a receive-only build reports tx:false and every .txonly element stays hidden
   if (hasTx !== (d.tx !== false)) { hasTx = d.tx !== false; document.body.classList.toggle('notx', !hasTx); renderTrafficTable(); }
   const adcPin = d.adc_pin >= 0 && d.adc_pin !== undefined ? d.adc_pin : 34;
@@ -1235,12 +1262,12 @@ function applyStatus(d) {
   if (d.unit_map !== unitMap) { unitMap = d.unit_map; renderBookmarks(); }
   const bs = $('dialBandSelect');
   if (bs !== document.activeElement && bs.value !== String(d.band_id)) bs.value = d.band_id;
-  const activeMode = (dig || mode === 'CW') ? mode : ['FM', 'LSB', 'USB', 'AM'][d.mode_id];
-  for (const m in MODE_CMD) C('mBtn' + m, m === activeMode ? 'on' : '');
+  const activeMode = (dig || isSstv || mode === 'CW') ? mode : ['FM', 'LSB', 'USB', 'AM'][d.mode_id];
+  for (const m in MODE_CMD) { const b = $('mBtn' + m); if (b) b.classList.toggle('on', m === activeMode); }
   T('modeBadge', activeMode);
 
   const ftHint = !dig && d.station === 'FT8';
-  T('stationDisplay', ftHint ? 'FT8 frequency · decoder off, tap to start' : d.station || (mode === 'FT8' ? 'FT8 15 s' : isFt4 ? 'FT4 7.5 s' : '---'));
+  T('stationDisplay', ftHint ? 'FT8 frequency · decoder off, tap to start' : d.station || (mode === 'FT8' ? 'FT8 15 s' : isFt4 ? 'FT4 7.5 s' : isSstv ? 'SSTV image' : '---'));
   C('stationDisplay', ftHint ? 'tap' : '');
   $('stationDisplay').onclick = ftHint ? () => selectRadioMode('FT8') : null;
   T('rdsTextDisplay', d.rds_text ? '— ' + d.rds_text : '');
@@ -1281,7 +1308,7 @@ function applyStatus(d) {
   if (d.is_ap !== undefined) T('sumWifi', d.is_ap ? 'Hotspot' : 'Connected');
   if (d.ip) T('hdrIp', d.ip);
 
-  T('volLbl', dig ? 'Decoder level (GPIO' + adcPin + ')' : 'Volume');
+  T('volLbl', dig || isSstv ? 'Decoder level (GPIO' + adcPin + ')' : 'Volume');
   T('volNote', dig && d.web_audio && d.wa_pause !== false ? 'decoding paused (web audio) ·' : !dig && d.web_audio && d.mute ? 'web audio uses its own level ·' : '');
   if (d.adc_raw && (d.adc_raw[1] <= 45 || d.adc_raw[2] >= 4050)) waClipAt = Date.now();
   $('webAudioBtn').title = 'Plays on this phone or computer' + (d.wa_pause !== false ? ' (pauses FT8 decoding)' : '');
@@ -2602,6 +2629,89 @@ setInterval(() => {
 }, 1000);
 setInterval(() => { if (isDigital() && !document.hidden) { pskrFetch(); renderHeard(); } }, 30000);
 
+// SSTV (boards that have /api/sstv): rows are little-endian RGB565, 320 pixels each
+let sstvOk = false, sstvAt = 0, sstvHead = '', sstvKey = '', sstvRev = -1, sstvDrawn = 0, sstvListSig = null;
+const sstvThumbs = new Map();
+function sstvRows(canvas, buf, from) {
+  const px = new Uint16Array(buf), h = Math.min(px.length / 320 | 0, canvas.height - from);
+  if (h <= 0) return 0;
+  const img = new ImageData(320, h), out = img.data;
+  for (let i = 0; i < 320 * h; i++) {
+    const v = px[i];
+    out[4 * i] = (v >> 11) * 255 / 31; out[4 * i + 1] = (v >> 5 & 63) * 255 / 63; out[4 * i + 2] = (v & 31) * 255 / 31; out[4 * i + 3] = 255;
+  }
+  canvas.getContext('2d').putImageData(img, 0, from);
+  return h;
+}
+const sstvGet = (id, from) => req(`/api/sstv/image?id=${id}&from=${from}`, {}, 'buf', 8000);
+function sstvWhen(i) { return i.epoch ? localHms(new Date(i.epoch * 1000).toISOString().slice(11, 19)) : '--:--:--'; }
+function sstvSave(canvas, i) {
+  const stamp = i.epoch ? new Date(i.epoch * 1000).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-') : i.id;
+  canvas.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `sstv-${stamp}-${i.mode.replace(/ /g, '')}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }, 'image/png');
+}
+async function sstvList(images) {
+  const keys = images.map(i => `${i.id}|${i.epoch}|${i.mode}|${i.lines}`);
+  if (keys.join() === sstvListSig) return;
+  for (let n = 0; n < images.length; n++) {
+    const i = images[n];
+    if (sstvThumbs.has(keys[n])) continue;
+    const fig = document.createElement('figure'), c = document.createElement('canvas'), cap = document.createElement('figcaption');
+    const label = document.createElement('span'), b = document.createElement('button');
+    c.width = i.w; c.height = i.h;
+    sstvRows(c, await sstvGet(i.id, 0), 0);
+    label.textContent = `${i.mode} · ${sstvWhen(i).slice(0, 5)}`;
+    b.className = 's'; b.title = 'Save this image as PNG';
+    b.innerHTML = '<svg class="ic" aria-hidden="true"><use href="#i-image"/></svg> PNG';
+    b.onclick = () => sstvSave(c, i);
+    cap.append(label, b); fig.append(c, cap);
+    sstvThumbs.set(keys[n], fig);
+  }
+  for (const k of [...sstvThumbs.keys()]) if (!keys.includes(k)) sstvThumbs.delete(k);
+  $('sstvList').replaceChildren(...keys.map(k => sstvThumbs.get(k)));
+  $('sstvEmpty').classList.toggle('hidden', keys.length > 0);
+  sstvListSig = keys.join();
+}
+async function fetchSstv() {
+  const d = await req('/api/sstv', {}, 'json', 2500);
+  const i = d.live, canvas = $('sstvCanvas');
+  T('sstvBadge', !d.active ? 'Off' : d.rx ? 'Receiving' : 'Listening');
+  C('sstvBadge', !d.active ? 'badge' : d.rx ? 'badge warn' : 'badge ok');
+  T('sstvMode', i.mode ? `${i.mode} · VIS ${i.vis}` : '--');
+  T('sstvLines', i.mode ? `${i.lines}/${i.h} lines` : '0 lines');
+  T('sstvTime', i.mode ? sstvWhen(i) : '--:--:--');
+  T('sstvOfs', i.mode ? `${i.offset > 0 ? '+' : ''}${i.offset} Hz` : '--');
+  T('sstvPpm', i.mode ? `${i.ppm > 0 ? '+' : ''}${i.ppm} ppm` : '--');
+  S('sstvFill', 'width', (i.mode ? Math.round(100 * i.lines / i.h) : 0) + '%');
+  // A new image clears the canvas; the redraw after its last line replaces every row, otherwise only new rows are fetched
+  const head = `${d.headers}|${i.mode}|${i.epoch}`, key = `${head}|${d.rx}`;
+  if (key !== sstvKey || d.rev !== sstvRev) {
+    if (head !== sstvHead || !i.lines) { canvas.height = i.h || 256; sstvHead = head; sstvDrawn = 0; }
+    const from = key === sstvKey && d.rx && i.lines >= sstvDrawn ? Math.max(0, sstvDrawn - 2) : 0;
+    sstvDrawn = i.lines > from ? from + sstvRows(canvas, await sstvGet(0, from), from) : i.lines;
+    sstvKey = key; sstvRev = d.rev;
+  }
+  await sstvList(d.images);
+}
+function sstvVisible() { return sstvOk && (curStatus.mode === 'SSTV' || document.body.classList.contains('showsstv')); }
+async function sstvBand(m) {
+  await sendCtrl('dig_mode', { val: 3 });
+  await sendCtrl('band', { id: m === 40 ? 20 : 22 });
+}
+function sstvProbe(tries) {
+  req('/api/sstv').then(() => {
+    sstvOk = true;
+    $('sstvRow').classList.remove('hidden'); $('mBtnSSTV').classList.remove('hidden');
+    if (new URLSearchParams(location.search).get('tab') === 'sstv') pageGo('secSstv');
+  }).catch(e => { if (tries > 0 && !String(e.message).includes('HTTP 404')) setTimeout(() => sstvProbe(tries - 1), 5000); });
+}
+sstvProbe(5);
+
 // Poll loop: one request at a time, paused while the tab is hidden
 async function poll() {
   if (document.hidden) return;
@@ -2615,6 +2725,7 @@ async function poll() {
         lastMsgCount = curStatus.msg_count;
         await fetchTraffic();
       }
+      if (sstvVisible() && Date.now() - sstvAt >= 1000) { sstvAt = Date.now(); await fetchSstv(); }
     }
   } catch (e) {}
   polling = false;

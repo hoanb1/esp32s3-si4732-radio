@@ -15,6 +15,7 @@
 #define FT8_DIG_FT8         0
 #define FT8_DIG_FT4         1
 #define FT8_DIG_OFF         2
+#define FT8_DIG_SSTV        3   // SSTV receive, V3S only
 
 struct FT8MessageEntry {
   char timeStr[12];

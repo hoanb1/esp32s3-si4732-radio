@@ -427,11 +427,11 @@ static const char *v3sItemOff(const V3sItem &it)
 
   if(it.act == ACT_SEEK || it.act == ACT_SCAN ||
      (edit && (it.arg == CMD_STEP || it.arg == CMD_BANDWIDTH || it.arg == CMD_AGC || it.arg == CMD_SQUELCH)))
-    return(digital ? "not in FT8/FT4" : nullptr);
+    return(digital ? "decoder on" : nullptr);
   if(it.act == ACT_PAGE && it.arg == PG_DSP)
-    return(digital ? "not in FT8/FT4" : currentMode == FM ? "AM/SSB only" : nullptr);
+    return(digital ? "decoder on" : currentMode == FM ? "AM/SSB only" : nullptr);
   if((edit && it.arg == CMD_FT8VIEW) || (it.act == ACT_PAGE && it.arg == PG_CLEAR))
-    return(digital ? nullptr : "FT8/FT4 only");
+    return(digital && ft8GetDigitalMode() != FT8_DIG_SSTV ? nullptr : "FT8/FT4 only");
   if(it.act == ACT_PAGE && it.arg == PG_FM)
     return(currentMode == FM ? nullptr : "FM only");
   if(it.act == ACT_MEMDEL)
@@ -603,7 +603,7 @@ void v3sBack()
       // Hold on the Tune tab: seek
       currentCmd = CMD_NONE;
       if(v3sTabFocus != V3_TAB_TUNE) break;
-      if(isDigitalMode()) v3sNote("Not in FT8/FT4", false);
+      if(isDigitalMode()) v3sNote("Decoder is on", false);
       else { currentCmd = CMD_SEEK; v3sSeekDir = 1; }
       break;
     default:           currentCmd = CMD_NONE; break;
@@ -664,8 +664,9 @@ static int v3sSavedChoice(uint16_t cmd)
   if(cmd == CMD_BAND) return(v3sSnap.bandIdx);
   if(cmd == CMD_MODE)
   {
-    if(v3sSnap.mode == FM) return(5);
-    if(v3sSnap.mode == USB) return(v3sSnap.digital == FT8_DIG_FT8 ? 3 : v3sSnap.digital == FT8_DIG_FT4 ? 4 : 1);
+    if(v3sSnap.mode == FM) return(LAST_ITEM(modeMenuDesc));
+    if(v3sSnap.mode == USB) return(v3sSnap.digital == FT8_DIG_FT8 ? 3 : v3sSnap.digital == FT8_DIG_FT4 ? 4 :
+                                  v3sSnap.digital == FT8_DIG_SSTV ? 5 : 1);
     return(v3sSnap.mode == AM ? 2 : 0);
   }
   return(cmd == CMD_SCROLL ? v3sEdit.saved < 0 : v3sEdit.saved);
