@@ -58,7 +58,7 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 * **Step** - Tuning step (not every step is available on every band and mode).
 * **Seek** - Seek up or down on AM/FM, normal tuning on LSB/USB (hardware seek function is not supported by SI4732 on SSB). Rotate or click the encoder to stop the seek. Use short press to switch between the seek and [schedule](#schedule) modes. Use press and rotate for manual fine tuning.
 * **Scan** - Scan a frequency range and plot the RSSI (S) and SNR (N) graphs (unfortunately, these metrics are almost meaningless in SSB modes due to SI4732 patch limitations). Both graphs are normalized to 0.0 - 1.0 range. While the Scan mode is active, short press the encoder for 0.5 seconds to rescan. To abort a running scan process click or rotate the encoder.
-* **Memory** - 99 slots to store favorite frequencies. Short press on an empty slot to store the current frequency, short press to erase a slot, switch between stored slots by rotating the encoder, click to exit the menu. It is also possible to edit the memory slots via [serial port](#serial-interface) or via the [web based tool](memory.md) in Google Chrome.
+* **Memory** - 99 slots to store favorite frequencies. Short press on an empty slot to store the current frequency, short press twice to erase a slot (turning the knob cancels), switch between stored slots by rotating the encoder, click to exit the menu. It is also possible to edit the memory slots via [serial port](#serial-interface) or via the [web based tool](memory.md) in Google Chrome.
 * **Squelch** - mute the speaker when the RSSI level is lower than the defined threshold. Unlikely to work in SSB mode. To turn it off quickly, short press the encoder button while in the Squelch menu mode.
 * **Bandwidth** - Selects the bandwidth of the channel filter.
 * **AGC/ATTN** - Automatic Gain Control (on/off) or Attenuation level. The attenuator is not applicable to SSB mode.
@@ -100,7 +100,7 @@ The Wi-Fi mode (2.4GHz only) can be used for the following purposes (for now):
 * Time synchronization via NTP (Network Time Protocol).
 * Download the EiBi shortwave schedule.
 * Viewing the receiver status (frequency, RSSI/SNR, volume, battery voltage, etc).
-* Viewing the Memory slots with saved frequencies.
+* Viewing, editing and deleting the Memory slots and the built-in presets. An edited or deleted preset can be reset to its default, one by one or all at once; firmware and EiBi updates keep your changes.
 * Manage the receiver settings.
 
 There are a couple of modes:
@@ -134,7 +134,7 @@ Each digit of the large frequency on the web page has a ▲ above it and a ▼ b
 
 ## Schedule
 
-The receiver can download the [EiBi](http://eibispace.de/dx/eibi.txt) shortwave schedule and use it to display broadcasting stations, allowing you to quickly tune to them. Here’s how it works:
+The receiver can download the [EiBi](http://eibispace.de/dx/sked-b26.csv) shortwave schedule and use it to display broadcasting stations, allowing you to quickly tune to them. Here’s how it works:
 
 * The schedule only needs to be downloaded once via [Wi-Fi](#wi-fi). It will be stored in the receiver's flash memory so it doesn't need to be fetched every time the device powers on.
 * To display scheduled stations correctly, the receiver’s clock must be set. The simplest and most battery-preserving way is to configure a Wi-Fi internet connection and then switch it to Sync Only mode. The UTC offset setting doesn’t matter, as the receiver syncs via NTP in UTC. A less reliable alternative is to use RDS CT, but this requires finding a station that broadcasts UTC time (not local time).

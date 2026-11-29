@@ -121,7 +121,7 @@ input[type=range]{accent-color:var(--accent);cursor:pointer;flex:1;min-width:80p
 .freq>span{font-size:1.3rem;color:var(--freq);font-weight:800;align-self:center}
 .freq .dc{display:inline-flex;flex-direction:column;align-items:center;user-select:none;-webkit-user-select:none}
 .freq .dg{display:block;border-radius:6px;height:var(--dh);width:calc(var(--dh)*.6)}
-.freq .dg svg{display:block;width:100%;height:100%;fill:none;stroke:currentColor;stroke-width:10;stroke-linecap:round;transform:skewX(-4deg)}
+.freq .dg svg{display:block;width:100%;height:100%;fill:currentColor}
 .dgt{position:absolute;width:1px;height:1px;overflow:hidden;opacity:0}
 .fdot{align-self:center;width:calc(var(--dh)*.11);height:var(--dh);position:relative;font-size:0}
 .fdot::after{content:'';position:absolute;left:0;bottom:calc(var(--dh)*.03);width:100%;aspect-ratio:1;border-radius:50%;background:var(--freq)}
@@ -210,6 +210,22 @@ details.help>summary::-webkit-details-marker{display:none}
 #secMem thead,#secMem td:nth-child(3),#secMem td:nth-child(4){display:none}
 #secMem td:first-child{width:100%}
 #secMem tr.bm td:nth-child(2){color:var(--freq);font-weight:800;text-align:right}
+#secMem td:first-child{white-space:normal;overflow-wrap:anywhere}
+#secMem td small{display:block;color:var(--muted);font-weight:400;font-size:.68rem}
+#secMem td .badge{margin-left:6px;font-size:.64rem;padding:0 6px}
+#secMem tr.gone td{color:var(--muted);cursor:default}
+#secMem tr.gone .nm{text-decoration:line-through}
+#secMem tr.gone td:nth-child(2){color:var(--muted)}
+#secMem td.act{white-space:nowrap}
+#secMem td.act button{display:inline-flex;align-items:center;gap:3px}
+#secMem td.act button.go:hover{background:var(--accent);color:#000}
+#secMem tr.ed td{display:table-cell;white-space:normal;background:var(--inset)}
+.edf{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--s1) var(--s2);margin-bottom:var(--s2)}
+.edf label{display:flex;flex-direction:column;font-size:.68rem;color:var(--muted)}
+.edf label.w{grid-column:1/-1}
+.edf input,.edf select{width:100%;min-width:0}
+.edb{display:flex;flex-wrap:wrap;gap:var(--s1)}
+.edb button{display:inline-flex;align-items:center;gap:4px}
 #secSum{gap:var(--s1)}
 #foot{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);padding:var(--s2) var(--s1);font-size:.8rem;color:var(--muted)}
 #srcLink{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:var(--s1)}
@@ -296,7 +312,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
 <div id="loadBar" role="status"><span class="spin"></span>Loading radio…</div>
 <div id="toast" class="hidden" role="status" aria-live="polite"><span class="tic"></span><span id="toastMsg"></span><button class="s hidden" id="toastBtn"></button></div>
 <dialog id="askDlg" aria-labelledby="askTitle"><form method="dialog"><h3 id="askTitle"></h3><p><b id="askName"></b><br><span class="note" id="askDetail"></span></p><div id="askBtns"></div></form></dialog>
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-step" viewBox="0 0 24 24"><path d="M3 18h5v-6h5V6h8"/></symbol><symbol id="i-bw" viewBox="0 0 24 24"><path d="M3 19c5 0 4-13 9-13s4 13 9 13"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 15 4-5"/></symbol><symbol id="i-squelch" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol><symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 11v10M8 21h8M8.5 14a5 5 0 0 1 0-8M15.5 6a5 5 0 0 1 0 8M5.5 17a9 9 0 0 1 0-14M18.5 3a9 9 0 0 1 0 14"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol><symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 13a10 10 0 0 1 13 0M9 17a5 5 0 0 1 6 0"/><path d="M12 20.5v.1"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 11v2M10 11v2"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5 9 12l10 7zM5 5v14"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol><symbol id="i-phones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2l2-7 4 14 3-10 2 5 2-2h3"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.1M4 12h.1M4 18h.1"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8z"/></symbol><symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="m6 9 11-6"/><circle cx="15.5" cy="14.5" r="2.5"/><path d="M7 13h3M7 16h3"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></symbol><symbol id="i-ruler" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v4M10 8v3M14 8v4M18 8v3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 0 0-14 0c0 4.900 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol></svg>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-step" viewBox="0 0 24 24"><path d="M3 18h5v-6h5V6h8"/></symbol><symbol id="i-bw" viewBox="0 0 24 24"><path d="M3 19c5 0 4-13 9-13s4 13 9 13"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 15 4-5"/></symbol><symbol id="i-squelch" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol><symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 11v10M8 21h8M8.5 14a5 5 0 0 1 0-8M15.5 6a5 5 0 0 1 0 8M5.5 17a9 9 0 0 1 0-14M18.5 3a9 9 0 0 1 0 14"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol><symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 13a10 10 0 0 1 13 0M9 17a5 5 0 0 1 6 0"/><path d="M12 20.5v.1"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 11v2M10 11v2"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5 9 12l10 7zM5 5v14"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol><symbol id="i-phones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2l2-7 4 14 3-10 2 5 2-2h3"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.1M4 12h.1M4 18h.1"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.5-5.4M4 4v4h4"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8z"/></symbol><symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="m6 9 11-6"/><circle cx="15.5" cy="14.5" r="2.5"/><path d="M7 13h3M7 16h3"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></symbol><symbol id="i-ruler" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v4M10 8v3M14 8v4M18 8v3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 0 0-14 0c0 4.900 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol></svg>
 <div id="top">
   <div id="bar">
     <h1>Amberwave <em id="hdrBoard"></em></h1>
@@ -518,9 +534,13 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
 
 <div id="secMem">
 <div class="card" id="memCard">
-    <div class="ch"><span><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><h2>Memories</h2></span><span class="note" id="bmCountTxt">Saved: 0</span></div>
+    <div class="ch"><span><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><h2>Memories</h2></span><span class="row"><span class="note" id="bmCountTxt">Saved: 0</span>
+      <button onclick="exportMemories()" title="Download the memories as a JSON file"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Export</button>
+      <button onclick="$('bmFile').click()" title="Add memories from a JSON file"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>Import</button>
+      <input type="file" id="bmFile" class="hidden" accept=".json,application/json" onchange="importMemories(this)">
+      <button id="bmResetAll" class="hidden" onclick="resetAllPresets()" title="Reset all built-in presets to their defaults"><svg class="ic" aria-hidden="true"><use href="#i-reset"/></svg>Reset all</button></span></div>
     <div class="row" title="Saved to the same list as the LCD Memory menu">
-      <input type="text" id="bmNameInput" class="f1" maxlength="9" placeholder="Name (optional, max 9)" aria-label="Memory name" onkeydown="if(event.key==='Enter')saveCurrentBookmark()">
+      <input type="text" id="bmNameInput" class="f1" maxlength="31" placeholder="Name (optional)" aria-label="Memory name" onkeydown="if(event.key==='Enter')saveCurrentBookmark()">
       <button class="pri" onclick="saveCurrentBookmark()">+ Save</button>
     </div>
     <div class="tbl" style="max-height:240px"><table>
@@ -710,16 +730,14 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp
 // Same order and limits as bands[] in ats-mini/Menu.cpp
 const BANDS = ["VHF FM (64–108 MHz)", "ALL HF (150–30000 kHz)", "11M SW (25600–26100 kHz)", "13M SW (21500–21900 kHz)", "15M BC (18900–19100 kHz)", "16M SW (17400–18100 kHz)", "19M SW (15100–15900 kHz)", "22M SW (13500–13900 kHz)", "25M SW (11000–13000 kHz)", "31M SW (9000–11000 kHz)", "41M SW (7000–9000 kHz)", "49M SW (5000–7000 kHz)", "60M SW (4000–5100 kHz)", "75M SW (3500–4000 kHz)", "90M SW (3000–3500 kHz)", "MW3 SW (1700–3500 kHz)", "MW2 MW (495–1701 kHz)", "MW1 LW/MW (150–1800 kHz)", "160M Ham (1800–2000 kHz)", "80M Ham (3500–4000 kHz)", "40M Ham (7000–7300 kHz)", "30M Ham (10000–10200 kHz)", "20M Ham (14000–14400 kHz)", "17M Ham (18000–18200 kHz)", "15M Ham (21000–21500 kHz)", "12M Ham (24800–25000 kHz)", "10M Ham (28000–29700 kHz)", "CB 27 MHz (25000–28000 kHz)"];
 let curStatus = { mode: 'FM', mode_id: 0, raw_freq: 9990, band_min: 6400, band_max: 10800 };
-let trafficCache = [], bookmarksCache = [];
+let trafficCache = [], bookmarksCache = [], presetsCache = [];
 let webAudioOn = false, audioCtx = null, lastMsgCount = -1;
 let wfVisible = true, wfInView = true, online = true, failCount = 0, drawerOpen = false, wasDig = false;
-const PRESETS = [
-  ['20M FT8', '14074', 'khz', 'FT8'], ['40M FT8', '7074', 'khz', 'FT8'], ['15M FT8', '21074', 'khz', 'FT8'],
-  ['10M FT8', '28074', 'khz', 'FT8'], ['30M FT8', '10136', 'khz', 'FT8'], ['17M FT8', '18100', 'khz', 'FT8'],
-  ['80M FT8', '3573', 'khz', 'FT8'], ['20M FT4', '14080', 'khz', 'FT4'], ['40M FT4', '7047.5', 'khz', 'FT4'],
-  ['VOV1 FM', '100.0', 'mhz', 'FM'], ['VOV3 FM', '102.7', 'mhz', 'FM'], ['VOV GT', '91.0', 'mhz', 'FM'],
-  ['40M LSB', '7100', 'khz', 'LSB'], ['BPM time', '15000', 'khz', 'AM']
-];
+const STEP_OPTIONS = {
+  FM:  ['10k', '50k', '100k', '200k', '1M'],
+  AM:  ['1k', '5k', '9k', '10k', '50k', '100k', '1M'],
+  SSB: ['10', '25', '50', '100', '500', '1k', '5k', '9k', '10k']
+};
 const BW_OPTIONS = {
   FM:  ['Auto', '110k', '84k', '60k', '40k'],
   AM:  ['1.0k', '1.8k', '2.0k', '2.5k', '3.0k', '4.0k', '6.0k'],
@@ -773,14 +791,25 @@ function openDrawerAt(id) {
   c.classList.remove('closed');
   setTimeout(() => c.scrollIntoView({ block: 'start' }), 220);
 }
-// Seven-segment digits drawn as strokes; the digit stays in the cell as hidden text
-const SEG_PATH = ['M12 7H48', 'M53 12V45', 'M53 55V88', 'M12 93H48', 'M7 55V88', 'M7 12V45', 'M12 50H48'];
-const SEG_ON = ['abcdef', 'bc', 'abged', 'abgcd', 'fgbc', 'afgcd', 'afgedc', 'abc', 'abcdefg', 'abcdfg'];
-function segDigit(el, d) {
+// Frequency digits drawn from outlines, so they need no web font; the digit stays in the cell as hidden text
+// freq-digits begin (tools/gen_freq_font.py; Barlow Condensed Bold, SIL OFL 1.1)
+const DIGIT_PATH = [
+  'M11.9 88.9Q5 81.9 5 70.3L5 29.9Q5 18.4 11.9 11.3Q18.8 4.3 29.9 4.3Q37.3 4.3 43 7.4Q48.7 10.6 51.9 16.5Q55 22.3 55 29.9L55 70.3Q55 78 51.9 83.8Q48.7 89.6 43 92.8Q37.3 96 29.9 96Q18.8 96 11.9 88.9ZM35.1 78.1Q37.1 75.5 37.1 71.3L37.1 28.9Q37.1 24.7 35.1 22.2Q33.1 19.6 29.9 19.6Q26.8 19.6 24.9 22.2Q22.9 24.7 22.9 28.9L22.9 71.3Q22.9 75.5 24.9 78.1Q26.8 80.6 29.9 80.6Q33.1 80.6 35.1 78.1Z',
+  'M28.3 5.7L43.7 5.7Q44.3 5.7 44.7 6.1Q45.2 6.5 45.2 7.2L45.2 93.1Q45.2 93.7 44.7 94.2Q44.3 94.6 43.7 94.6L28.8 94.6Q28.2 94.6 27.7 94.2Q27.3 93.7 27.3 93.1L27.3 23.7Q27.3 23.2 26.6 23.2L16.8 24.3L16.6 24.3Q15.2 24.3 15.2 22.9L14.8 12Q14.8 10.7 16 10.2L26.4 6Q27.4 5.7 28.3 5.7Z',
+  'M26.6 79Q26.8 79.2 27.1 79.2L53.7 79.2Q54.3 79.2 54.8 79.7Q55.2 80.1 55.2 80.8L55.2 93.1Q55.2 93.7 54.8 94.2Q54.3 94.6 53.7 94.6L6.7 94.6Q6 94.6 5.6 94.2Q5.2 93.7 5.2 93.1L5.2 80.2Q5.2 79.1 5.8 78.3Q10.9 71.6 12.9 69.2Q24.1 54.8 28.8 47.5Q35.7 36.5 35.7 29Q35.7 24.7 33.9 22.4Q32.2 20 29.3 20Q26.4 20 24.6 22.4Q22.8 24.7 22.9 28.4L22.9 33.6Q22.9 34.2 22.5 34.7Q22.1 35.1 21.4 35.1L6.3 35.1Q5.7 35.1 5.2 34.7Q4.8 34.2 4.8 33.6L4.8 27.6Q5.3 17.2 12.3 10.9Q19.3 4.6 30.1 4.6Q40.7 4.6 47.3 11.4Q53.8 18.1 53.8 29.2Q53.8 35.8 51.7 41.7Q49.6 47.7 44.9 54.6Q41.4 59.8 32.7 70.8L26.8 78.5Q26.5 78.7 26.6 79Z',
+  'M54.2 66.4Q54.2 72 53.7 75.9Q52.7 85.1 46.6 90.3Q40.6 95.6 30.4 95.6Q19.9 95.6 13.3 90Q6.7 84.4 6.2 75.2Q5.8 71.7 5.8 67.8Q5.8 66.3 7.3 66.3L22.2 66.3Q23.7 66.3 23.7 67.8Q23.7 70.7 24.1 73.3Q24.5 76.6 26.1 78.4Q27.8 80.2 30.4 80.2Q33 80.2 34.6 78.5Q36.3 76.7 36.8 73.6Q37.2 69.2 37.2 64.5Q37.2 58.5 36.5 55.1Q36 52.2 34.4 50.6Q32.9 49 30.4 49Q28.5 49 26.6 50.6Q25.9 51.1 25.6 51.1Q25.1 51.1 24.5 50.5L16.8 42.8Q16.3 42.2 16.3 41.6Q16.3 41.1 16.7 40.6L32.1 21.7Q32.4 21.4 32.2 21.2Q32.1 20.9 31.7 20.9L8.8 20.9Q8.2 20.9 7.8 20.5Q7.3 20 7.3 19.4L7.3 7.2Q7.3 6.5 7.8 6.1Q8.2 5.7 8.8 5.7L52.6 5.7Q53.2 5.7 53.6 6.1Q54.1 6.5 54.1 7.2L54.1 19.9Q54.1 20.9 53.4 21.8L39.2 39.7Q39.1 40 39.1 40.2Q39.1 40.5 39.3 40.5Q44.9 41 48.8 45.6Q52.7 50.1 53.6 57Q54.2 61.8 54.2 66.4Z',
+  'M58.5 56.4Q59 56.9 59 57.5L59 70.6Q59 71.2 58.5 71.7Q58.1 72.1 57.4 72.1L53.5 72.1Q52.9 72.1 52.9 72.7L52.9 93.1Q52.9 93.7 52.4 94.2Q52 94.6 51.3 94.6L36.5 94.6Q35.8 94.6 35.4 94.2Q35 93.7 35 93.1L35 72.7Q35 72.1 34.3 72.1L2.6 72.1Q1.9 72.1 1.5 71.7Q1 71.2 1 70.6L1 60.2Q1 59 1.3 58.3L18.2 6.9Q18.6 5.7 19.8 5.7L36 5.7Q36.7 5.7 37.1 6.1Q37.5 6.5 37.2 7.4L22 55.2Q21.9 56 22.5 56L34.3 56Q35 56 35 55.3L35 42.1Q35 41.5 35.4 41Q35.8 40.6 36.5 40.6L51.3 40.6Q52 40.6 52.4 41Q52.9 41.5 52.9 42.1L52.9 55.3Q52.9 56 53.5 56L57.4 56Q58.1 56 58.5 56.4Z',
+  'M54.5 66.9Q54.5 71.1 54.1 74.9Q53.6 84.7 47.2 90.2Q40.7 95.6 29.9 95.6Q19.8 95.6 13.5 90.5Q7.3 85.5 6 75.4L5.7 71.9Q5.7 70.3 7.2 70.3L22.1 70.3Q23.6 70.3 23.7 71.9Q23.7 72.6 24 73.9Q25.1 80.2 29.9 80.2Q32.5 80.2 34.1 78.5Q35.7 76.8 36.2 73.8Q36.5 70.5 36.5 66.8Q36.5 64.1 36 60.3Q35.5 57.4 33.9 55.8Q32.4 54.3 29.9 54.3Q25.1 54.3 23.7 58.8Q23.3 60.2 22.1 60.2L7.1 60.2Q6.4 60.2 6 59.7Q5.5 59.3 5.5 58.6L5.5 7.2Q5.5 6.5 6 6.1Q6.4 5.7 7.1 5.7L51.9 5.7Q52.6 5.7 53 6.1Q53.4 6.5 53.4 7.2L53.4 19.5Q53.4 20.1 53 20.6Q52.6 21 51.9 21L24.1 21Q23.5 21 23.5 21.7L23.5 43Q23.5 43.4 23.7 43.5Q24 43.6 24.2 43.3Q26.4 41.1 29.3 40Q32.2 38.8 35.5 38.8Q43.7 38.8 48.6 44.2Q53.4 49.5 54 59Q54.5 63.9 54.5 66.9Z',
+  'M54.5 66.9Q54.5 69.7 54.3 74.5Q53.9 84.6 47.4 90.1Q40.9 95.6 30.1 95.6Q20 95.6 13.7 90.5Q7.4 85.5 6.2 75.4Q5.7 72.7 5.7 68.4L5.5 27.4Q5.5 17 12.1 10.8Q18.8 4.6 29.9 4.6Q40.2 4.6 46.7 10.9Q53.3 17.1 53.3 27.4L53.3 31.2Q53.3 31.8 52.8 32.3Q52.4 32.7 51.7 32.7L36.9 32.7Q36.2 32.7 35.8 32.3Q35.3 31.8 35.3 31.2L35.3 28.4Q35.3 25 33.7 22.7Q32 20.4 29.9 20.4Q27.1 20.4 25.3 22.6Q23.5 24.8 23.5 28.4L23.5 41.2Q23.5 41.6 23.8 41.7Q24 41.7 24.3 41.5Q28.5 37.9 33.8 37.9Q42.7 37.9 48.1 43.8Q53.5 49.6 54 59.4Q54.5 62.5 54.5 66.9ZM36.4 65.6Q36.4 62.2 35.8 57.8Q35.5 54.8 33.9 53.2Q32.4 51.5 30 51.5Q27.5 51.5 25.9 53.2Q24.3 55 23.9 58Q23.5 63 23.5 65.6Q23.5 68.7 23.9 73.5Q24.3 76.8 25.9 78.6Q27.5 80.4 30 80.4Q32.5 80.4 34.1 78.5Q35.7 76.6 36.1 73.1Q36.4 67 36.4 65.6Z',
+  'M14.6 94.1Q14.2 93.6 14.5 92.8L35.2 21.8Q35.5 21 34.7 21L20.7 21Q20.1 21 20.1 21.7L20.1 26.1Q20.1 26.7 19.6 27.2Q19.2 27.6 18.6 27.6L7.1 27.6Q6.5 27.6 6 27.2Q5.6 26.7 5.6 26.1L5.7 7.2Q5.7 6.5 6.2 6.1Q6.6 5.7 7.3 5.7L52.9 5.7Q53.5 5.7 54 6.1Q54.4 6.5 54.4 7.2L54.4 20.1Q54.4 20.6 54.1 21.9L33.2 93.3Q32.8 94.6 31.5 94.6L15.8 94.6Q15 94.6 14.6 94.1Z',
+  'M45.4 48.6Q49.6 51.3 51.6 56.1Q54.1 61.6 54.1 68.9Q54.1 74.8 52.1 80.6Q49.4 87.6 43.6 91.6Q37.8 95.6 30 95.6Q22.2 95.6 16.4 91.7Q10.6 87.7 7.9 80.6Q5.9 75.4 5.9 68.9Q5.9 61.8 8.1 56.5Q9.9 51.7 14.6 48.7Q15.4 48.3 14.6 48Q10.2 44.9 8.3 40.3Q5.9 34.8 5.9 28.5Q5.9 21.7 8.3 16.7Q10.9 10.7 16.7 7.4Q22.5 4 30 4Q37.4 4 43.1 7.2Q48.8 10.5 51.6 16.6Q54.1 21.9 54.1 28.5Q54.1 34.8 51.7 40.2Q49.8 44.8 45.2 47.7Q44.7 48.2 45.4 48.6ZM23.5 30.2Q23.5 33.1 24.4 36Q24.9 38.6 26.4 40.1Q27.8 41.6 30 41.6Q32.2 41.6 33.7 40Q35.2 38.4 35.7 35.9Q36.5 33.4 36.5 30.3Q36.5 27 35.6 24.7Q35 22.3 33.5 20.8Q32 19.4 30 19.4Q27.8 19.4 26.4 20.8Q24.9 22.3 24.3 25Q23.5 27.3 23.5 30.2ZM36.5 67.8Q36.5 64 35.7 61.2Q35.1 58.4 33.6 56.8Q32.2 55.2 30 55.2Q27.7 55.2 26.2 56.9Q24.7 58.5 24.2 61.4Q23.5 64.4 23.5 67.5Q23.5 71.1 24 73.6Q24.5 76.7 26.1 78.5Q27.6 80.2 30 80.2Q32.4 80.2 34 78.4Q35.6 76.6 36 73.4Q36.5 70.1 36.5 67.8Z',
+  'M47.9 89.5Q41.2 95.6 30.1 95.6Q19.7 95.6 13.2 89.5Q6.7 83.3 6.7 72.9L6.7 69.1Q6.7 68.4 7.2 68Q7.6 67.5 8.3 67.5L23.1 67.5Q23.8 67.5 24.2 68Q24.7 68.4 24.7 69.1L24.7 71.9Q24.7 75.3 26.3 77.6Q27.8 79.9 30.1 79.9Q32.9 79.9 34.6 77.6Q36.4 75.4 36.4 71.9L36.4 59.1Q36.4 58.8 36.1 58.7Q35.8 58.6 35.6 58.9Q31.5 62.3 26.2 62.3Q17.3 62.3 11.9 56.5Q6.5 50.6 5.9 40.9Q5.5 37.4 5.5 33.4Q5.5 30.6 5.7 25.7Q6.1 15.7 12.6 10.2Q19.1 4.6 29.9 4.6Q40 4.6 46.3 9.7Q52.6 14.8 53.8 24.8Q54.3 28.9 54.3 31.8L54.4 72.9Q54.5 83.3 47.9 89.5ZM36.4 34.6Q36.4 29.9 36.1 26.7Q35.7 23.4 34.1 21.7Q32.5 19.9 30 19.9Q27.5 19.9 25.9 21.8Q24.3 23.7 23.9 27.1Q23.6 30.2 23.6 34.6Q23.6 37.5 24 42.5Q24.5 45.4 26.1 47.1Q27.6 48.7 30 48.7Q32.4 48.7 34 47Q35.6 45.3 36.1 42.2Q36.4 38.9 36.4 34.6Z',
+];
+// freq-digits end
+function setDigit(el, d) {
   if (el.dataset.v === d) return;
   el.dataset.v = d;
-  const path = [...(SEG_ON[d] || '')].map(k => SEG_PATH[k.charCodeAt(0) - 97]).join('');
-  el.innerHTML = `<i class="dgt">${d}</i><svg viewBox="0 0 60 100" aria-hidden="true"><path d="${path}"/></svg>`;
+  el.innerHTML = `<i class="dgt">${d}</i><svg viewBox="0 0 60 100" aria-hidden="true"><path d="${DIGIT_PATH[d] || ''}"/></svg>`;
 }
 // Mini audio spectrum in the hero card, from the newest waterfall row
 const specCanvas = $('specCanvas'), specCtx = specCanvas.getContext('2d');
@@ -856,7 +885,8 @@ for (const type of ['click', 'change']) document.addEventListener(type, e => {
 }, true);
 // Actions without an entry stay quiet unless they fail (tuning steps, sliders)
 const ACTION_LABEL = { band: 'Band', mode: 'Mode', dig_mode: 'Decoder', freq: 'Frequency', seek: 'Seek', mute: 'Radio speaker',
-  bookmark_save: 'Save memory', bookmark_del: 'Delete memory', bookmark_tune: 'Memory', rx_ppm: 'Crystal PPM', cal_offset: 'Offset',
+  bookmark_save: 'Save memory', bookmark_del: 'Delete memory', bookmark_tune: 'Memory',
+  preset_tune: 'Preset', preset_save: 'Save preset', preset_del: 'Delete preset', preset_reset: 'Reset preset', preset_reset_all: 'Reset all', rx_ppm: 'Crystal PPM', cal_offset: 'Offset',
   utc_off: 'Time zone', bw_set: 'Bandwidth', bw: 'Bandwidth', step: 'Step', bfo_reset: 'BFO', view: 'LCD view', lcd_layout: 'LCD layout', theme: 'Theme', clear_traffic: 'Clear list' };
 // Waits until /api/status reports the queued request as done
 const ctlWait = [];
@@ -877,7 +907,7 @@ function ctlSettle(done) {
 async function sendCtrl(action, params = {}) {
   const label = params.keep ? null : ACTION_LABEL[action];
   const el = label ? usedEl : null;
-  if (['mode', 'dig_mode', 'freq', 'band', 'tune', 'bookmark_tune'].includes(action)) userTuneAt = Date.now();
+  if (['mode', 'dig_mode', 'freq', 'band', 'tune', 'bookmark_tune', 'preset_tune'].includes(action)) userTuneAt = Date.now();
   if (el) el.setAttribute('data-busy', '');
   if (label) { waiting++; toast('busy', label + '…'); }
   const finish = (ok, msg) => {
@@ -950,7 +980,7 @@ function drawDigits(txt, modeId) {
     const off = (isFm && place < 10000) || (!isFm && !ssb && place < 1000);
     c.classList.toggle('off', off);
     c.dataset.hz = place;
-    segDigit(dg, txt[i]);
+    setDigit(dg, txt[i]);
     dg.tabIndex = off ? -1 : 0;
     const name = place >= 1e6 ? `${place / 1e6} MHz` : place >= 1000 ? `${place / 1000} kHz` : `${place} Hz`;
     dg.setAttribute('aria-label', `${txt[i]}, ${name} digit`);
@@ -1257,32 +1287,50 @@ function applyStatus(d) {
 function openCalHelp() { $('calHelp').open = true; goTo('calHelp'); }
 
 // Memories
+// One list from the radio (/api/presets): the memories (slot >= 0) and the built-in presets
+const MEM_SLOTS = 99, NAME_BYTES = 31;
+const PRESET_GROUP = { ft8: 'FT8 · FT4', ham: 'Ham calling', time: 'Time standard', fm: 'Broadcast VN', vov: 'VOV MW/SW',
+  swbc: 'International SW', volmet: 'VOLMET', beacon: 'NCDXF beacon', coast: 'Coast/Maritime' };
+const MODES = ['FM', 'LSB', 'USB', 'AM'];
+const presetFreq = p => p.mode === 'FM' ? (p.freq_hz / 1e6).toFixed(1) + ' M' : p.freq_hz / 1000 + ' k';
 async function loadBookmarks() {
-  try { bookmarksCache = await req('/api/bookmarks'); } catch (e) {}
+  try {
+    const all = await req('/api/presets');
+    bookmarksCache = all.filter(p => !p.builtin);
+    presetsCache = all.filter(p => p.builtin);
+  } catch (e) {}
   renderBookmarks();
 }
-function renderBookmarks() {
-  T('bmCountTxt', `Saved: ${bookmarksCache.length}/24`);
-  const saved = bookmarksCache.slice().sort((a, b) => a.freq_hz - b.freq_hz).map(bm => {
-    const f = bm.mode === 'FM' ? (bm.freq_hz / 1e6).toFixed(2) + ' M' : (bm.freq_hz / 1e3).toFixed(1) + ' k';
-    return `<tr class="bm" title="Tune to memory slot #${bm.slot + 1}" onclick="sendCtrl('bookmark_tune',{slot:${bm.slot}})">` +
-      `<td>⭐ ${esc(bm.name)}</td><td class="mono">${f}</td><td>${esc(bm.mode)}</td><td class="mono">${esc(bm.band)}</td>` +
-      `<td class="act"><button onclick="event.stopPropagation();deleteBookmark(${bm.slot})" title="Delete memory" aria-label="Delete memory"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></td></tr>`;
-  }).join('') || `<tr><td colspan="5" class="empty">No saved memories — type a name above and press Save</td></tr>`;
-  const presets = PRESETS.map((p, i) => ({ p, i, hz: parseFloat(p[1]) * (p[2] === 'mhz' ? 1e6 : 1e3) }))
-    .sort((a, b) => a.hz - b.hz)
-    .map(({ p, i }) => {
-      const f = p[2] === 'mhz' ? p[1] + ' M' : p[1] + ' k';
-      return `<tr class="bm" title="Tune to preset ${esc(p[0])}" onclick="tunePreset(${i})">` +
-        `<td>${esc(p[0])}</td><td class="mono">${f}</td><td>${esc(p[3])}</td><td class="mono">${esc(p[0].split(' ')[0])}</td><td></td></tr>`;
-    }).join('');
-  $('bookmarksContainer').innerHTML = saved + `<tr class="grp"><td colspan="5">Presets</td></tr>` + presets;
+const icon = id => `<svg class="ic" aria-hidden="true"><use href="#i-${id}"/></svg>`;
+let editKey = null;   // 'm<slot>' or 'p<id>': the item open in the editor
+
+function memRow(it, key, tune) {
+  const gone = it.deleted;
+  const mark = gone ? `<span class="badge err">${icon('trash')}deleted</span>` : it.edited ? `<span class="badge warn">${icon('edit')}edited</span>` : '';
+  const act = gone
+    ? `<button class="go" onclick="resetPreset(${it.id})">${icon('reset')}Restore</button>`
+    : `<button class="go" onclick="event.stopPropagation();openEditor('${key}')" title="Edit" aria-label="Edit ${esc(it.name)}">${icon('edit')}</button>` +
+      (it.builtin ? '' : `<button onclick="event.stopPropagation();deleteBookmark(${it.slot})" title="Delete" aria-label="Delete ${esc(it.name)}">${icon('trash')}</button>`);
+  return `<tr class="bm${gone ? ' gone' : ''}"${gone ? '' : ` title="Tune to ${esc(it.name)}" onclick="${tune}"`}>` +
+    `<td><span class="nm">${esc(it.name)}</span>${mark}${it.note ? `<small>${esc(it.note)}</small>` : ''}</td><td class="mono">${presetFreq(it)}</td>` +
+    `<td>${esc(it.dig || it.mode)}</td><td class="mono">${esc(it.band)}</td><td class="act">${act}</td></tr>` +
+    (editKey === key && !gone ? editorRow(it) : '');
 }
 
-async function tunePreset(i) {
-  const [, freq, unit, mode] = PRESETS[i];
-  await selectRadioMode(mode);
-  await sendCtrl('freq', { freq, unit });
+function editorRow(it) {
+  const kind = it.mode === 'FM' ? 'FM' : it.mode === 'AM' ? 'AM' : 'SSB';
+  const options = (list, sel) => `<option value="-1">Keep</option>` + list.map((l, i) => `<option value="${i}"${i === sel ? ' selected' : ''}>${l}</option>`).join('');
+  return `<tr class="ed"><td colspan="5"><div class="edf">
+    <label class="w">Name<input type="text" id="edName" maxlength="31" value="${esc(it.name)}"></label>
+    <label><span id="edUnit">Frequency (${it.mode === 'FM' ? 'MHz' : 'kHz'})</span><input type="number" id="edFreq" step="any" min="0" value="${it.mode === 'FM' ? it.freq_hz / 1e6 : it.freq_hz / 1000}"></label>
+    <label>Mode<select id="edMode" onchange="editorMode()">${MODES.map(m => `<option${m === it.mode ? ' selected' : ''}>${m}</option>`).join('')}</select></label>
+    <label>Step<select id="edStep">${options(STEP_OPTIONS[kind], it.step)}</select></label>
+    <label>Bandwidth<select id="edBw">${options(BW_OPTIONS[kind], it.bw)}</select></label></div>
+    <div class="edb"><button class="pri" onclick="saveEditor()">${icon('check')}Save</button>
+    <button onclick="saveCurrentOver()">${icon('radio')}Use current</button>
+    <button onclick="${it.builtin ? `deletePreset(${it.id})` : `deleteBookmark(${it.slot})`}">${icon('trash')}Delete</button>
+    ${it.builtin && it.edited ? `<button onclick="resetPreset(${it.id})">${icon('reset')}Default</button>` : ''}
+    <button onclick="openEditor(editKey)">Close</button></div></td></tr>`;
 }
 
 // In-page question; resolves to the chosen value, '' for Cancel / Esc
@@ -1304,23 +1352,138 @@ function askDialog(icon, title, name, detail, buttons) {
   return new Promise(done => dlg.addEventListener('close', () => done(dlg.returnValue), { once: true }));
 }
 
+function renderBookmarks() {
+  if (document.activeElement && document.activeElement.closest('#bookmarksContainer tr.ed')) return;   // typing
+  T('bmCountTxt', `Saved: ${bookmarksCache.length}/${MEM_SLOTS}`);
+  C('bmResetAll', presetsCache.some(p => p.edited || p.deleted) ? '' : 'hidden');
+  const saved = bookmarksCache.map(bm => memRow(bm, 'm' + bm.slot, `sendCtrl('bookmark_tune',{slot:${bm.slot}})`)).join('') ||
+    `<tr><td colspan="5" class="empty">No saved memories — type a name above and press Save</td></tr>`;
+  let group = '';
+  const presets = presetsCache.map(p => {
+    const head = p.cat === group ? '' : `<tr class="grp"><td colspan="5">${PRESET_GROUP[group = p.cat] || 'Presets'}</td></tr>`;
+    return head + memRow(p, 'p' + p.id, `tunePreset(${p.id})`);
+  }).join('');
+  $('bookmarksContainer').innerHTML = saved + presets;
+}
+
+const tunePreset = id => sendCtrl('preset_tune', { id });
+const editorItem = () => editKey && (editKey[0] === 'm' ? bookmarksCache.find(b => 'm' + b.slot === editKey) : presetsCache.find(p => 'p' + p.id === editKey));
+
+function openEditor(key) {
+  editKey = editKey === key ? null : key;
+  if (document.activeElement) document.activeElement.blur();
+  renderBookmarks();
+}
+// Step and bandwidth lists differ per mode, and so does the frequency unit
+function editorMode() {
+  const mode = $('edMode').value, kind = mode === 'FM' ? 'FM' : mode === 'AM' ? 'AM' : 'SSB';
+  const fill = (id, list) => { $(id).innerHTML = `<option value="-1">Keep</option>` + list.map((l, i) => `<option value="${i}">${l}</option>`).join(''); };
+  fill('edStep', STEP_OPTIONS[kind]);
+  fill('edBw', BW_OPTIONS[kind]);
+  T('edUnit', `Frequency (${mode === 'FM' ? 'MHz' : 'kHz'})`);
+}
+// Sends an edit and closes the editor once the radio shows it; the radio refuses a frequency outside its bands
+async function sendEdit(action, params, applied) {
+  const r = await sendCtrl(action, params);
+  if (!r.ok || !await r.applied) return;
+  await loadBookmarks();
+  const it = editorItem();
+  if (applied && it && !applied(it)) return toast('err', 'Not saved: frequency outside the radio bands', 5000);
+  openEditor(editKey);
+}
+function saveEditor() {
+  const it = editorItem();
+  if (!it) return;
+  const mode = MODES.indexOf($('edMode').value), name = $('edName').value.trim();
+  const hz = Math.round(parseFloat($('edFreq').value) * (mode === 0 ? 1e6 : 1e3));
+  if (!(hz > 0)) return toast('err', 'Enter a frequency', 5000);
+  if (nameTooLong(name)) return toast('err', 'Name too long', 5000);
+  if (!confirm(`Overwrite "${it.name}"?`)) return;
+  const params = { name, hz, mode, tune: `${$('edStep').value},${$('edBw').value}` };
+  const done = x => x.freq_hz === hz && x.mode_id === mode;
+  if (it.builtin) sendEdit('preset_save', { id: it.id, ...params }, done);
+  else sendEdit('bookmark_save', { slot: it.slot, ...params, band: -1, over: 1 }, done);
+}
+function saveCurrentOver() {
+  const it = editorItem();
+  if (!it) return;
+  const typed = $('edName').value.trim(), name = typed === it.name ? '' : typed;
+  if (nameTooLong(name)) return toast('err', 'Name too long', 5000);
+  if (!confirm(`Replace "${it.name}" with the current station?`)) return;
+  if (it.builtin) sendEdit('preset_save', { id: it.id, name });
+  else sendEdit('bookmark_save', { slot: it.slot, name });
+}
+async function deletePreset(id) {
+  const p = presetsCache.find(x => x.id === id);
+  if (!p || !confirm(`Delete preset "${p.name}"? You can restore it later.`)) return;
+  editKey = null;
+  if (document.activeElement) document.activeElement.blur();
+  const r = await sendCtrl('preset_del', { id });
+  if (r.ok && await r.applied) loadBookmarks();
+}
+async function resetPreset(id) {
+  const p = presetsCache.find(x => x.id === id);
+  if (!p || !confirm(`Reset "${p.name}" to its default? Your change to it is removed.`)) return;
+  editKey = null;
+  if (document.activeElement) document.activeElement.blur();
+  const r = await sendCtrl('preset_reset', { id });
+  if (r.ok && await r.applied) loadBookmarks();
+}
+async function resetAllPresets() {
+  if (!confirm('Reset all built-in presets to their defaults? Your edits and deletions of presets are removed. Saved memories are kept.')) return;
+  editKey = null;
+  const r = await sendCtrl('preset_reset_all');
+  if (r.ok && await r.applied) loadBookmarks();
+}
+
+const nameTooLong = n => new TextEncoder().encode(n).length > NAME_BYTES;
+
 async function saveCurrentBookmark() {
-  const inp = $('bmNameInput'), d = curStatus;
+  const inp = $('bmNameInput'), d = curStatus, name = inp.value.trim();
+  if (nameTooLong(name)) return toast('err', 'Name too long', 5000);
   await loadBookmarks();
   const hz = d.mode_id === 0 ? d.raw_freq * 10000 : d.raw_freq * 1000 + (d.bfo || 0);
   const dup = bookmarksCache.find(b => b.freq_hz === hz && b.mode_id === d.mode_id);
-  let slot = -1;
-  if (dup) {
-    const n = dup.slot + 1;
-    const pick = await askDialog('i-info', 'Already saved', `${n} · ${dup.name}`, 'Same frequency and mode',
-      [[`Replace ${n}`, 'replace', 'on'], ['Keep both', 'keep'], ['Cancel', '']]);
-    if (!pick) return;
-    if (pick === 'replace') slot = dup.slot;
-  }
-  if (slot < 0 && bookmarksCache.length >= 24) return toast('err', 'Memory full (24). Delete one first.', 5000);
-  // an empty name is filled in by the radio ("14074 USB", "99.9 FM")
-  const r = await sendCtrl('bookmark_save', { name: inp.value.trim().substring(0, 9) || (slot < 0 ? '' : dup.name), slot });
+  if (dup && !name) return toast('info', `Already saved: ${dup.name}`, 4000);
+  if (dup && !confirm(`"${dup.name}" already holds this frequency. Rename it to "${name}"?`)) return;
+  if (!dup && bookmarksCache.length >= MEM_SLOTS) return toast('err', 'Memory full. Delete one first.', 5000);
+  // an empty name is filled in by the radio ("20m FT8 14.074", "FM 99.9")
+  const r = await sendCtrl('bookmark_save', { name, slot: -1 });
   if (r.ok && await r.applied) { inp.value = ''; loadBookmarks(); }
+}
+
+function exportMemories() {
+  if (!bookmarksCache.length) return toast('info', 'No memories to export');
+  const memories = bookmarksCache.map(b => ({ name: b.name, freq_hz: b.freq_hz, mode: b.mode, band_id: b.band_id, step: b.step, bw: b.bw }));
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'amberwave-memories', version: 1, memories }, null, 1)], { type: 'application/json' }));
+  a.download = 'amberwave-memories.json';
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+// Adds what the radio does not have yet (same frequency and mode); nothing is replaced
+async function importMemories(input) {
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  let list;
+  try { const j = JSON.parse(await file.text()); if (j.format === 'amberwave-memories') list = j.memories; } catch (e) {}
+  if (!Array.isArray(list)) return toast('err', 'Not a memory file', 5000);
+  const modes = ['FM', 'LSB', 'USB', 'AM'], int = v => Number.isInteger(v) ? v : -1;
+  let added = 0, skipped = 0;
+  await loadBookmarks();
+  for (const m of list) {
+    const mode = modes.indexOf(m && m.mode), name = String((m && m.name) || '').trim();
+    if (mode < 0 || !(m.freq_hz > 0) || nameTooLong(name) || bookmarksCache.length >= MEM_SLOTS ||
+        bookmarksCache.some(b => b.freq_hz === m.freq_hz && b.mode_id === mode)) { skipped++; continue; }
+    const r = await sendCtrl('bookmark_save', { name, hz: m.freq_hz, mode, band: m.band_id, tune: `${int(m.step)},${int(m.bw)}` });
+    if (!r.ok || !await r.applied) { skipped++; break; }
+    await loadBookmarks();
+    // the radio refuses a frequency outside the band
+    if (bookmarksCache.some(b => b.freq_hz === m.freq_hz && b.mode_id === mode)) added++; else skipped++;
+  }
+  toast(added ? 'ok' : 'info', `Imported ${added}, skipped ${list.length - added}`, 5000);
 }
 
 async function deleteBookmark(slot) {
@@ -1328,6 +1491,8 @@ async function deleteBookmark(slot) {
   const detail = b ? `${(b.freq_hz / (b.mode === 'FM' ? 1e6 : 1e3)).toFixed(b.mode === 'FM' ? 2 : 1)} ${b.mode === 'FM' ? 'MHz' : 'kHz'} · ${b.mode}` : '';
   if (!await askDialog('i-trash', `Delete memory ${slot + 1}?`, b ? b.name : '', `${detail}. This cannot be undone.`,
     [['Cancel', '', 'focus'], ['Delete', 'del', 'dng']])) return;
+  if (editKey === 'm' + slot) editKey = null;
+  if (document.activeElement) document.activeElement.blur();
   const r = await sendCtrl('bookmark_del', { slot });
   if (r.ok && await r.applied) loadBookmarks();
 }

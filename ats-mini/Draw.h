@@ -71,6 +71,9 @@ void drawSMeter(int strength, int x, int y);
 void drawStereoIndicator(int x, int y, bool stereo);
 void drawBandAndMode(const char *band, const char *mode, int x, int y);
 void drawFrequency(uint32_t freq, int x, int y, int ux, int uy, uint8_t hl);
+// One digit of the frequency font with its top left corner at (x, y)
+struct FreqDigits;
+void drawFreqDigit(int x, int y, const FreqDigits &set, char digit, uint16_t color);
 void drawLongStationName(const char *name, int x, int y);
 void drawStationName(const char *name, int x, int y);
 bool drawWiFiStatus(const char *statusLine1, const char *statusLine2, int x, int y);

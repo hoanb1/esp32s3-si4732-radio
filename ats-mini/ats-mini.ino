@@ -12,6 +12,7 @@
 #include "Draw.h"
 #include "PerfMon.h"
 #include "Storage.h"
+#include "Presets.h"
 #include "Themes.h"
 #include "Utils.h"
 #include "EIBI.h"
@@ -243,6 +244,9 @@ void setup()
 
   // If loading memories fails, save default memories
   if(!prefsLoad(SAVE_MEMORIES|SAVE_VERIFY)) prefsSave(SAVE_MEMORIES);
+
+  // The user's changes to the built-in presets
+  presetOverridesLoad();
 
   // If loading bands fails, save default bands
   if(!prefsLoad(SAVE_BANDS|SAVE_VERIFY)) prefsSave(SAVE_BANDS);

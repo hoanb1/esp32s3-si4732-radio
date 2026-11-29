@@ -168,7 +168,7 @@ static void remoteGetMemories()
 static bool remoteSetMemory()
 {
   Serial.print('#');
-  Memory mem;
+  Memory mem = {};   // no name over serial
   uint32_t freq = 0;
 
   long int slot = readSerialInteger();

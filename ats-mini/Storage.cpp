@@ -3,6 +3,7 @@
 #include "Storage.h"
 #include "Themes.h"
 #include "Menu.h"
+#include "Presets.h"
 #include <LittleFS.h>
 #include "nvs_flash.h"
 #include "AutoCal.h"
@@ -220,6 +221,12 @@ void prefsSaveMemory(uint8_t idx, bool openPrefs)
   // Write a preference
   prefs.putBytes(name, &memories[idx], sizeof(memories[idx]));
 
+  // Long name, step and bandwidth, only while they belong to this record
+  sprintf(name, "MemX-%d", idx);
+  const MemoryExtra *extra = memoryExtra(idx);
+  if(extra) prefs.putBytes(name, extra, sizeof(*extra));
+  else if(prefs.isKey(name)) prefs.remove(name);
+
   // Done with memory preferences
   if(openPrefs) prefs.end();
 }
@@ -237,11 +244,55 @@ bool prefsLoadMemory(uint8_t idx, bool openPrefs)
   // Write a preference
   bool result = !!prefs.getBytes(name, &memories[idx], sizeof(memories[idx]));
 
+  memoryClearExtra(idx);
+  sprintf(name, "MemX-%d", idx);
+  if(prefs.isKey(name) && prefs.getBytes(name, &memoryExtras[idx], sizeof(memoryExtras[idx])) != sizeof(memoryExtras[idx]))
+    memoryClearExtra(idx);
+
   // Done with memory preferences
   if(openPrefs) prefs.end();
 
   // Done
   return(result);
+}
+
+//
+// User overrides of the built-in presets, one record per changed row
+//
+void prefsSavePresetOverride(uint16_t id, const PresetOverride &o)
+{
+  char name[16];
+  snprintf(name, sizeof(name), "P%u", id);
+  prefs.begin("presets", false, STORAGE_PARTITION);
+  prefs.putBytes(name, &o, sizeof(o));
+  prefs.end();
+}
+
+bool prefsLoadPresetOverride(uint16_t id, PresetOverride *o)
+{
+  char name[16];
+  snprintf(name, sizeof(name), "P%u", id);
+  // The namespace does not exist until the first override
+  if(!prefs.begin("presets", true, STORAGE_PARTITION)) return(false);
+  bool result = prefs.isKey(name) && prefs.getBytes(name, o, sizeof(*o)) == sizeof(*o);
+  prefs.end();
+  return(result);
+}
+
+void prefsRemovePresetOverride(uint16_t id)
+{
+  char name[16];
+  snprintf(name, sizeof(name), "P%u", id);
+  prefs.begin("presets", false, STORAGE_PARTITION);
+  if(prefs.isKey(name)) prefs.remove(name);
+  prefs.end();
+}
+
+void prefsClearPresetOverrides()
+{
+  prefs.begin("presets", false, STORAGE_PARTITION);
+  prefs.clear();
+  prefs.end();
 }
 
 void prefsSave(uint32_t items)

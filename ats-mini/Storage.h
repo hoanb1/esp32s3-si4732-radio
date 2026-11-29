@@ -3,6 +3,8 @@
 
 #include <Preferences.h>
 
+struct PresetOverride;
+
 #define STORAGE_PARTITION "settings"
 
 #define SAVE_SETTINGS 0x01
@@ -28,5 +30,9 @@ void prefsSaveBand(uint8_t idx, bool openPrefs = true);
 bool prefsLoadBand(uint8_t idx, bool openPrefs = true);
 void prefsSaveMemory(uint8_t idx, bool openPrefs = true);
 bool prefsLoadMemory(uint8_t idx, bool openPrefs = true);
+void prefsSavePresetOverride(uint16_t id, const PresetOverride &o);
+bool prefsLoadPresetOverride(uint16_t id, PresetOverride *o);
+void prefsRemovePresetOverride(uint16_t id);
+void prefsClearPresetOverrides();
 
 #endif // STORAGE_H

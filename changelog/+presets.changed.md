@@ -1,0 +1,1 @@
+Built-in presets cover time standards, ham calling frequencies, Vietnamese FM and MW/SW, international shortwave, VOLMET, NCDXF beacons and coast radio; every preset and memory can be edited or deleted and presets reset to default. "Load EiBi" reads the B26 season file.

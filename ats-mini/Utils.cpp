@@ -513,7 +513,8 @@ uint16_t bfoFromHz(uint32_t freq)
 //
 bool isMemoryInBand(const Band *band, const Memory *memory)
 {
-  uint16_t freq = freqFromHz(memory->freq, memory->mode);
+  // 32-bit: an absurd frequency must not wrap around into the band
+  uint32_t freq = memory->freq / (memory->mode==FM ? 10000 : 1000);
   if(freq<band->minimumFreq) return(false);
   if(freq>band->maximumFreq) return(false);
   if(freq==band->maximumFreq && bfoFromHz(memory->freq)) return(false);
