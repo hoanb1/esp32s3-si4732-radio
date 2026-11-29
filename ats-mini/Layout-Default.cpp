@@ -49,14 +49,6 @@ static void drawSignalRow()
   v3sText(317 - w, 119, "SNR ", VF_10B, V3C_MUTED, V3_RIGHT);
 }
 
-// Tab shown as active: the one that leads to the current command
-static uint8_t activeTab()
-{
-  if(currentCmd == CMD_MODE) return V3_TAB_MODE;
-  if(currentCmd == CMD_NONE || currentCmd == CMD_FREQ || currentCmd == CMD_SEEK) return V3_TAB_TUNE;
-  return V3_TAB_MENU;
-}
-
 // The V3S default screen (docs/design/v2.35)
 void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
 {
@@ -103,7 +95,7 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
   else
   {
     v3sDial(dialFreq);
-    v3sTabBar(activeTab());
+    v3sTabBar();
   }
 }
 

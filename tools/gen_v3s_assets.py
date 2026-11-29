@@ -77,7 +77,7 @@ ICONS = [  # C name, path, scale, stroke width (view box units)
     ("CLOCK13", "clock", .54, 2.4), ("WIFI15", "wifi", .62, 2.4), ("SAVE12", "save", .50, 2.4),
     ("STEP11", "step", .46, 2.4), ("BW11", "bw", .46, 2.4), ("VOL11", "vol", .46, 2.4), ("AGC11", "agc", .46, 2.4),
     ("STEREO16", "stereo", .66, 2.4), ("TOWER13", "tower", .56, 2.4),
-    ("TUNE14", "tune", .58, 2.4), ("MODE14", "mode", .58, 2.4), ("BARS14", "bars", .58, 2.4), ("MENU14", "menu", .58, 2.4),
+    ("TUNE14", "tune", .58, 2.4), ("VOL14", "vol", .58, 2.4), ("MEM14", "memory", .58, 2.4), ("MENU14", "menu", .58, 2.4),
     ("CLOCK12", "clock", .50, 2.4), ("WIFI14", "wifi", .58, 2.4), ("CLOCK11", "clock", .46, 2.6),
     ("RX10", "rx", .42, 2.6), ("UP10", "up", .42, 2.6), ("BOLT10", "bolt", .42, 2.4),
     ("BACK", "back", 0.66, 2.4),

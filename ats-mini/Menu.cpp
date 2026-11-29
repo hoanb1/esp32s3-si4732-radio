@@ -813,6 +813,19 @@ static void clickMemory(uint8_t idx, bool shortPress)
   else currentCmd = CMD_NONE;
 }
 
+// Open the memory list; an empty slot offers to save the current station
+static void openMemory()
+{
+  currentCmd = CMD_MEMORY;
+  newMemory.freq  = freqToHz(currentFrequency, currentMode) + currentBFO;
+  newMemory.mode  = currentMode;
+  newMemory.band  = bandIdx;
+#if !defined(BOARD_V3S)
+  // The V3S previews the slot only after noting what to restore on cancel
+  doMemory(0);
+#endif
+}
+
 void doStep(int16_t enc)
 {
   uint8_t idx = bands[bandIdx].currentStepIdx;
@@ -1048,13 +1061,7 @@ static void clickMenu(int cmd, bool shortPress)
     case MENU_SQUELCH:  currentCmd = CMD_SQUELCH;   break;
     case MENU_VOLUME:   currentCmd = CMD_VOLUME;    break;
 
-    case MENU_MEMORY:
-      currentCmd = CMD_MEMORY;
-      newMemory.freq  = freqToHz(currentFrequency, currentMode) + currentBFO;
-      newMemory.mode  = currentMode;
-      newMemory.band  = bandIdx;
-      doMemory(0);
-      break;
+    case MENU_MEMORY:   openMemory();               break;
 
     case MENU_SOFTMUTE:
       // No soft mute in FM mode
@@ -1229,15 +1236,11 @@ static void clickTabs(uint8_t tab, bool shortPress)
         prefsRequestSave(SAVE_ALL);
       }
       break;
-    case V3_TAB_MODE:
-      currentCmd = CMD_MODE;
+    case V3_TAB_VOLUME:
+      currentCmd = CMD_VOLUME;
       break;
-    case V3_TAB_FT8:
-      if(ft8GetDigitalMode() == FT8_DIG_OFF)
-      {
-        changeDigitalMode(FT8_DIG_FT8);
-        prefsRequestSave(SAVE_ALL);
-      }
+    case V3_TAB_MEMORY:
+      openMemory();
       break;
     case V3_TAB_MENU:
       currentCmd = CMD_MENU;

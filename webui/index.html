@@ -44,6 +44,9 @@ body:not(.dig):not(.showft) #secFt8{display:none}
 #secFt8 .cols{grid-template-columns:minmax(0,1fr)}
 #backdrop{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:25;display:none}
 #backdrop.open{display:block}
+#sheet{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 16px));max-height:calc(100dvh - 32px);overflow-y:auto;z-index:28;background:var(--bg);border:1px solid var(--border);border-radius:16px;padding:var(--s2);display:flex;flex-direction:column;gap:var(--s2)}
+#sheet.hidden{display:none}
+#sheetBody{min-width:0}
 #drawer{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);background:var(--bg);border-left:1px solid var(--border);z-index:30;overflow-y:auto;padding:var(--s2);display:flex;flex-direction:column;gap:var(--s2);transform:translateX(100%);visibility:hidden;transition:transform .2s,visibility .2s}
 #drawer.open{transform:none;visibility:visible}
 #drawer .cols{grid-template-columns:minmax(0,1fr)}
@@ -299,9 +302,9 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     <h1>Amberwave <em id="hdrBoard"></em></h1>
     <nav id="tabs">
       <button id="tab_tune" class="on" onclick="goTab('tune')"><svg class="ic" aria-hidden="true"><use href="#i-radio"/></svg><span>Tune</span></button>
-      <button id="tab_mode" onclick="goTab('mode')"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>Mode</span></button>
-      <button id="tab_ft8" onclick="goTab('ft8')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>FT8</span></button>
-      <button id="setBtn" onclick="openDrawer()" title="Settings"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span></button>
+      <button id="tab_vol" onclick="openSheet('vol')"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg><span>Volume</span></button>
+      <button id="tab_mem" onclick="openSheet('mem')"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><span>Memory</span></button>
+      <button id="setBtn" onclick="openDrawer()" title="Menu"><svg class="ic" aria-hidden="true"><use href="#i-menu"/></svg><span>Menu</span></button>
     </nav>
     <span id="hdrSum" class="hidden">---</span>
     <div id="status">
@@ -324,7 +327,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <div class="side">
         <button class="vr" onclick="sendCtrl('step',{val:1})" title="Next tuning step"><svg class="ic" aria-hidden="true"><use href="#i-step"/></svg><span>Step</span><b id="stepBtnTxt" class="mono">--</b></button>
         <button class="vr" onclick="sendCtrl('bw',{val:1})" title="Next bandwidth"><svg class="ic" aria-hidden="true"><use href="#i-bw"/></svg><span>BW</span><b id="sdBw" class="mono">--</b></button>
-        <button class="vr" onclick="goTo('volSlider')" title="Go to the volume slider"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg><span>Vol</span><b id="sdVol" class="mono">--</b></button>
+        <button class="vr" onclick="openSheet('vol')" title="Open the volume panel"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg><span>Vol</span><b id="sdVol" class="mono">--</b></button>
         <button class="vr" onclick="goTo('agcSlider')" title="Go to AGC / attenuation"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg><span>AGC</span><b id="sdAgc" class="mono">--</b></button>
         <button class="vr" onclick="goTo('sqlSlider')" title="Go to the squelch slider"><svg class="ic" aria-hidden="true"><use href="#i-squelch"/></svg><span>Squelch</span><b id="sdSql" class="mono">--</b></button>
         <div class="spec" title="Audio spectrum 200–2900 Hz, from the waterfall"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg> Audio<canvas id="specCanvas" width="140" height="48"></canvas></div>
@@ -455,7 +458,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
 
 <div id="secAud" class="cols">
 
-   <div class="card">
+   <div class="card" id="volCard">
     <div class="ch"><span><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><h2 id="volLbl">Volume</h2></span><span class="note"><span id="volNote"></span> <b id="volText" class="mono">--</b>/63</span></div>
     <div class="row" style="flex-wrap:nowrap">
       <button onclick="changeVol(-5)">−</button>
@@ -514,7 +517,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
    </div>
 
 <div id="secMem">
-<div class="card">
+<div class="card" id="memCard">
     <div class="ch"><span><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><h2>Memories</h2></span><span class="note" id="bmCountTxt">Saved: 0</span></div>
     <div class="row" title="Saved to the same list as the LCD Memory menu">
       <input type="text" id="bmNameInput" class="f1" maxlength="9" placeholder="Name (optional, max 9)" aria-label="Memory name" onkeydown="if(event.key==='Enter')saveCurrentBookmark()">
@@ -553,9 +556,15 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
 <div id="foot"><a id="srcLink" href="https://github.com/hoanb1/amberwave" target="_blank" rel="noopener" title="Source code on GitHub"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg>Source code</a><span id="footVer">Amberwave</span></div>
 
 </main>
-<div id="backdrop" onclick="closeDrawer()"></div>
-<aside id="drawer" aria-label="Settings">
-<div class="dhead"><b>Settings</b><button onclick="closeDrawer()" title="Close (Esc)">✕</button></div>
+<div id="backdrop" onclick="closeSheet();closeDrawer()"></div>
+<div id="sheet" class="hidden" role="dialog" aria-modal="true" aria-labelledby="sheetTitle"><div class="dhead"><b id="sheetTitle"></b><button onclick="closeSheet()" title="Close (Esc)">✕</button></div><div id="sheetBody"></div></div>
+<aside id="drawer" aria-label="Menu">
+<div class="dhead"><b>Menu</b><button onclick="closeDrawer()" title="Close (Esc)">✕</button></div>
+
+ <div class="card" id="secPages">
+<button class="vr" onclick="menuGo('mode')"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>Mode</span><b id="menuMode">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+<button class="vr" onclick="menuGo('ft8')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>FT8</span><b class="muted">Decodes</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+</div>
 
  <div class="cols eq">
   <div class="col">
@@ -719,11 +728,44 @@ const BW_OPTIONS = {
 const MODE_CMD = { FT8: ['dig_mode', 0], FT4: ['dig_mode', 1], FM: ['mode', 0], LSB: ['mode', 1], USB: ['mode', 2], AM: ['mode', 3], CW: ['mode', 4] };
 // v2.35 navigation: tabs and shortcut rows scroll to the existing controls
 function goTo(id) { $(id).scrollIntoView({ behavior: 'smooth', block: 'center' }); }
-function goTab(t) {
-  document.body.classList.toggle('showft', t === 'ft8');
-  for (const k of ['tune', 'mode', 'ft8']) C('tab_' + k, k === t ? 'on' : '');
-  if (t === 'tune') window.scrollTo({ top: 0, behavior: 'smooth' });
-  else $(t === 'mode' ? 'secAud' : 'secFt8').scrollIntoView({ behavior: 'smooth', block: 'start' });
+// Bottom tabs: Tune, Volume and Memory (a sheet), Menu (the drawer)
+function setTabs(on) { for (const k of ['tab_tune', 'tab_vol', 'tab_mem', 'setBtn']) C(k, k === on ? 'on' : ''); }
+function goTab() {
+  closeSheet();
+  closeDrawer();
+  document.body.classList.remove('showft');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+// The sheet borrows a card from the page and puts it back on close
+let sheetCard = null, sheetMark = null;
+function openSheet(kind) {
+  closeSheet();
+  closeDrawer();
+  sheetCard = $(kind === 'vol' ? 'volCard' : 'memCard');
+  sheetMark = document.createComment('sheet');
+  sheetCard.before(sheetMark);
+  $('sheetBody').append(sheetCard);
+  T('sheetTitle', kind === 'vol' ? 'Volume' : 'Memory');
+  $('sheet').classList.remove('hidden');
+  $('backdrop').classList.add('open');
+  setTabs(kind === 'vol' ? 'tab_vol' : 'tab_mem');
+}
+function closeSheet() {
+  if (!sheetCard) return;
+  sheetMark.replaceWith(sheetCard);
+  sheetCard = null;
+  $('sheet').classList.add('hidden');
+  if (!drawerOpen) $('backdrop').classList.remove('open');
+  setTabs('tab_tune');
+}
+// Recalling a memory or preset closes the sheet
+$('sheetBody').addEventListener('click', e => { if (e.target.closest('tr.bm')) closeSheet(); });
+// Mode and FT8: one click from the Menu drawer
+function menuGo(t) {
+  closeDrawer();
+  if (t === 'mode') return goTo('modeSeg');
+  document.body.classList.add('showft');
+  $('secFt8').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 function openDrawerAt(id) {
   openDrawer();
@@ -1175,6 +1217,7 @@ function applyStatus(d) {
   T('volNote', dig && d.web_audio && d.wa_pause !== false ? 'decoding paused (web audio) ·' : !dig && d.web_audio && d.mute ? 'web audio uses its own level ·' : '');
   if (d.adc_raw && (d.adc_raw[1] <= 45 || d.adc_raw[2] >= 4050)) waClipAt = Date.now();
   $('webAudioBtn').title = 'Plays on this phone or computer' + (d.wa_pause !== false ? ' (pauses FT8 decoding)' : '');
+  T('menuMode', d.mode);
   V('volSlider', d.volume);
   if ($('volSlider') !== document.activeElement) T('volText', d.volume);
   window.adcAutoOn = !!d.adc_auto;
@@ -1363,7 +1406,7 @@ wfCanvas.addEventListener('mousemove', e => {
   const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
   T('wfHoverFreq', Math.round(200 + ratio * 2700) + ' Hz');
 });
-// Waterfall is fetched/drawn only on the Radio and FT8 tabs while the page is visible
+// Waterfall is fetched/drawn only on the radio and FT8 views while the page is visible
 if ('IntersectionObserver' in window) {
   new IntersectionObserver(es => es.forEach(en => { wfInView = en.isIntersecting; updWfVis(); })).observe($('wfCard'));
 }
@@ -2376,9 +2419,11 @@ if ('IntersectionObserver' in window) {
   new IntersectionObserver(es => es.forEach(en => { if (en.isIntersecting && !mapSeen) { mapSeen = true; setTimeout(showMap, 300); } })).observe($('mapCard'));
 } else setTimeout(showMap, 1500);
 
-// ---- Settings drawer ----
+// ---- Menu drawer ----
 function openDrawer() {
+  closeSheet();
   drawerOpen = true;
+  setTabs('setBtn');
   $('drawer').classList.add('open'); $('backdrop').classList.add('open');
   optFetch(); pskrFetch(); fetchTx(); renderLog(); aboutFetch();
   if ($('sysDetails').open && !document.getElementById('wSsid0')) loadWifiList();
@@ -2386,16 +2431,21 @@ function openDrawer() {
   optTimer = setInterval(() => { if (!document.hidden) optFetch(); }, 5000);
 }
 function closeDrawer() {
+  if (drawerOpen) setTabs('tab_tune');
   drawerOpen = false;
   $('drawer').classList.remove('open'); $('backdrop').classList.remove('open');
   clearInterval(optTimer);
 }
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && drawerOpen) closeDrawer(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape' || $('askDlg').open) return;
+  closeSheet();
+  if (drawerOpen) closeDrawer();
+});
 // Collapsible sections, remembered in this browser
 let secOpen = {};
 try { secOpen = JSON.parse(localStorage.getItem('setSections') || '{}') || {}; } catch (e) {}
 function saveSec() { try { localStorage.setItem('setSections', JSON.stringify(secOpen)); } catch (e) {} }
-document.querySelectorAll('#drawer .card').forEach(c => {
+document.querySelectorAll('#drawer .card:not(#secPages)').forEach(c => {
   const name = c.querySelector('h2').textContent;
   if (c.tagName === 'DETAILS') {
     if (secOpen[name] !== undefined) c.open = !!secOpen[name];

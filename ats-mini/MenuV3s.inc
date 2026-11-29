@@ -206,6 +206,12 @@ void v3sEditSync()
     v3sEdit.ppmDirty = ssbPpmDirty;
     if(v3sMovesRadio(currentCmd)) v3sSnapshotTake();
     v3sEdit.saved = v3sEdit.shown = v3sEditGet(currentCmd);
+    // Preview the selected memory now that the station to go back to is noted
+    if(currentCmd == CMD_MEMORY)
+    {
+      doMemory(0);
+      v3sEdit.shown = v3sEditGet(currentCmd);
+    }
   }
 
   // The menu always opens on Mode, Settings on Brightness

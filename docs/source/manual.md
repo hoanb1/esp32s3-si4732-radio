@@ -39,7 +39,7 @@ Controls are implemented through the encoder knob:
 | Long press (>2 sec)    | Sleep on/off.                                                         |
 | Press and rotate       | Direct frequency input mode, fine tuning in Seek mode.                |
 
-On the V3S radio and FT8/FT4 screens a click first selects the bottom tab bar (**Tune**, **Mode**, **FT8**, **Menu**, with Menu preselected): rotate to pick a tab and click to open it. A short press leaves the tab bar. The S-meter layout has no tabs, and a click sent from the web page or the serial port opens the menu directly.
+On the V3S radio and FT8/FT4 screens a click first selects the bottom tab bar (**Tune**, **Volume**, **Memory**, **Menu**, with Menu preselected): rotate to pick a tab and click to open it. A short press leaves the tab bar. The S-meter layout has no tabs, and a click sent from the web page or the serial port opens the menu directly. **Volume** opens the volume control and **Memory** the memory list (recall and save); Mode, FT8/FT4 and everything else are in **Menu**. The web page has the same four tabs: Volume and Memory open a panel over the page, and Mode and FT8 are the first rows of the Menu drawer.
 
 ### Direct frequency input mode
 

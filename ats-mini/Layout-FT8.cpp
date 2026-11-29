@@ -2228,7 +2228,7 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
   }
 
   ft8DrawFooter(statusLine1);
-  v3sTabBar(V3_TAB_FT8);
+  v3sTabBar();
 
   // Menu/command side bar on top of everything
   if (currentCmd != CMD_NONE && currentCmd != CMD_TABS) {

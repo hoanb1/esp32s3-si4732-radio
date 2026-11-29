@@ -5,6 +5,7 @@
 #include "Draw.h"
 #include "Storage.h"
 #include "V3sUi.h"
+#include "Layout-FT8.h"
 
 #if defined(BOARD_V3S)
 
@@ -21,7 +22,7 @@ static const V3sFont *const fonts[] =
 static const V3sIcon *const icons[] =
 {
   &I_CLOCK13, &I_WIFI15, &I_SAVE12, &I_STEP11, &I_BW11, &I_VOL11, &I_AGC11, &I_STEREO16, &I_TOWER13,
-  &I_TUNE14, &I_MODE14, &I_BARS14, &I_MENU14, &I_CLOCK12, &I_WIFI14, &I_CLOCK11, &I_RX10, &I_UP10, &I_BOLT10,
+  &I_TUNE14, &I_VOL14, &I_MEM14, &I_MENU14, &I_CLOCK12, &I_WIFI14, &I_CLOCK11, &I_RX10, &I_UP10, &I_BOLT10,
   &I_BACK, &I_MODE, &I_BAND, &I_VIEW, &I_CLEAR, &I_VOLUME, &I_STEPS, &I_SEEK,
   &I_SCAN, &I_MEMORY, &I_SQUELCH, &I_BANDWIDTH, &I_AGC, &I_AVC, &I_SOFTMUTE, &I_GEAR,
   &I_TARGET, &I_INFO, &I_SUN, &I_RDS, &I_CLOCK, &I_GLOBE, &I_PALETTE, &I_LAYOUT,
@@ -326,13 +327,29 @@ void v3sDial(uint32_t freq)
   spr.fillRect(159, 128, 2, 6, V3C_RED);
 }
 
-void v3sTabBar(uint8_t active)
+// Tab shown as active: the one that leads to the current command.
+// None on the FT8 screen, where "Tune" means leaving it.
+static uint8_t activeTab()
 {
+  switch(currentCmd)
+  {
+    case CMD_VOLUME: return V3_TAB_VOLUME;
+    case CMD_MEMORY: return V3_TAB_MEMORY;
+    case CMD_NONE:
+    case CMD_FREQ:
+    case CMD_SEEK:   return ft8GetDigitalMode() == FT8_DIG_OFF ? V3_TAB_TUNE : V3_TABS;
+    default:         return V3_TAB_MENU;
+  }
+}
+
+void v3sTabBar()
+{
+  uint8_t active = activeTab();
   static const struct { V3sIconId icon; int ix, tx; const char *label; } tabs[V3_TABS] =
   {
     { VI_TUNE14,  17,  36, "Tune" },
-    { VI_MODE14,  94, 112, "Mode" },
-    { VI_BARS14, 180, 198, "FT8"  },
+    { VI_VOL14,   90, 108, "Volume" },
+    { VI_MEM14,  169, 187, "Memory" },
     { VI_MENU14, 255, 273, "Menu" },
   };
 

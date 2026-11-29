@@ -36,7 +36,7 @@ enum V3sFontId
 enum V3sIconId
 {
   VI_CLOCK13, VI_WIFI15, VI_SAVE12, VI_STEP11, VI_BW11, VI_VOL11, VI_AGC11, VI_STEREO16, VI_TOWER13,
-  VI_TUNE14, VI_MODE14, VI_BARS14, VI_MENU14, VI_CLOCK12, VI_WIFI14, VI_CLOCK11, VI_RX10, VI_UP10, VI_BOLT10,
+  VI_TUNE14, VI_VOL14, VI_MEM14, VI_MENU14, VI_CLOCK12, VI_WIFI14, VI_CLOCK11, VI_RX10, VI_UP10, VI_BOLT10,
   VI_BACK, VI_MODE, VI_BAND, VI_VIEW, VI_CLEAR, VI_VOLUME, VI_STEPS, VI_SEEK,
   VI_SCAN, VI_MEMORY, VI_SQUELCH, VI_BANDWIDTH, VI_AGC, VI_AVC, VI_SOFTMUTE, VI_GEAR,
   VI_TARGET, VI_INFO, VI_SUN, VI_RDS, VI_CLOCK, VI_GLOBE, VI_PALETTE, VI_LAYOUT,
@@ -48,7 +48,7 @@ enum V3sIconId
 enum V3sAlign { V3_LEFT, V3_CENTER, V3_RIGHT };
 
 // Bottom tabs
-enum V3sTab { V3_TAB_TUNE, V3_TAB_MODE, V3_TAB_FT8, V3_TAB_MENU, V3_TABS };
+enum V3sTab { V3_TAB_TUNE, V3_TAB_VOLUME, V3_TAB_MEMORY, V3_TAB_MENU, V3_TABS };
 
 extern uint8_t v3sTabFocus;   // Tab under the encoder while currentCmd is CMD_TABS
 
@@ -64,7 +64,7 @@ void v3sStatusBar();                                  // Top bar of the main scr
 void v3sInfoPanel();                                  // Step, BW, volume, AGC and signal history
 void v3sFrequency(uint8_t hl);                        // Seven-segment dial frequency
 void v3sDial(uint32_t freq);                          // Tuning scale
-void v3sTabBar(uint8_t active);                       // Bottom tabs
+void v3sTabBar();                       // Bottom tabs
 void v3sSignalSample(uint8_t level);                  // One point of the signal history
 
 #endif // BOARD_V3S
