@@ -1,1 +1,0 @@
-Fix a settings race between the web page and the main loop, an Auto Cal crash when a run ends, garbled `/api/status` replies under parallel requests, and invalid JSON for Wi-Fi names or log lines containing backslashes or control characters. The SSB calibration migration is retried if the old values cannot be read.

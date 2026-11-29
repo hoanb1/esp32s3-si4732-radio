@@ -1,6 +1,6 @@
 # STATE (2026-11-29)
 
-ESP32 + SI4732 receiver ("ATS-Mini" firmware fork). Latest release: [v2.34](https://github.com/hoanb1/esp32s3-si4732-radio/releases/tag/v2.34) (tag at `3ad4d71`, binaries built by CI).
+ESP32 + SI4732 receiver ("ATS-Mini" firmware fork). Latest published release: [v2.34](https://github.com/hoanb1/esp32s3-si4732-radio/releases/tag/v2.34) (tag at `3ad4d71`, binaries built by CI). **v2.35** (web and V3S LCD redesign, `docs/design/v2.35/`) is prepared locally: not pushed, tagged or published yet.
 
 Sessions: comms `local_45e5a0c4-745e-4885-b7aa-3a2a8658994b`, PM `local_4007313e-e324-4ec3-87f8-f24c11142071`.
 
@@ -16,23 +16,25 @@ Si5351 outputs: CLK0 = optional 32768 Hz reference for the SI4732, CLK2 = transm
 Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3 webui/build_webui.py`.
 
 ## Board status
-- **V3S:** needs the wire SI4732 `LOUT` to `IO11` (`docs/source/mods.md`). Tested with a local build of `3ad4d71`: Wi-Fi update, kept settings, bands, sleep/wake, FT8 test recording, web audio and waterfall, remote listen-only guard. The published CI binaries were not flashed.
-- **Classic:** 2.34 builds but was not flashed or run on hardware, including transmit. The board in use was left untouched.
+- **V3S:** needs the wire SI4732 `LOUT` to `IO11` (`docs/source/mods.md`). 2.34 (local build of `3ad4d71`) was tested for Wi-Fi update, kept settings, bands, sleep/wake, an FT8 test recording, web audio and waterfall, and the remote listen-only guard. For 2.35, a local build of `ff0eaa7` was installed over Wi-Fi: it runs, and one web click opens the menu on the radio and FT8 screens. Published CI binaries were not flashed.
+- **Classic:** builds but 2.34 and 2.35 were not flashed or run on hardware, including transmit and the new web page. The board in use was left untouched.
 - **Web access:** no login by default. Requests with proxy or Cloudflare tunnel headers are listen-only; the public view still shows callsign and grid.
 
 ## Not verified
-- v2.34 release zips were downloaded and checked (SHA-256, image checksums, merged offsets, partition tables), but not flashed. Their `CHANGELOG.md` has an extra "Unreleased" section built from `changelog/` fragments.
-- FT8/FT4 on air, FT4 test recording on 2.34, live PSK Reporter upload.
-- Access point and Wi-Fi setup flows, login-protected paths, Auto Cal save, EiBi load, audio by ear, physical screen and encoder.
+- 2.35: physical encoder and the new tab bar, LCD screens by eye, serial click; classic UI on hardware.
+- 2.35 web page: per-digit tuning, seek, memory save, Calibration and Auto Cal, update from the new button, Wi-Fi editor, map with stations, web audio by ear. Remote blocking was tried only through a local proxy.
+- Seen on the V3S during 2.35 tests, cause unknown: battery reading fell from 3.83 V to 3.33 V; `lcd_view` changed from 2 to 0 after a reboot.
+- v2.34 release zips were downloaded and checked (SHA-256, image checksums, merged offsets, partition tables), but not flashed. Their `CHANGELOG.md` has an extra "Unreleased" section (fixed for 2.35 by folding the `changelog/` fragments).
+- FT8/FT4 on air, FT4 test recording, live PSK Reporter upload.
+- Access point and Wi-Fi setup flows, login-protected paths, Auto Cal save, EiBi load.
 - Update rollback: on an earlier build one clean rollback and one unexplained hang (recovered by USB reset).
 - Transmit hardware (PA, LPF, relay) and enclosure dimensions, see `docs/enclosure-wiring.md`.
 
-## Backlog for v2.35
-- Redesign mockups for the LCD and the web page.
+## Backlog
 - LCD updates over DMA.
 - CW, RTTY and PSK31.
 - A 12 kHz listening stream.
 - Despike: revisit the V3S ADC spike filter (`despikeRaw` in `Layout-FT8.cpp`).
 - Deferred refactoring: the largest files (`Network.cpp`, `Layout-FT8.cpp`, `Menu.cpp`, `Ft8Tx.cpp`).
-- Remote web view: stop polling `/api/autocal` (403 every 2 s), hide BFO buttons and other blocked controls.
-- Docs: "Public access" in `manual.md` predates the listen-only guard; `flash.md` and the changelog do not mention keeping settings on the first V3S install (see the v2.34 release notes); fold `changelog/` fragments into `CHANGELOG.md`.
+- Remote web view: check whether the new page still polls `/api/autocal` (403 every 2 s) and shows blocked controls.
+- Docs: "Public access" in `manual.md` predates the listen-only guard; `flash.md` and the changelog do not mention keeping settings on the first V3S install (see the v2.34 release notes).

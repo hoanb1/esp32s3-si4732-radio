@@ -39,6 +39,8 @@ Controls are implemented through the encoder knob:
 | Long press (>2 sec)    | Sleep on/off.                                                         |
 | Press and rotate       | Direct frequency input mode, fine tuning in Seek mode.                |
 
+On the V3S radio and FT8/FT4 screens a click first selects the bottom tab bar (**Tune**, **Mode**, **FT8**, **Menu**, with Menu preselected): rotate to pick a tab and click to open it. A short press leaves the tab bar. The S-meter layout has no tabs, and a click sent from the web page or the serial port opens the menu directly.
+
 ### Direct frequency input mode
 
 * Press and rotate the encoder to select the step (digit or "half-digit").

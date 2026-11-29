@@ -4,6 +4,19 @@ The user manual is [here](https://github.com/hoanb1/esp32s3-si4732-radio/blob/ma
 
 <!-- towncrier release notes start -->
 
+## 2.35 (2026-11-29)
+
+### Added
+
+- V3S: the battery percentage is shown on the LCD.
+- `/api/perf` reports band switch timing.
+
+### Changed
+
+- Redesigned web page: dark layout with a seven-segment frequency, icon tiles, two columns on desktop and a bottom tab bar on phones. Calibration moved out of the settings drawer. Both boards.
+- V3S: new LCD main and FT8 screens with a bottom tab bar (Tune, Mode, FT8, Menu) driven by the encoder. From the main screen the menu is now two clicks away.
+- V3S: one click from the web page or the serial port opens the menu directly.
+
 ## 2.34 (2026-11-29)
 
 Source: <https://github.com/hoanb1/esp32s3-si4732-radio>
@@ -28,6 +41,7 @@ Source: <https://github.com/hoanb1/esp32s3-si4732-radio>
 
 ### Changed
 
+- Web audio sounds cleaner: proper upsampling to 48 kHz, rumble filter, speech lift, gain with limiter, optional **NR** gate, level and clip meter, and a higher SI4732 level while the speaker is muted.
 - Build profiles are now `classic` (ESP32, receive and transmit) and `v3s` (receive only). The upstream ESP32-S3 OSPI/QSPI profiles were removed.
 - The firmware no longer ships default Wi-Fi credentials.
 - Faster response: the V3S LCD is refreshed one stripe at a time, settings are saved in small steps, and band and mode switches stall for less time (loading the SSB patch still takes about 1.4 s).
@@ -35,6 +49,7 @@ Source: <https://github.com/hoanb1/esp32s3-si4732-radio>
 
 ### Fixed
 
+- Fix a settings race between the web page and the main loop, an Auto Cal crash when a run ends, garbled `/api/status` replies under parallel requests, and invalid JSON for Wi-Fi names or log lines containing backslashes or control characters. The SSB calibration migration is retried if the old values cannot be read.
 - V3S: FM (and the other bands) tuned about 1000 ppm low (about 94 kHz at 91 MHz) because the reference clock carried the classic board's crystal trim. Redo **Auto** calibration if you saved a PPM value measured before this fix.
 - The web waterfall keeps one look from page load on: the history now has the same resolution, colours and level scaling as the live rows (on the V3S a full page of history appears within about 2 s), and the automatic level changes smoothly.
 - Choosing a band or a mode now adjusts the other one instead of locking it.
@@ -48,7 +63,6 @@ Source: <https://github.com/hoanb1/esp32s3-si4732-radio>
 ### Removed
 
 - The non-functional Bluetooth setting and other unused code.
-
 
 ## 2.33 (2025-09-22)
 

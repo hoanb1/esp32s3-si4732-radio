@@ -1,6 +1,6 @@
 # ATS Mini
 
-**v2.34** · Source: [github.com/hoanb1/esp32s3-si4732-radio](https://github.com/hoanb1/esp32s3-si4732-radio)
+**v2.35** · Source: [github.com/hoanb1/esp32s3-si4732-radio](https://github.com/hoanb1/esp32s3-si4732-radio)
 
 ![](docs/source/_static/esp32-si4732-ui-theme.jpg)
 
@@ -13,7 +13,7 @@ A fork of the ATS Mini firmware for SI4732 receivers, with FT8/FT4 decoding and 
 
 Wiring is defined in [`ats-mini/Board.h`](ats-mini/Board.h). Build with `arduino-cli compile --profile <profile> ats-mini`; for `v3s` use `PROFILE=v3s make -C ats-mini build`, which also selects the partition table needed for updates over Wi-Fi.
 
-Release 2.34 is dated 2026-11-29 (see the [changelog](CHANGELOG.md)). The About screen shows the build date; Makefile and CI builds add the git commit (`+` marks uncommitted changes). With plain `arduino-cli` pass `--build-property "compiler.cpp.extra_flags=-DGIT_HASH=$(git rev-parse --short=7 HEAD)"` to get it too.
+Release 2.35 is dated 2026-11-29 (see the [changelog](CHANGELOG.md)). The About screen shows the build date; Makefile and CI builds add the git commit (`+` marks uncommitted changes). With plain `arduino-cli` pass `--build-property "compiler.cpp.extra_flags=-DGIT_HASH=$(git rev-parse --short=7 HEAD)"` to get it too.
 
 Based on the following sources:
 
