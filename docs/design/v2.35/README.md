@@ -93,6 +93,48 @@ Why: readable outdoors, large targets, whole menu visible at once. Cost: large f
 
 In the opnai design, use pages "Web desktop v2" and "Web mobile 390 v2". The two earlier web pages used text glyphs as icons and are superseded (kept, not copied here).
 
+## Merged: Signal Field (build candidate)
+
+[Open in opnai](https://opnai.net/design-editor?d=393b355d9a114ed095bd5b3017547fe3) · id `393b355d9a114ed095bd5b3017547fe3`
+
+One mockup combining A, B and C (owner request). A, B and C are unchanged.
+
+| File in `merged/` | Size (px) |
+|---|---|
+| `lcd-main.png`, `lcd-ft8.png` | 640×340 (2×) |
+| `lcd-main-1x.png`, `lcd-ft8-1x.png` | 320×170 (1:1 legibility check) |
+| `web-desktop.png` | 1280×880 (opnai page "Web desktop v2") |
+
+Taken from each direction:
+
+- **A (layout):** left info column with mini spectrum, amber seven-segment frequency, mode and band badges, bottom dial with a red needle.
+- **B (readability):** larger digits, open spacing on black, Step / BW / Vol / AGC as icon + label + value rows.
+- **C (outdoor contrast):** pure black and white with a lime accent, and the Tune / Mode / FT8 / Menu tab bar (icon + label; the current tab is a filled lime pill).
+
+| Token | Value |
+|---|---|
+| background | `#000000` |
+| panel | `#141b22` |
+| line | `#3d4d5c` |
+| text | `#ffffff` |
+| muted | `#b9c6cf` |
+| accent (selection) | `#c6f432` |
+| frequency / warning | `#ffc22e` |
+| good | `#7ee787` |
+| bad / needle | `#ff5436` |
+
+Typography: Manrope 700 and 800; frequency digits are seven-segment stroke paths. LCD text is 10 px or larger.
+
+Limits:
+
+- Sample data only. Checked on the 1:1 PNG, not on the physical LCD.
+- The LCD tab bar shows the current section. How the encoder and buttons move between tabs is not designed.
+- The tab bar takes 22 px, so the mockup has no room for a longer RadioText line on the main screen.
+- The FT8 list drops the UTC column and shows five rows.
+- The LCD Wi-Fi value is "-56" without the unit.
+- Only the dark theme is drawn; no light, mobile, menu or calibration screens in this merged set.
+- The opnai page "Web desktop" is an earlier draft with overlapping header status (kept, not copied here).
+
 ## Known limits
 
 - Not checked on the physical 1.9" LCD, so small-text legibility is unconfirmed. The FT8 UTC and SNR columns in A are tight.
