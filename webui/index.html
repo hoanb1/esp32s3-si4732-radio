@@ -199,7 +199,7 @@ tr.grp td{background:var(--inset);color:var(--muted);font-size:.68rem;text-trans
 td.act{width:1%;padding:2px 6px}
 td.act button{background:transparent;border:none;color:var(--muted);padding:2px 7px;font-weight:800}
 td.act button:hover{background:var(--red);color:var(--on-accent)}
-.call{color:var(--accent);font-weight:700;cursor:pointer;text-decoration:underline dotted}
+.call{display:inline-block;padding:8px 4px;margin:-8px -4px;color:var(--accent);font-weight:700;cursor:pointer;text-decoration:underline dotted}
 .empty{text-align:center;color:var(--muted);padding:var(--s4)!important;white-space:normal}
 /* Waterfall (one node, moved between tabs) */
 .wf{background:var(--inset);border:1px solid var(--border);border-radius:10px;overflow:hidden;position:relative;height:200px}
@@ -1715,11 +1715,12 @@ async function resetAllPresets() {
 
 const nameTooLong = n => new TextEncoder().encode(n).length > NAME_BYTES;
 
+const statusHz = d => d.mode_id === 0 ? d.raw_freq * 10000 : d.raw_freq * 1000 + (d.bfo || 0);
 async function saveCurrentBookmark() {
   const inp = $('bmNameInput'), d = curStatus, name = inp.value.trim();
   if (nameTooLong(name)) return toast('err', 'Name too long', 5000);
   await loadBookmarks();
-  const hz = d.mode_id === 0 ? d.raw_freq * 10000 : d.raw_freq * 1000 + (d.bfo || 0);
+  const hz = statusHz(d);
   const dup = bookmarksCache.find(b => b.freq_hz === hz && b.mode_id === d.mode_id);
   if (dup && !name) return toast('info', `Already saved: ${dup.name}`, 4000);
   if (dup && !await ask('i-edit', `Rename memory ${slotNo(dup.slot)}?`, dup.name, `It already holds this frequency. New name: ${name}`, 'Rename')) return;
@@ -1734,6 +1735,8 @@ async function saveToSlot(slot) {
   if (nameTooLong(name)) return toast('err', 'Name too long', 5000);
   await loadBookmarks();
   if (bookmarksCache.some(b => b.slot === slot)) return;   // filled meanwhile
+  const dup = bookmarksCache.find(b => b.freq_hz === statusHz(curStatus) && b.mode_id === curStatus.mode_id);
+  if (dup) return toast('info', `Already saved: ${dup.name}`, 4000);
   const r = await sendCtrl('bookmark_save', { name, slot });
   if (r.ok && await r.applied) { inp.value = ''; loadBookmarks(); }
 }
