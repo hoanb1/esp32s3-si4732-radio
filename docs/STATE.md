@@ -17,6 +17,7 @@ Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3
 
 ## Board status
 - **V3S:** needs the wire SI4732 `LOUT` to `IO11` (`docs/source/mods.md`). 2.34 (local build of `3ad4d71`) was tested for Wi-Fi update, kept settings, bands, sleep/wake, an FT8 test recording, web audio and waterfall, and the remote listen-only guard. For 2.35, a local build of `ff0eaa7` was tested: it runs, and one web click opens the menu on the radio and FT8 screens. The published CI binary (`e8cf3a1`) was then installed over Wi-Fi from that 2.34-numbered build: confirmed in slot `app0`, the compared settings unchanged, web page served, no audio overruns after about 50 s.
+- **V3S, 2.36 pre-release:** local build of `acb6cf9` installed over Wi-Fi (slot `app0`, confirmed, no audio overruns). Through the web control API: turning moves only the focus and leaves the frequency alone, the focus returns to the last tab, Menu, Memory and Tune open, Tune tunes and returns after about 10 s. The first upload was cut off after 13 s (board stayed on 2.35); the retry without `Expect:` succeeded.
 - **Classic:** builds but 2.34 and 2.35 were not flashed or run on hardware, including transmit and the new web page. The board in use was left untouched.
 - **Web access:** no login by default. Requests with proxy or Cloudflare tunnel headers are listen-only; the public view still shows callsign and grid.
 
