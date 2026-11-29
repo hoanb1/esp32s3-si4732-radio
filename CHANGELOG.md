@@ -29,6 +29,7 @@ The user manual is [here](https://github.com/hoanb1/esp32s3-si4732-radio/blob/ma
 
 ### Fixed
 
+- The web waterfall keeps one look from page load on: the history now has the same resolution, colours and level scaling as the live rows (on the V3S a full page of history appears within about 2 s).
 - Choosing a band or a mode now adjusts the other one instead of locking it.
 - 80 m FT4 dial frequency, FT4 on 1840 kHz, and PSK Reporter spot frequencies now include the BFO.
 - A web socket race in the network task, unescaped text in JSON replies, an empty digital mode request, and short screenshot timeouts.

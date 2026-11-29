@@ -175,7 +175,12 @@ static void wsTick();
 #else
 #define WS_AUDIO_MAX    2400   // 400 ms per frame at most; a page further behind skips ahead
 #endif
-#define WS_WF_ROWS_MAX  6      // waterfall rows per frame (0.7 KB, hi-res ~2x that): a new page catches up over a few ticks; bigger frames starved WiFi of heap
+#define WS_WF_ROWS_MAX  6      // 120-column waterfall rows per frame (0.7 KB): a new page catches up over a few ticks; bigger frames starved WiFi of heap
+#ifdef BOARD_V3S
+#define WS_HR_ROWS_MAX  50     // hi-res rows per frame (11 KB, PSRAM heap): a new page has its whole history in 2 s
+#else
+#define WS_HR_ROWS_MAX  6      // 1.3 KB per frame
+#endif
 static bool wsHeapOk(size_t bytes, size_t reserve = WS_HEAP_RESERVE, size_t slack = 1024)
 {
   return heap_caps_get_free_size(MALLOC_CAP_8BIT) > reserve + bytes &&
@@ -1409,8 +1414,8 @@ static void wsOnEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsE
       if (!wsPages[i].id) {
         uint32_t head = webLogHead();
         uint32_t wf = ft8GetWebWaterfallRowCount();
-        // Replay the recent log lines and the whole waterfall
-        wsPages[i] = { client->id(), client, false, head > WEBLOG_LINES ? head - WEBLOG_LINES : 0, wf > 36 ? wf - 36 : 0 };
+        // Replay the recent log lines and the whole waterfall (each tick clamps to what the radio keeps)
+        wsPages[i] = { client->id(), client, false, head > WEBLOG_LINES ? head - WEBLOG_LINES : 0, wf > 200 ? wf - 200 : 0 };
         added = true;
       }
     }
@@ -1564,34 +1569,35 @@ static void wsTick()
       if (status) c->text(status);
       else if (beat) c->text(beat);
       if (!(c = wsLive(i, pages[i].id))) continue;
+      // A page gets one kind of waterfall rows, history included, so it never changes its look: the
+      // full-resolution ones while that option is on, else the 120-column ones
+      bool hiRes = ft8HiResOn();
+      uint32_t kept = hiRes ? ft8GetHiResCount() : 36;
       uint32_t behind = wfHead - pages[i].wfSeq;
-      if (behind > 36) behind = 36;
-      uint32_t rows = behind > WS_WF_ROWS_MAX ? WS_WF_ROWS_MAX : behind;
+      if (behind > kept) behind = kept;
+      uint32_t rowsMax = hiRes ? WS_HR_ROWS_MAX : WS_WF_ROWS_MAX;
+      uint32_t rows = behind > rowsMax ? rowsMax : behind;
       if (!optionWebWaterfall()) rows = 0;   // switched off in Options
-      // Fewer rows when the largest block is small instead of none; the page catches up on later ticks
-      while (rows && !wsHeapOk(2 + rows * 120, WS_HEAP_RESERVE_LIVE, WS_SLACK_LIVE)) rows = rows > 3 ? rows / 2 : 0;
-      if (rows) {
-        auto buf = std::make_shared<std::vector<uint8_t>>(2 + rows * 120);
-        (*buf)[0] = 'W';
-        (*buf)[1] = (uint8_t)rows;
-        memcpy(buf->data() + 2, wf + (behind - rows) * 120, rows * 120);   // oldest pending rows first
-        c->binary(buf);
-      }
-      // Same rows at full resolution; the radio keeps only the last FT8_HIRES_ROWS, so a page that is
-      // still catching up gets them from the next tick on
       uint16_t hb = ft8GetHiResBins();
-      size_t rowBytes = 2 + (hb + 1) / 2;
-      if (hb && rows && behind <= FT8_HIRES_ROWS && wsHeapOk(4 + rows * rowBytes)) {
-        auto hbuf = std::make_shared<std::vector<uint8_t>>(4 + rows * rowBytes);
-        uint8_t *h = hbuf->data();
-        h[0] = 'H'; h[1] = hb & 0xFF; h[2] = hb >> 8; h[3] = (uint8_t)rows;
-        uint32_t first = wfHead - behind;   // oldest pending row, same rows as the 'W' frame
-        for (uint32_t r = 0; r < rows; r++) {
-          uint8_t *dst = h + 4 + r * rowBytes;
-          memcpy(dst, ft8GetHiResMeta(first + r), 2);
-          memcpy(dst + 2, ft8GetHiResRow(first + r), rowBytes - 2);
+      size_t rowBytes = hiRes ? 2 + (hb + 1) / 2 : 120, head = hiRes ? 4 : 2;
+      // Fewer rows when the largest block is small instead of none; the page catches up on later ticks
+      while (rows && !wsHeapOk(head + rows * rowBytes, WS_HEAP_RESERVE_LIVE, WS_SLACK_LIVE)) rows = rows > 1 ? rows / 2 : 0;
+      if (rows) {
+        auto buf = std::make_shared<std::vector<uint8_t>>(head + rows * rowBytes);
+        uint8_t *p = buf->data();
+        if (hiRes) {
+          p[0] = 'H'; p[1] = hb & 0xFF; p[2] = hb >> 8; p[3] = (uint8_t)rows;
+          uint32_t first = wfHead - behind;   // oldest pending row
+          for (uint32_t r = 0; r < rows; r++) {
+            uint8_t *dst = p + head + r * rowBytes;
+            memcpy(dst, ft8GetHiResMeta(first + r), 2);
+            memcpy(dst + 2, ft8GetHiResRow(first + r), rowBytes - 2);
+          }
+        } else {
+          p[0] = 'W'; p[1] = (uint8_t)rows;
+          memcpy(p + head, wf + (behind - rows) * 120, rows * 120);   // oldest pending rows first
         }
-        if ((c = wsLive(i, pages[i].id))) c->binary(hbuf);
+        if ((c = wsLive(i, pages[i].id))) c->binary(buf);
       }
       if (rows) {
         portENTER_CRITICAL(&wsMux);

@@ -157,16 +157,16 @@ static uint8_t webWf[WEB_WF_ROWS * 120];
 static uint32_t webWfRowCount = 0;   // rows ever added, so /ws can send only the new ones
 
 // Full-resolution web waterfall rows: every FFT bin (6.25 Hz, 200..2900 Hz), 4 bits per bin
-// = level above the row median in 1.5 dB steps (-3 .. +19.5 dB). Row n of webWfRowCount lives at n % HR_ROWS.
-#define HR_ROWS     8
+// = level above the row median in 1.5 dB steps (-3 .. +19.5 dB). Row n of webWfRowCount lives at
+// n % FT8_HIRES_ROWS.
 #define HR_MAX_BINS 440
 static uint8_t (*hrRows)[HR_MAX_BINS / 2] = NULL;   // heap, only while the hi-res web waterfall is on
-static uint8_t hrMeta[HR_ROWS][2];   // block index within the FT8 slot (255 = not slot aligned), slot of the hour (0..239)
-static uint16_t hrBins = 0;
+static uint8_t hrMeta[FT8_HIRES_ROWS][2];   // block index within the FT8 slot (255 = not slot aligned), slot of the hour (0..239)
+static uint16_t hrBins = 0, hrStored = 0;   // hrStored: rows in the buffer that have these bins
 
 static void storeHiResRow(const uint8_t *mag, int numBins, uint32_t rowNo, uint8_t blockInSlot, uint8_t slotOfHour) {
-  hrMeta[rowNo % HR_ROWS][0] = blockInSlot;
-  hrMeta[rowNo % HR_ROWS][1] = slotOfHour;
+  hrMeta[rowNo % FT8_HIRES_ROWS][0] = blockInSlot;
+  hrMeta[rowNo % FT8_HIRES_ROWS][1] = slotOfHour;
   if (!hrRows) return;
   if (numBins > HR_MAX_BINS) numBins = HR_MAX_BINS;
   // Row median (0.5 dB units) from a histogram
@@ -174,7 +174,7 @@ static void storeHiResRow(const uint8_t *mag, int numBins, uint32_t rowNo, uint8
   for (int b = 0; b < numBins; b++) hist[wf_read_u8(&mag[b])]++;
   int half = numBins / 2, acc = 0, med = 0;
   for (; med < 255; med++) { acc += hist[med]; if (acc > half) break; }
-  uint8_t *dst = hrRows[rowNo % HR_ROWS];
+  uint8_t *dst = hrRows[rowNo % FT8_HIRES_ROWS];
   memset(dst, 0, HR_MAX_BINS / 2);
   for (int b = 0; b < numBins; b++) {
     int q = ((int)wf_read_u8(&mag[b]) - med + 6) / 3;
@@ -182,7 +182,9 @@ static void storeHiResRow(const uint8_t *mag, int numBins, uint32_t rowNo, uint8
     if (q > 15) q = 15;
     dst[b >> 1] |= (b & 1) ? (q << 4) : q;
   }
+  if (numBins != hrBins) hrStored = 0;
   hrBins = numBins;
+  if (hrStored < FT8_HIRES_ROWS) hrStored++;
 }
 #define LCD_WF_ROWS 36
 #define LCD_WF_COLS 120
@@ -1680,15 +1682,22 @@ const FT8MessageEntry* ft8GetTrafficEntry(int idx) {
 }
 const uint8_t* ft8GetWebWaterfallBuffer() { return webWf; }
 uint32_t ft8GetWebWaterfallRowCount() { return webWfRowCount; }
+bool ft8HiResOn() { return hrRows != NULL; }
+uint32_t ft8GetHiResCount() { return hrStored; }
 uint16_t ft8GetHiResBins() { return hrRows ? hrBins : 0; }
 // Loop task only (the rows are written and sent from it)
 void ft8SetHiResEnabled(bool on) {
   if (on == (hrRows != NULL)) return;
-  if (on) hrRows = (uint8_t (*)[HR_MAX_BINS / 2])calloc(HR_ROWS, HR_MAX_BINS / 2);
-  else { free(hrRows); hrRows = NULL; hrBins = 0; }
+  if (on) {
+#ifdef BOARD_V3S
+    hrRows = (uint8_t (*)[HR_MAX_BINS / 2])ps_calloc(FT8_HIRES_ROWS, HR_MAX_BINS / 2);
+#else
+    hrRows = (uint8_t (*)[HR_MAX_BINS / 2])calloc(FT8_HIRES_ROWS, HR_MAX_BINS / 2);
+#endif
+  } else { free(hrRows); hrRows = NULL; hrBins = hrStored = 0; }
 }
-const uint8_t *ft8GetHiResRow(uint32_t rowNo) { return hrRows[rowNo % HR_ROWS]; }
-const uint8_t *ft8GetHiResMeta(uint32_t rowNo) { return hrMeta[rowNo % HR_ROWS]; }
+const uint8_t *ft8GetHiResRow(uint32_t rowNo) { return hrRows[rowNo % FT8_HIRES_ROWS]; }
+const uint8_t *ft8GetHiResMeta(uint32_t rowNo) { return hrMeta[rowNo % FT8_HIRES_ROWS]; }
 
 // Stream WAV audio (960 samples @ 6000 Hz, 16-bit PCM mono = 1964 bytes total) in chunks of any size
 #ifdef BOARD_V3S

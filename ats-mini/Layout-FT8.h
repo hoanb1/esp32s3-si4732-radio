@@ -112,8 +112,15 @@ int ft8GetTrafficCount();
 const FT8MessageEntry* ft8GetTrafficEntry(int idx);
 const uint8_t* ft8GetWebWaterfallBuffer(); // 93 * 120 bytes
 uint32_t ft8GetWebWaterfallRowCount(); // rows added to the web waterfall since boot (row 0 is the newest)
-// Full-resolution waterfall rows (4-bit packed, ft8GetHiResBins() bins); only the last 8 rows are kept
+// Full-resolution waterfall rows (4-bit packed, ft8GetHiResBins() bins). V3S keeps a whole web page of
+// history in PSRAM; the classic ESP32 has heap for the last few rows only
+#ifdef BOARD_V3S
+#define FT8_HIRES_ROWS 200
+#else
 #define FT8_HIRES_ROWS 8
+#endif
+bool ft8HiResOn();                // pages get only these rows, never the 120-column ones
+uint32_t ft8GetHiResCount();      // newest rows available, at most FT8_HIRES_ROWS
 uint16_t ft8GetHiResBins();
 const uint8_t *ft8GetHiResRow(uint32_t rowNo);
 const uint8_t *ft8GetHiResMeta(uint32_t rowNo);   // [block index in FT8 slot or 255, slot of the hour 0..239]
@@ -121,7 +128,7 @@ void ft8AddLog(const char *fmt, ...);
 // Audio frequencies (Hz) of the recently decoded signals, newest first; returns how many were stored
 int ft8RecentFreqs(uint16_t *out, int max);
 String ft8GetLogsJson();
-void ft8SetHiResEnabled(bool on);   // hi-res web waterfall rows (1.8 KB of heap while on)
+void ft8SetHiResEnabled(bool on);   // hi-res web waterfall rows (1.8 KB of heap while on; V3S: 44 KB of PSRAM)
 size_t ft8FillWavChunk(uint8_t *buf, size_t maxLen, size_t index); // WAV audio stream from live ADC ring buffer
 uint32_t ft8WebAudioBegin(uint32_t from, uint32_t *count);  // start sample number and length of the next /api/audio chunk
 size_t ft8WebAudioCopy(uint8_t *dst, uint32_t seq, size_t n);  // copy mu-law samples seq..seq+n-1

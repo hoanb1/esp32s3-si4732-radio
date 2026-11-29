@@ -1123,6 +1123,7 @@ let audSeq = 0, audNext = 0, ws = null, wsLastStatus = 0;
 const wsUp = () => ws && ws.readyState === 1;
 const wsLive = () => wsUp() && Date.now() - wsLastStatus < 8000;
 let wsRetryMs = 2000, lastStatusFetch = 0;
+let wsDownSince = Date.now();   // when the socket last went away (page load counts)
 const wfBuf = new Uint8Array(WF_ROWS * 120);
 const logLines = [];
 let logPaused = false;
@@ -1130,8 +1131,8 @@ let logPaused = false;
 function wsConnect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws`);
   ws.binaryType = 'arraybuffer';
-  ws.onopen = () => { wsRetryMs = 2000; T('wsState', 'live'); if (webAudioOn) ws.send('audio=1'); };
-  ws.onclose = () => { T('wsState', 'reconnecting…'); ws = null; setTimeout(wsConnect, wsRetryMs); wsRetryMs = Math.min(wsRetryMs * 2, 15000); };
+  ws.onopen = () => { wsRetryMs = 2000; wsDownSince = 0; T('wsState', 'live'); if (webAudioOn) ws.send('audio=1'); };
+  ws.onclose = () => { T('wsState', 'reconnecting…'); ws = null; wsDownSince = wsDownSince || Date.now(); setTimeout(wsConnect, wsRetryMs); wsRetryMs = Math.min(wsRetryMs * 2, 15000); };
   ws.onmessage = ev => {
     if (typeof ev.data === 'string') {
       if (ev.data === '.') { wsLastStatus = Date.now(); return; }   // heartbeat
@@ -1149,7 +1150,7 @@ function wsConnect() {
 
 // 'W' frame: row count, then that many 120-byte rows, newest first (row 0 is the top of the canvas)
 function addWaterfallRows(b) {
-  if (hrW) return;   // full-resolution rows ('H') replace the 120-column ones
+  if (hrW) wfLowRes();   // the radio sends only one kind of rows: full resolution was switched off
   const n = Math.min(b[0], WF_RADIO_ROWS);
   if (!n || b.length < 1 + n * 120) return;
   wfBuf.copyWithin(n * 120, 0, (WF_ROWS - n) * 120);
@@ -1652,6 +1653,7 @@ function wfLowRes() {
   hrW = 0; hrBuf = null; hrImg = null; hrPix32 = null;
   hrBlk.fill(255);
   wfCanvas.width = 120;
+  wfBuf.fill(0);
   wfLast = wfBuf;
   wfOvCtx.clearRect(0, 0, wfOv.width, wfOv.height);
   if (wfOn && wfVisible) drawWaterfall(wfBuf);
@@ -1926,7 +1928,8 @@ async function poll() {
   try {
     if (!wsLive() && (!wsUp() || Date.now() - lastStatusFetch >= 5000)) { lastStatusFetch = Date.now(); await fetchStatus(); }   // the /ws push replaces status and waterfall polling
     if (online) {
-      if (!wsUp() && wfVisible && wfOn) await fetchWaterfall();
+      // Only when the socket stays away: its rows may look different, so never draw them while it connects
+      if (!wsUp() && Date.now() - wsDownSince > 6000 && wfVisible && wfOn) await fetchWaterfall();
       if (isDigital() && curStatus.msg_count !== lastMsgCount) {
         lastMsgCount = curStatus.msg_count;
         await fetchTraffic();
