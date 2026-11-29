@@ -17,7 +17,7 @@
 
 uint8_t v3sTabFocus = V3_TAB_MENU;
 uint8_t v3sTabSel = V3_TAB_MENU;
-uint8_t v3sVolumeLeft = 0;
+uint8_t v3sIdleLeft = 0;
 bool v3sTabHint = false;
 bool v3sDigitSel = false;
 
@@ -422,6 +422,8 @@ void v3sTabBar()
     uint16_t color = focus ? (on ? V3C_BG : V3C_TEXT) : (on ? V3C_LIME : V3C_MUTED);
     if(on && !focus && !(i == V3_TAB_VOLUME && currentCmd == CMD_VOLUME)) spr.fillRect(15 + i * 80, 168, 50, 2, V3C_LIME);
     v3sIcon(tabs[i].icon, tabs[i].ix, 152, color);
+    if(i == V3_TAB_TUNE && currentCmd == CMD_FREQ)
+      spr.fillRect(8, 148, 64 * v3sIdleLeft / 10, 2, V3C_AMBER); // Countdown to the auto exit
     if(i != V3_TAB_VOLUME)
     {
       v3sText(tabs[i].tx, 163, tabs[i].label, VF_11X, color);
@@ -442,7 +444,7 @@ void v3sTabBar()
     if(setting)
     {
       // Countdown to the auto exit
-      spr.fillRect(88, 148, 64 * v3sVolumeLeft / 10, 2, V3C_AMBER);
+      spr.fillRect(88, 148, 64 * v3sIdleLeft / 10, 2, V3C_AMBER);
       int lo = digital ? 36 : 0;
       int w = constrain(level - lo, 0, 63 - lo) * 64 / (63 - lo);
       spr.fillRect(88, 166, 64, 4, V3C_BAR_BG);

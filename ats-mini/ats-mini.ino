@@ -41,7 +41,7 @@ SET_LOOP_TASK_STACK_SIZE(6144);
 #define SCHEDULE_CHECK_TIME   2000  // How often to identify the same frequency (ms)
 #define BACKGROUND_REFRESH_TIME 5000    // Background screen refresh time. Covers the situation where there are no other events causing a refresh
 #if defined(BOARD_V3S)
-#define V3S_VOLUME_TIMEOUT   2000  // Idle time before the volume gives the knob back to the tabs (ms)
+#define V3S_VOLUME_TIMEOUT   2000  // Idle time before Volume or Tune gives the knob back to the tabs (ms)
 #define V3S_TABS_TIMEOUT     3000  // Idle time before the tab focus returns to the last tab (ms)
 #endif
 
@@ -1195,13 +1195,14 @@ void loop()
     needRedraw |= currentCmd != CMD_TABS || v3sTabFocus != focus;
   }
 
-  // The volume closes by itself, counting down on its tab, back to the tabs
-  if(currentCmd == CMD_VOLUME)
+  // Volume and Tune close by themselves, keeping the value and counting down on
+  // their tab, back to the tabs
+  if(currentCmd == CMD_VOLUME || currentCmd == CMD_FREQ)
   {
     long idle = max((long)(currentTime - elapsedCommand), 0L);
     if(idle >= V3S_VOLUME_TIMEOUT && !pb1st.isPressed)
     {
-      v3sTabFocus = V3_TAB_VOLUME;
+      v3sTabFocus = currentCmd == CMD_VOLUME ? V3_TAB_VOLUME : V3_TAB_TUNE;
       currentCmd = sleepOn() ? CMD_NONE : CMD_TABS;
       elapsedCommand = currentTime;
       needRedraw = true;
@@ -1209,8 +1210,8 @@ void loop()
     else
     {
       uint8_t left = idle < V3S_VOLUME_TIMEOUT ? 10 - idle * 10 / V3S_VOLUME_TIMEOUT : 0;
-      needRedraw |= left != v3sVolumeLeft;
-      v3sVolumeLeft = left;
+      needRedraw |= left != v3sIdleLeft;
+      v3sIdleLeft = left;
     }
   }
 #endif
@@ -1227,8 +1228,8 @@ void loop()
   {
 #if defined(BOARD_V3S)
     // An editor with an unsaved value stays open until pushed or held;
-    // the volume has its own, shorter timeout above
-    if(currentCmd != CMD_VOLUME && !v3sEditDirty() && !(currentCmd == CMD_STATION && stationEditDirty()))
+    // Volume and Tune have their own, shorter timeout above
+    if(currentCmd != CMD_VOLUME && currentCmd != CMD_FREQ && !v3sEditDirty() && !(currentCmd == CMD_STATION && stationEditDirty()))
 #endif
     if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_STATION && currentCmd != CMD_RENAME && currentCmd != CMD_AUTOCAL)
     {
