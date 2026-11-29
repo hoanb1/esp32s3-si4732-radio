@@ -23,6 +23,7 @@ static bool invalid;
 #if defined(BOARD_V3S)
 // Rows of the station list: Back, one per field, Save
 #define ROW_SAVE (F_COUNT + 1)
+#define ROW_EXIT (ROW_SAVE + 1)
 static int8_t listPos;
 static bool inList;
 #endif
@@ -54,7 +55,7 @@ void stationEditRotate(int dir)
 #if defined(BOARD_V3S)
   if(inList)
   {
-    listPos = ((listPos + dir) % (ROW_SAVE + 1) + ROW_SAVE + 1) % (ROW_SAVE + 1);
+    listPos = ((listPos + dir) % (ROW_EXIT + 1) + ROW_EXIT + 1) % (ROW_EXIT + 1);
     invalid = false;
     return;
   }
@@ -74,6 +75,7 @@ void stationEditClick()
   if(inList)
   {
     if(listPos == 0) currentCmd = CMD_GROUP;                            // Back: discard
+    else if(listPos == ROW_EXIT) currentCmd = CMD_NONE;
     else if(listPos == ROW_SAVE)
     {
       invalid = false;
@@ -137,9 +139,9 @@ static void fieldText(char *out, size_t size, int f)
 
 void stationEditListRow(int row, V3sRow &r)
 {
-  static const char *const rowName[] = {"Back (discard)", "Callsign", "Grid", "Antenna", "Save"};
+  static const char *const rowName[] = {"Back", "Callsign", "Grid", "Antenna", "Save", "Exit"};
   strlcpy(r.name, rowName[row], sizeof(r.name));
-  r.icon = row == 0 ? VI_BACK : row == ROW_SAVE ? VI_CHECK : row == F_ANT + 1 ? VI_SEND : row == F_GRID + 1 ? VI_GLOBE : VI_PERSON;
+  r.icon = row == 0 ? VI_BACK : row == ROW_SAVE ? VI_CHECK : row == ROW_EXIT ? VI_TUNE14 : row == F_ANT + 1 ? VI_SEND : row == F_GRID + 1 ? VI_GLOBE : VI_PERSON;
   if(row > 0 && row < ROW_SAVE)
   {
     fieldText(r.value, sizeof(r.value), row - 1);

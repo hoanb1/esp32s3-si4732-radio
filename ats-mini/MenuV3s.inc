@@ -16,7 +16,7 @@ enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, 
        PG_DELOK, PG_REPOK, PG_RSTOK, PG_COUNT };
 
 enum { ACT_PAGE, ACT_EDIT, ACT_SEEK, ACT_SCAN, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
-       ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMLEAVE, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT };
+       ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT, ACT_SLEEPNOW };
 
 struct V3sItem
 {
@@ -71,6 +71,7 @@ static const V3sItem v3sSystemItems[] =
 {
   {"Calibration", VI_TARGET, ACT_PAGE, PG_CAL},
   {"FM", VI_RDS, ACT_PAGE, PG_FM},
+  {"Sleep", VI_POWER, ACT_SLEEPNOW, 0},
   {"About", VI_INFO, ACT_ABOUT, 0},
 };
 static const V3sItem v3sDspItems[] =
@@ -104,7 +105,6 @@ static const V3sItem v3sMemItems[] =
   {"Save station here", VI_SAVE12, ACT_MEMSAVE, 0},
   {"Rename", VI_PENCIL, ACT_MEMREN, 0},
   {"Delete", VI_CLEAR, ACT_MEMDEL, 0},
-  {"Leave memory", VI_TUNE14, ACT_MEMLEAVE, 0},
 };
 static const V3sItem v3sPresetItems[] =
 {
@@ -112,7 +112,6 @@ static const V3sItem v3sPresetItems[] =
   {"Rename", VI_PENCIL, ACT_MEMREN, 0},
   {"Delete", VI_CLEAR, ACT_MEMDEL, 0},
   {"Restore default", VI_BACK, ACT_MEMRST, 0},
-  {"Leave memory", VI_TUNE14, ACT_MEMLEAVE, 0},
 };
 static const V3sItem v3sMemCatItems[] =
 {
@@ -321,10 +320,14 @@ bool v3sEditing() { return(v3sEdit.cmd != CMD_NONE && v3sEdit.cmd == currentCmd)
 
 bool v3sEditDirty() { return(v3sEditing() && v3sEditGet(v3sEdit.cmd) != v3sEdit.saved); }
 
+// Option list cursor: -1 the Back row, 0 a value, 1 the Exit row
+static int8_t v3sOptCursor;
+
 static void v3sEditCancel()
 {
   uint16_t cmd = v3sEdit.cmd;
   v3sEdit.cmd = CMD_NONE;
+  v3sOptCursor = 0;
   // A value changed by someone else (web, serial) since the last turn is not reverted
   if(cmd != CMD_NONE && v3sEditGet(cmd) != v3sEdit.saved && v3sEditGet(cmd) == v3sEdit.shown)
     v3sEditRestore(cmd, v3sEdit.saved);
@@ -344,6 +347,7 @@ void v3sEditSync()
   if(v3sEdit.cmd == CMD_NONE && v3sIsEditor(currentCmd))
   {
     v3sEdit.cmd = currentCmd;
+    v3sOptCursor = 0;
     v3sEdit.parent = v3sIsNav(v3sLastCmd) ? v3sLastCmd : CMD_NONE;
     v3sPskrPreview = pskrEnabled();
     v3sEdit.ppmDirty = ssbPpmDirty;
@@ -478,7 +482,8 @@ static void v3sActivate()
 {
   uint8_t page = v3sPageOf(currentCmd);
   int idx = v3sIdx[page];
-  if(idx < 0 || idx >= v3sPages[page].count) { v3sPageUp(page); return; }
+  if(idx < 0) { v3sPageUp(page); return; }
+  if(idx >= v3sPages[page].count) { currentCmd = CMD_NONE; return; }
 
   const V3sItem &it = v3sPages[page].items[idx];
   const char *off = v3sItemOff(it);
@@ -503,9 +508,15 @@ static void v3sActivate()
       if(calIdx == CAL_AUTO) { currentCmd = CMD_AUTOCAL; autoCalMenuOpen(); }
       else currentCmd = calIdx == CAL_PPM ? CMD_PPM : CMD_CAL;
       break;
+    case ACT_SLEEPNOW:
+      currentCmd = CMD_NONE;
+      sleepOn(true);
+      break;
     default:          v3sMemAction(it); break;
   }
 }
+
+static bool v3sIsOpt(uint16_t cmd);
 
 //
 // Push in an editor or a page
@@ -537,6 +548,15 @@ static bool v3sEditClick(uint16_t cmd)
   if(!v3sIsEditor(cmd)) return(false);
 
   if(cmd == CMD_MEMORY) { v3sMemClick(); return(true); }
+
+  // The Back and Exit rows of an option list
+  if(v3sIsOpt(cmd) && v3sOptCursor < 0) { v3sBack(); return(true); }
+  if(v3sIsOpt(cmd) && v3sOptCursor > 0)
+  {
+    v3sEditCancel();
+    currentCmd = CMD_NONE;
+    return(true);
+  }
 
   uint16_t parent = (v3sEdit.cmd == cmd) ? v3sEdit.parent : CMD_NONE;
   if(cmd == CMD_PSKR && v3sPskrPreview != pskrEnabled()) pskrSetEnabled(v3sPskrPreview);
@@ -605,11 +625,11 @@ void v3sTileOpen(uint16_t cmd) { currentCmd = cmd; v3sTile = true; }
 //
 // List model
 //
-// One knob step through a page; index -1 is the Back row
+// One knob step through a page; index -1 is the Back row, index count the Exit row
 static void v3sNavTurn(uint16_t cmd, int enc)
 {
   uint8_t page = v3sPageOf(cmd);
-  int rows = v3sPages[page].count + 1;
+  int rows = v3sPages[page].count + 2;
   v3sIdx[page] = ((v3sIdx[page] + 1 + enc) % rows + rows) % rows - 1;
 }
 
@@ -759,6 +779,35 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
   }
 }
 
+// An option list has a Back row before the values and an Exit row after them
+static bool v3sIsOpt(uint16_t cmd)
+{
+  return(!v3sTile && !v3sIsNav(cmd) && cmd != CMD_STATION && cmd != CMD_MEMORY && v3sChoiceCount(cmd));
+}
+
+// One knob step through an option list. True when the step ends on Back or Exit
+// (or changes nothing); otherwise enc is rewritten to reach the new value.
+static bool v3sOptTurn(uint16_t cmd, int &enc)
+{
+  if(!v3sIsOpt(cmd)) return(false);
+
+  bool raw = cmd == CMD_AGC || cmd == CMD_SCROLL;   // these ignore the scroll direction
+  int n = v3sChoiceCount(cmd);
+  int idx = v3sChoiceIndex(cmd, v3sEditGet(cmd));
+  int pos = v3sOptCursor < 0 ? 0 : v3sOptCursor > 0 ? n + 1 : idx + 1;
+
+  pos += raw ? enc : scrollDirection * enc;
+  if(cmd == CMD_STEP || cmd == CMD_FREQUNIT) pos = constrain(pos, 0, n + 1);
+  else pos = (pos % (n + 2) + n + 2) % (n + 2);
+
+  v3sOptCursor = !pos ? -1 : pos > n ? 1 : 0;
+  if(v3sOptCursor) return(true);
+
+  int diff = pos - 1 - idx;
+  enc = cmd == CMD_AGC ? diff : scrollDirection * diff;
+  return(!diff);
+}
+
 bool v3sIsList(uint16_t cmd)
 {
   return(v3sIsNav(cmd) || v3sChoiceCount(cmd) || cmd == CMD_STATION || cmd == CMD_MEMORY);
@@ -766,10 +815,10 @@ bool v3sIsList(uint16_t cmd)
 
 int v3sListSize(uint16_t cmd)
 {
-  if(v3sIsNav(cmd)) return(v3sPages[v3sPageOf(cmd)].count + 1);
-  if(cmd == CMD_STATION) return(5);
+  if(v3sIsNav(cmd)) return(v3sPages[v3sPageOf(cmd)].count + 2);
+  if(cmd == CMD_STATION) return(6);
   if(cmd == CMD_MEMORY) return(v3sMemSize());
-  return(v3sChoiceCount(cmd));
+  return(v3sChoiceCount(cmd) + (v3sIsOpt(cmd) ? 2 : 0));
 }
 
 int v3sListSel(uint16_t cmd)
@@ -777,7 +826,17 @@ int v3sListSel(uint16_t cmd)
   if(v3sIsNav(cmd)) return(v3sIdx[v3sPageOf(cmd)] + 1);
   if(cmd == CMD_STATION) return(stationEditListSel());
   if(cmd == CMD_MEMORY) return(v3sMemSel());
-  return(v3sChoiceIndex(cmd, v3sEditGet(cmd)));
+  if(!v3sIsOpt(cmd)) return(v3sChoiceIndex(cmd, v3sEditGet(cmd)));
+  if(v3sOptCursor < 0) return(0);
+  if(v3sOptCursor > 0) return(v3sChoiceCount(cmd) + 1);
+  return(v3sChoiceIndex(cmd, v3sEditGet(cmd)) + 1);
+}
+
+static void v3sExitRow(V3sRow &r)
+{
+  r.icon = VI_TUNE14;
+  strlcpy(r.name, "Exit", sizeof(r.name));
+  strlcpy(r.value, "to radio", sizeof(r.value));
 }
 
 void v3sListRow(uint16_t cmd, int pos, V3sRow &r)
@@ -788,10 +847,22 @@ void v3sListRow(uint16_t cmd, int pos, V3sRow &r)
 
   if(cmd == CMD_STATION) { stationEditListRow(pos, r); return; }
 
-  if(cmd == CMD_MEMORY) { v3sMemRow(pos, r); return; }
+  if(cmd == CMD_MEMORY)
+  {
+    if(!pos) strlcpy(r.name, "Back", sizeof(r.name));
+    else if(pos == v3sMemSize() - 1) v3sExitRow(r);
+    else v3sMemRow(pos - 1, r);
+    return;
+  }
 
   if(!v3sIsNav(cmd))
   {
+    if(v3sIsOpt(cmd))
+    {
+      if(!pos) { strlcpy(r.name, "Back", sizeof(r.name)); return; }
+      if(pos > v3sChoiceCount(cmd)) { v3sExitRow(r); return; }
+      pos--;
+    }
     uint8_t unused;
     char title[20];
     v3sListHeader(cmd, title, sizeof(title), &unused);
@@ -802,15 +873,8 @@ void v3sListRow(uint16_t cmd, int pos, V3sRow &r)
   }
 
   uint8_t page = v3sPageOf(cmd);
-  if(!pos)
-  {
-    bool confirm = page == PG_CLEAR || page == PG_DELOK || page == PG_REPOK || page == PG_RSTOK;
-    bool memory = page == PG_MEMACT || page == PG_PREACT || page == PG_MEMCAT;
-    strlcpy(r.name, confirm ? "Cancel" : memory ? "Back to list" : "Back", sizeof(r.name));
-    if(v3sListSel(cmd) == 0 && !confirm && !memory)
-      strlcpy(r.value, page == PG_ROOT ? "to radio" : "to menu", sizeof(r.value));
-    return;
-  }
+  if(!pos) { strlcpy(r.name, "Back", sizeof(r.name)); return; }
+  if(pos > v3sPages[page].count) { v3sExitRow(r); return; }
 
   const V3sItem &it = v3sPages[page].items[pos - 1];
   bool replace = it.act == ACT_MEMSAVE && page == PG_MEMACT && memories[v3sMemTarget.slot].freq;

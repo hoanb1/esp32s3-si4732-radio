@@ -50,9 +50,6 @@ ButtonTracker::State ButtonTracker::update(bool currentState, unsigned int debou
   // Check for long press (still pressed)
   if (result.isPressed) {
     result.isLongPressed = ((now - pressStartTime) >= LONG_PRESS_INTERVAL);
-#if defined(BOARD_V3S)
-    result.isVeryLongPressed = ((now - pressStartTime) >= VERY_LONG_PRESS_INTERVAL);
-#endif
   }
   return result;
 }

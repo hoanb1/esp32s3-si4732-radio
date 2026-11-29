@@ -294,6 +294,9 @@ bool sleepOn(int x)
         // Waking up here
         if(currentSleep) break; // Short click is enough to exit from sleep if timeout is enabled
 
+#if defined(BOARD_V3S)
+        break;  // Any push wakes: sleep has no hold gesture
+#else
         // Wait for a long press, otherwise enter the sleep again
         pb1.reset(); // Reset the button state (its timers could be stale due to CPU sleep)
 
@@ -307,6 +310,7 @@ bool sleepOn(int x)
         }
 
         if(wasLongPressed) break;
+#endif
       }
       // Reenable the pin as well as the display
       rtc_gpio_pullup_dis((gpio_num_t)ENCODER_PUSH_BUTTON);

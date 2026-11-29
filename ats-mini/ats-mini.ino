@@ -926,17 +926,7 @@ void loop()
     webBtnEvent = 0;
     if(ev == 1) pb1st.wasClicked = remoteClick = true;
     else if(ev == 2) pb1st.wasShortPressed = true;
-#if defined(BOARD_V3S)
-    // A remote hold goes back; with nothing to go back from it sleeps
-    else if(ev == 3)
-    {
-      pb1st.isLongPressed = true;
-      pb1st.isVeryLongPressed = sleepOn() || currentCmd == CMD_NONE ||
-        (currentCmd == CMD_TABS && ft8GetDigitalMode() == FT8_DIG_OFF);
-    }
-#else
     else if(ev == 3) pb1st.isLongPressed = true;
-#endif
     else if(ev == 4) { seekStop = false; needRedraw |= doSeek(1, 1); currentTime = millis(); prefsRequestSave(SAVE_CUR_BAND); }
     else if(ev == 5) { seekStop = false; needRedraw |= doSeek(-1, -1); currentTime = millis(); prefsRequestSave(SAVE_CUR_BAND); }
   }
@@ -946,8 +936,6 @@ void loop()
   if(!pb1st.isLongPressed) longPressUsed = false;
 
 #if defined(BOARD_V3S)
-  static bool sleepPressUsed = false;
-  if(!pb1st.isLongPressed) sleepPressUsed = false;
   // A click is a click, however it was sent
   if(pb1st.wasShortPressed) { pb1st.wasClicked = true; pb1st.wasShortPressed = false; }
 
@@ -1053,8 +1041,11 @@ void loop()
         case CMD_TABS:
         {
           // Move the highlight along the bottom tabs, then the info tiles if the screen has them
-          int count = ft8GetDigitalMode() == FT8_DIG_OFF ? V3_TABS + 4 : V3_TABS;
-          v3sTabFocus = (v3sTabFocus + count + (encCount > 0 ? 1 : -1)) % count;
+          // Position 0 is Back
+          int count = (ft8GetDigitalMode() == FT8_DIG_OFF ? V3_TABS + 4 : V3_TABS) + 1;
+          int pos = v3sTabFocus == V3_TAB_BACK ? 0 : v3sTabFocus + 1;
+          pos = (pos + count + (encCount > 0 ? 1 : -1)) % count;
+          v3sTabFocus = pos ? pos - 1 : V3_TAB_BACK;
           needRedraw = true;
           break;
         }
@@ -1076,27 +1067,13 @@ void loop()
       elapsedSleep = elapsedCommand = currentTime;
     }
 #if defined(BOARD_V3S)
-    // The longer hold switches the display off, wherever the shorter one led
-    else if(pb1st.isVeryLongPressed && !sleepPressUsed)
-    {
-      sleepPressUsed = longPressUsed = true;
-      if(!sleepOn()) Serial.println("[SLEEP] on: long press");
-      sleepOn(!sleepOn());
-      needRedraw = true;
-      // CPU sleep can take long time, renew the timestamps
-      elapsedSleep = elapsedCommand = currentTime = millis();
-    }
     // Hold: back, one level, nothing saved. The radio tabs are the top level. Asleep, it wakes
     else if(pb1st.isLongPressed)
     {
       if(!longPressUsed)
       {
         longPressUsed = true;
-        if(sleepOn())
-        {
-          sleepPressUsed = true;
-          sleepOn(false);
-        }
+        if(sleepOn()) sleepOn(false);
         else if(currentCmd != CMD_NONE && !(currentCmd == CMD_TABS && ft8GetDigitalMode() == FT8_DIG_OFF))
           v3sBack();
         needRedraw = true;

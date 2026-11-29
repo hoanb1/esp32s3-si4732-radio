@@ -300,18 +300,35 @@ const char *autoCalChoiceName(int idx)
 int autoCalChoice() { return choice; }
 bool autoCalSaveSelected() { return saveSelected; }
 
+#if defined(BOARD_V3S)
+static int8_t menuCursor;   // choosing the reference: -1 Back, 0 a reference, 1 Exit
+int autoCalMenuCursor() { return menuCursor; }
+#endif
+
 void autoCalMenuOpen()
 {
   // A result that was neither saved nor cancelled is offered again
   if(state == AUTOCAL_FAILED) state = AUTOCAL_IDLE;
   saveSelected = true;
+#if defined(BOARD_V3S)
+  menuCursor = 0;
+#endif
 }
 
 void autoCalMenuRotate(int dir)
 {
+#if defined(BOARD_V3S)
+  if(state == AUTOCAL_IDLE)
+  {
+    // Back, the references, Exit
+    int pos = menuCursor < 0 ? 0 : menuCursor > 0 ? AUTOCAL_CHOICES + 1 : choice + 1;
+    pos = (pos + (dir > 0 ? 1 : AUTOCAL_CHOICES + 1)) % (AUTOCAL_CHOICES + 2);
+    menuCursor = !pos ? -1 : pos > AUTOCAL_CHOICES ? 1 : 0;
+    if(!menuCursor) choice = pos - 1;
+  }
+#else               // V3S: push saves, hold cancels
   if(state == AUTOCAL_IDLE)
     choice = (choice + (dir > 0 ? 1 : AUTOCAL_CHOICES - 1)) % AUTOCAL_CHOICES;
-#if !defined(BOARD_V3S)   // V3S: push saves, hold cancels
   else if(state == AUTOCAL_DONE)
     saveSelected = dir < 0;   // Save is the upper row: extra detents must not flip back and forth
 #endif
@@ -322,6 +339,9 @@ void autoCalMenuClick()
   switch(state)
   {
     case AUTOCAL_IDLE:
+#if defined(BOARD_V3S)
+      if(menuCursor) { currentCmd = menuCursor < 0 ? CMD_CALMENU : CMD_NONE; return; }
+#endif
       autoCalStart(choiceKhz[choice], true);
       return;
     case AUTOCAL_DONE:
