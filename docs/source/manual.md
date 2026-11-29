@@ -39,7 +39,7 @@ Controls are implemented through the encoder knob:
 | Long press (>2 sec)    | Sleep on/off.                                                         |
 | Press and rotate       | Direct frequency input mode, fine tuning in Seek mode.                |
 
-On the V3S radio and FT8/FT4 screens a click first selects the bottom tab bar (**Tune**, **Volume**, **Memory**, **Menu**, with Menu preselected): rotate to pick a tab and click to open it. A short press leaves the tab bar. The S-meter layout has no tabs, and a click sent from the web page or the serial port opens the menu directly. **Volume** opens the volume control and **Memory** the memory list (recall and save); Mode, FT8/FT4 and everything else are in **Menu**. The web page has the same four tabs: Volume and Memory open a panel over the page, and Mode and FT8 are the first rows of the Menu drawer.
+On the V3S radio and FT8/FT4 screens a click first selects the bottom tab bar (**Tune**, **Volume**, **Memory**, **Menu**, with Menu preselected): rotate to pick a tab and click to open it. A short press leaves the tab bar. A click sent from the web page or the serial port opens the menu directly. **Volume** changes the level and **Memory** opens the memory list (recall, save and delete); Mode, FT8/FT4 and everything else are in **Menu**. The web page has the same four tabs: Volume and Memory open a panel over the page, and Menu opens a drawer with the groups **Receiver**, **FT8**, **Display**, **Network and Time**, **Stations**, **System** and **About**. See [V3S menu](#v3s-menu).
 
 ### Direct frequency input mode
 
@@ -75,7 +75,7 @@ The menu can be invoked by clicking the encoder button and is closed automatical
   * **USB offset** - Hz added to the BFO in USB on all bands (-2000...2000, 10 Hz steps, default 0).
   * **LSB offset** - The same for LSB.
 
-  The web page has the same four controls in the **Calibration** card of the settings panel.
+  The web page has the same four controls under **System** in the menu drawer.
 * **RDS** - Radio Data System options: PS - radio station name, CT - time, RT - text, PTY - genre, ALL (EU/US) - everything. Note that the time can be transmitted either in UTC or in local timezone, as well as be completely bogus. The clock is synchronized only once, so you can pick the right time source (switch the receiver power off and on to resync it again).
 * **UTC Offset** - Affects the displayed time, whether it was received via RDS or NTP.
 * **FM Region** - FM de-emphasis time constant by region (50µs for EU/JP/AU and 70µs for the US).
@@ -91,7 +91,23 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 * **PSK Report** - Send FT8/FT4 decodes to [PSK Reporter](https://pskreporter.info) about every 5 minutes (off by default). Needs Wi-Fi, a callsign and a grid locator. Your callsign, locator and antenna text become public.
 * **About** - Informational screens; turn the knob to page through Info (board, radio chip, build, callsign/grid, IP), Source (QR code of the repository), Features, Credits, Help and System. The web page shows the same information in its **About** card.
 
-On the V3S, holding the encoder goes back one level without saving, and every list starts with a **Back** row. Editors preview while you turn, push saves and hold cancels. **Calibration** and **About** are in the main menu instead of Settings. In the **Station** editor use the **Save** row to save; leaving it any other way discards the changes.
+## V3S menu
+
+The LCD **Menu** starts with **Band** and **Mode**, then five groups (two levels, at most seven rows each). Rows that do not apply are greyed out and keep their place.
+
+| Group | Rows |
+|---|---|
+| Receiver | Step, Bandwidth, AGC/ATT, Squelch, Audio DSP (AVC, Soft Mute), Seek, Scan |
+| FT8 | View, Clear Log, My Station, PSK Report |
+| Display | Brightness, Theme, UI Layout, Sleep (timer, behaviour), Scroll Direction |
+| Network and Time | Wi-Fi, UTC Offset, Load EiBi |
+| System | Calibration, FM (Region, RDS), About |
+
+Holding the encoder goes back one level without saving, and every list starts with a **Back** row. Editors preview while you turn, push saves and hold cancels. There is no Zoom Menu on the V3S.
+
+On the radio screen: holding the encoder on the **Tune** tab seeks; the **Step**, **BW**, **Vol** and **AGC** tiles can be selected with the knob and edited in place; on the **Volume** tab the knob changes the level and a click mutes; in **Memory** a click recalls and a long press opens save and delete (with confirmation).
+
+On the web page the drawer groups follow the same order. QSO/Transmit, WSPR, Heard me, the stations map and the waterfall palette stay on the page and have a link row in the drawer. Sleep and Load EiBi are only in the radio menu.
 
 ## Wi-Fi
 

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1.0">
 <meta name="theme-color" content="#000000">
-<title>Amberwave SI4732 Receiver</title>
+<title>Amberwave</title>
 <style>
 :root{--bg:#000;--card:#141b22;--inset:#0b1015;--border:#3d4d5c;--line:#26323d;--btn:#1b242d;--accent:#c6f432;--freq:#ffc22e;--green:#7ee787;--amber:#ffc22e;--red:#ff5436;--text:#fff;--muted:#b9c6cf;--s1:4px;--s2:8px;--s3:12px;--s4:16px}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -38,7 +38,7 @@ body:not(.notx) .rxonly{display:none}
 main{max-width:1280px;margin:0 auto;padding:var(--s2);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);align-items:start}
 .colL,.colR{display:contents}
 main>*,.colL>*,.colR>*{min-width:0;scroll-margin-top:110px}
-#secRx{order:1}#waRow{order:2}#secAud{order:3}#secMem{order:4}#secWf{order:5}#secFt8{order:6}#secCal{order:7}#fwCard{order:8}#secSum{order:9}#mapCard{order:10}#foot{order:11}
+#secRx{order:1}#waRow{order:2}#secAud{order:3}#secMem{order:4}#secWf{order:5}#secFt8{order:6}#mapCard{order:10}#foot{order:11}
 body:not(.dig):not(.showft) #secFt8{display:none}
 @media(min-width:1100px){main{grid-template-columns:minmax(0,1fr) 370px}.colL,.colR{display:flex;flex-direction:column;gap:var(--s2);min-width:0}.colL{grid-column:1;order:1}.colR{grid-column:2;order:2}.colL>*,.colR>*{order:0}#mapCard,#foot{grid-column:1/-1}}
 #secFt8 .cols{grid-template-columns:minmax(0,1fr)}
@@ -51,10 +51,19 @@ body:not(.dig):not(.showft) #secFt8{display:none}
 #drawer.open{transform:none;visibility:visible}
 #drawer .cols{grid-template-columns:minmax(0,1fr)}
 .dhead{display:flex;justify-content:space-between;align-items:center;position:sticky;top:calc(-1*var(--s2));background:var(--bg);padding:var(--s1) 0;z-index:1}
-#drawer .ch h2,#drawer summary h2{cursor:pointer}
-#drawer .ch h2::before,#drawer summary h2::before{content:'▾ '}
-#drawer .card.closed .ch h2::before,#drawer details.card:not([open]) summary h2::before{content:'▸ '}
-.card.closed>:not(.ch){display:none}
+.grp{gap:var(--s2);flex:none}
+.grp>summary{display:flex;align-items:center;gap:var(--s2);min-height:44px;margin:calc(-1*var(--s2)) 0;cursor:pointer;list-style:none}
+.grp>summary::-webkit-details-marker{display:none}
+.grp>summary h2{flex:1}
+.grp>summary .ic{width:1.35em;height:1.35em;color:var(--accent)}
+.grp>summary>.ic:last-child{transition:transform .15s}
+.grp[open]>summary{margin-bottom:0}
+.grp[open]>summary>.ic:last-child{transform:rotate(90deg)}
+.gv{font-weight:400;font-size:.8rem;opacity:.75;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sec{display:flex;flex-direction:column;gap:var(--s2);border-top:1px solid var(--border);padding-top:var(--s2);min-width:0}
+.sec.hidden{display:none}
+.edb button.del{padding:10px 18px;margin:0 var(--s2)}
+#txCard,#wsprCard,#heardCard,#mapCard,#wfCard,#secFt8{scroll-margin-top:96px}
 #aboutCard a{color:var(--accent)}
 .cols{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2)}
 .col{display:flex;flex-direction:column;gap:var(--s2);min-width:0}
@@ -226,7 +235,6 @@ details.help>summary::-webkit-details-marker{display:none}
 .edf input,.edf select{width:100%;min-width:0}
 .edb{display:flex;flex-wrap:wrap;gap:var(--s1)}
 .edb button{display:inline-flex;align-items:center;gap:4px}
-#secSum{gap:var(--s1)}
 #foot{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);padding:var(--s2) var(--s1);font-size:.8rem;color:var(--muted)}
 #srcLink{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:var(--s1)}
 #srcLink:hover{color:var(--accent)}
@@ -344,8 +352,8 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
         <button class="vr" onclick="sendCtrl('step',{val:1})" title="Next tuning step"><svg class="ic" aria-hidden="true"><use href="#i-step"/></svg><span>Step</span><b id="stepBtnTxt" class="mono">--</b></button>
         <button class="vr" onclick="sendCtrl('bw',{val:1})" title="Next bandwidth"><svg class="ic" aria-hidden="true"><use href="#i-bw"/></svg><span>BW</span><b id="sdBw" class="mono">--</b></button>
         <button class="vr" onclick="openSheet('vol')" title="Open the volume panel"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg><span>Vol</span><b id="sdVol" class="mono">--</b></button>
-        <button class="vr" onclick="goTo('agcSlider')" title="Go to AGC / attenuation"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg><span>AGC</span><b id="sdAgc" class="mono">--</b></button>
-        <button class="vr" onclick="goTo('sqlSlider')" title="Go to the squelch slider"><svg class="ic" aria-hidden="true"><use href="#i-squelch"/></svg><span>Squelch</span><b id="sdSql" class="mono">--</b></button>
+        <button class="vr" onclick="openDrawerAt('agcSlider')" title="Go to AGC / attenuation"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg><span>AGC</span><b id="sdAgc" class="mono">--</b></button>
+        <button class="vr" onclick="openDrawerAt('sqlSlider')" title="Go to the squelch slider"><svg class="ic" aria-hidden="true"><use href="#i-squelch"/></svg><span>Squelch</span><b id="sdSql" class="mono">--</b></button>
         <div class="spec" title="Audio spectrum 200–2900 Hz, from the waterfall"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg> Audio<canvas id="specCanvas" width="140" height="48"></canvas></div>
       </div>
       <div class="hmain">
@@ -460,7 +468,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     <div class="logs mono" id="wsprRx" style="min-height:44px;max-height:150px">No WSPR spots received yet (time, SNR, dT, kHz, call, grid, dBm)</div>
     <div class="note txonly">20 m WSPR: centre 14.0971 MHz (dial 14.0956 USB + 1500 Hz). Needs the Si5351, the T/R relay and a low-pass filter. Each message is about 111 s; spots appear on <a href="https://wsprnet.org/drupal/wsprnet/spots" target="_blank" rel="noopener">wsprnet.org</a> a few minutes later.</div>
    </div>
-   <div class="card txonly">
+   <div class="card txonly" id="heardCard">
     <div class="ch"><h2>PSKReporter: heard me</h2><span class="row"><span class="badge" id="heardBadge">not checked</span><a class="note" href="https://pskreporter.info/pskmap.html" target="_blank" rel="noopener">pskreporter.info</a></span></div>
     <div class="row"><button class="s" id="heardBtn" onclick="heardCheck(true)">Check now</button><span class="note" id="heardNext"></span></div>
     <div class="tbl" style="max-height:200px"><table>
@@ -487,52 +495,12 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     </div>
    </div>
 
-   <div class="card">
-    <div class="ch"><span><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><h2>Receiver</h2></span></div>
-    <div class="row">
-      <span class="note" style="width:5.5rem">Bandwidth</span>
-      <select id="bwSel" class="f1" onchange="this.blur();sendCtrl('bw_set',{idx:this.value})"></select>
-      <button class="s" onclick="sendCtrl('bw',{val:1})" title="Next bandwidth">Next</button>
-    </div>
-    <div class="row" style="flex-wrap:nowrap">
-      <span class="note" style="width:5.5rem" id="agcStatusTxt">AGC auto</span>
-      <button id="btnAgcAuto" class="s" onclick="sendCtrl('agc_set',{val:0})">Auto</button>
-      <button class="s" onclick="sendCtrl('agc',{val:-1})">−</button>
-      <input type="range" id="agcSlider" min="0" max="37" value="0" oninput="T('agcStatusTxt',agcText(+this.value))" onchange="sendCtrl('agc_set',{val:this.value})">
-      <button class="s" onclick="sendCtrl('agc',{val:1})">+</button>
-    </div>
-    <div class="row" style="flex-wrap:nowrap"><span class="note" style="width:5.5rem"><svg class="ic" aria-hidden="true"><use href="#i-squelch"/></svg> Squelch</span><input type="range" id="sqlSlider" min="0" max="60" step="1" oninput="T('sqlValTxt',this.value)" onchange="sendCtrl('squelch',{val:this.value})"><b class="mono sm" id="sqlValTxt" style="min-width:3ch;text-align:right">--</b></div>
-    <button class="s" onclick="openDrawer()"><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><span>AVC, soft mute, BFO and more</span></button>
-   </div>
+   
 
    </div>
 </div>
 <div class="colR">
-   <div class="card" id="secCal">
-    <div class="ch"><h2><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>Calibration</h2></div>
-    <div class="fr"><span class="lb" title="Receiver crystal correction for AM and SSB, + = receiver tunes high">Crystal PPM</span><input type="number" id="rxPpm" step="0.1" min="-1500" max="1500"> ppm <button onclick="sendCtrl('rx_ppm',{val:$('rxPpm').value})">Set</button></div>
-    <div class="fr"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg>Auto PPM</span>
-      <select id="acRef" class="f1" aria-label="Reference carrier" onchange="$('acKhz').classList.toggle('hidden',this.value!=='custom')"><option value="5000">BPM / WWV 5 MHz</option><option value="10000">BPM / WWV 10 MHz</option><option value="15000">BPM / WWV 15 MHz</option><option value="current">Current AM station</option><option value="custom">Custom kHz</option></select>
-      <input type="number" id="acKhz" class="hidden" min="151" max="30000" step="1" placeholder="kHz" aria-label="Reference frequency in kHz">
-      <button id="acStart" onclick="autoCalStart()">Start</button>
-      <details class="help"><summary><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg> Help</summary><div class="note">Measures a steady carrier of known frequency for about 15 s (speaker off), then proposes a new PPM. Nothing changes until you press Save. The error it can correct is larger on low frequencies: use 10 MHz or lower for a first calibration.</div></details></div>
-    <div class="fr hidden" id="acBox"><span class="lb"></span><span id="acMsg" class="f1" role="status"></span>
-      <button id="acSave" class="pri hidden" onclick="autoCalOp('save')">Save</button>
-      <button id="acCancel" onclick="autoCalOp('cancel')">Cancel</button></div>
-    <div class="fr"><span class="lb" title="Added to the BFO in USB, all bands"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>USB offset</span><input type="number" id="usbOfs" step="10" min="-2000" max="2000" aria-label="USB offset in Hz"> Hz <button onclick="sendCtrl('cal_offset',{sb:'usb',val:$('usbOfs').value})">Set</button></div>
-    <div class="fr"><span class="lb" title="Added to the BFO in LSB, all bands"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>LSB offset</span><input type="number" id="lsbOfs" step="10" min="-2000" max="2000" aria-label="LSB offset in Hz"> Hz <button onclick="sendCtrl('cal_offset',{sb:'lsb',val:$('lsbOfs').value})">Set</button></div>
-    <details class="help" id="calHelp"><summary><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg> PPM or Hz offset?</summary><div class="note"><b>Crystal PPM</b> corrects the radio's clock error. It is a ratio, so the shift in Hz grows with the frequency. Auto PPM measures it.<br><b>USB / LSB offset</b> is a fixed number of Hz added in that sideband. The Offset chip under the frequency shows the one in use.</div></details>
-   </div>
-
-   <div class="card hidden" id="fwCard">
-    <div class="ch"><h2><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>Firmware</h2><span class="row"><span class="badge warn" title="Updates are accepted from the local network only"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>LAN only</span><span class="badge mono" id="fwVer">--</span></span></div>
-    <div class="row"><input type="file" id="fwFile" accept=".bin" title="ats-mini.ino.bin of the v3s build">
-      <button class="pri" id="fwBtn" onclick="fwUpload()"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>Update</button></div>
-    <progress id="fwProg" class="hidden" max="100" value="0" style="width:100%"></progress>
-    <div class="note" id="fwMsg"></div>
-   </div>
-
-<div id="secMem">
+      <div id="secMem">
 <div class="card" id="memCard">
     <div class="ch"><span><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><h2>Memories</h2></span><span class="row"><span class="note" id="bmCountTxt">Saved: 0</span>
       <button onclick="exportMemories()" title="Download the memories as a JSON file"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg>Export</button>
@@ -548,14 +516,6 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <tbody id="bookmarksContainer"></tbody>
     </table></div>
    </div>
-</div>
-<div class="card" id="secSum">
-    <button class="vr" onclick="openDrawerAt('secStation')"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><span>Station</span><b id="sumStation">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
-    <button class="vr" onclick="openDrawerAt('secPskr')"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg><span>PSKReporter</span><b id="sumPskr">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
-    <button class="vr" onclick="openDrawerAt('secDisplay')"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><span>Display</span><b id="sumTheme">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
-    <button class="vr" onclick="openDrawerAt('sysDetails')"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span>Wi-Fi</span><b id="sumWifi">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
-    <button class="vr" onclick="openDrawerAt('secSystem')"><svg class="ic" aria-hidden="true"><use href="#i-chip"/></svg><span>System</span><b id="sumVer">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
-    <button class="vr" onclick="goTo('mapCard')"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg><span>Heard map</span><b id="sumMap">Open</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
 </div>
 </div>
  <div class="card" id="mapCard">
@@ -581,27 +541,37 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
 <aside id="drawer" aria-label="Menu">
 <div class="dhead"><b>Menu</b><button onclick="closeDrawer()" title="Close (Esc)">✕</button></div>
 
- <div class="card" id="secPages">
-<button class="vr" onclick="menuGo('mode')"><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><span>Mode</span><b id="menuMode">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
-<button class="vr" onclick="menuGo('ft8')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>FT8</span><b class="muted">Decodes</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
-</div>
+ <details class="card grp" id="gRx">
+  <summary><svg class="ic" aria-hidden="true"><use href="#i-sliders"/></svg><h2>Receiver</h2><b class="gv"></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
 
- <div class="cols eq">
-  <div class="col">
-   <div class="card">
-    <div class="ch"><h2>Receiver</h2></div>
+    <div class="row">
+      <span class="note" style="width:5.5rem">Bandwidth</span>
+      <select id="bwSel" class="f1" onchange="this.blur();sendCtrl('bw_set',{idx:this.value})"></select>
+    </div>
+    <div class="row" style="flex-wrap:nowrap">
+      <span class="note" style="width:5.5rem" id="agcStatusTxt">AGC auto</span>
+      <button id="btnAgcAuto" class="s" onclick="sendCtrl('agc_set',{val:0})">Auto</button>
+      <button class="s" onclick="sendCtrl('agc',{val:-1})">−</button>
+      <input type="range" id="agcSlider" min="0" max="37" value="0" oninput="T('agcStatusTxt',agcText(+this.value))" onchange="sendCtrl('agc_set',{val:this.value})">
+      <button class="s" onclick="sendCtrl('agc',{val:1})">+</button>
+    </div>
+    <div class="row" style="flex-wrap:nowrap"><span class="note" style="width:5.5rem"><svg class="ic" aria-hidden="true"><use href="#i-squelch"/></svg> Squelch</span><input type="range" id="sqlSlider" min="0" max="60" step="1" oninput="T('sqlValTxt',this.value)" onchange="sendCtrl('squelch',{val:this.value})"><b class="mono sm" id="sqlValTxt" style="min-width:3ch;text-align:right">--</b></div>
+
+    <div class="sub">Audio DSP</div>
     <div class="fr"><span class="lb" title="Automatic volume control">AVC</span><input type="range" id="avcSlider" min="12" max="90" step="2" oninput="T('avcValTxt',this.value)" onchange="sendCtrl('avc_set',{val:this.value})"><b class="v mono" id="avcValTxt">--</b></div>
     <div class="fr"><span class="lb">Soft mute</span><input type="range" id="smSlider" min="0" max="32" step="1" oninput="T('smValTxt',this.value)" onchange="sendCtrl('softmute',{val:this.value})"><b class="v mono" id="smValTxt">--</b></div>
+    <div class="sub">BFO and audio input</div>
     <div class="fr"><span class="lb">BFO <b id="bfoVal" class="mono">0 Hz</b></span>
       <button onclick="sendCtrl('bfo_reset')">Reset BFO</button></div>
     <div class="fr"><span class="lb">Audio from Si4732</span>
       <select id="audIn" class="f1" onchange="setAudIn(this.value)"><option value="0" id="audAna">Analog – line out → ADC GPIO34</option><option value="1" id="audDig">Digital – I2S (DCLK 19, DFS 22, DOUT → 34)</option></select></div>
     <div class="fr"><span class="lb"></span><span id="audInMsg" class="f1" style="font-size:12px;opacity:.7"></span></div>
-    <div class="note">AGC / attenuation and squelch are on the main page.</div>
-   </div>
-
-   <div class="card">
-    <div class="ch"><h2>FT8 decoder &amp; time</h2></div>
+    <div class="note">Web audio and noise reduction are on the Tune page, under the dial.</div>
+ </details>
+ <details class="card grp" id="gFt8">
+  <summary><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><h2>FT8</h2><b class="gv" id="sumStation">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+<div class="sec">
+    <div class="ch"><h2>Decoder and time</h2></div>
     <div class="fr"><span class="lb" title="ADC input level: the Radio volume slider in FT8/FT4">Decoder level</span>
       <div class="seg f1"><button id="adcManBtn" onclick="sendCtrl('adc_auto',{val:0})">Manual</button><button id="adcAutoBtn2" onclick="sendCtrl('adc_auto',{val:1})">Auto</button></div></div>
     <div class="row">
@@ -611,10 +581,10 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <button class="dng" onclick="clearTraffic()">Clear decoded list</button>
     </div>
    </div>
-
-   <div class="card" id="secStation">
-    <div class="ch"><h2><span class="txonly">FT8 transmit station</span><span class="rxonly">Station</span></h2><span class="note" id="txSaveMsg"></span></div>
-    <div class="fr"><span class="lb" title="Used for the clocks and decode times; FT8 timing stays on UTC">Time zone</span><select id="tzSel" class="f1" onchange="sendCtrl('utc_off',{val:this.value})"></select></div>
+<button class="vr txonly" onclick="pageGo('txCard')"><svg class="ic" aria-hidden="true"><use href="#i-radio"/></svg><span>QSO / Transmit</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+<button class="vr" onclick="pageGo('wsprCard')"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>WSPR</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+<div class="sec" id="secStation">
+    <div class="ch"><h2>My station</h2><span class="note" id="txSaveMsg"></span></div>
     <div class="fr"><span class="lb">Callsign</span><input type="text" id="txCall" maxlength="10" placeholder="your call" style="width:110px;text-transform:uppercase">
       <span class="lb" style="flex-basis:auto">Grid</span><input type="text" id="txGrid" maxlength="4" placeholder="AA00" style="width:70px;text-transform:uppercase"></div>
     <div class="fr"><span class="lb">Antenna</span><input type="text" id="txAnt" maxlength="40" placeholder="optional, e.g. EFHW 10 M" class="f1" style="text-transform:uppercase"></div>
@@ -638,20 +608,21 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <span class="note" id="txRelayMsg"></span></div>
     <div class="note txonly" id="txOutNote">Tones come from Si5351 CLK2 (any band 1.8-30 MHz): CLK2 &rarr; LPF &rarr; PA &rarr; T/R relay (GPIO26) &rarr; antenna. A low-pass filter after the PA is required.</div>
    </div>
-
-   <div class="card" id="secPskr">
-    <div class="ch"><h2>PSKReporter</h2></div>
+<div class="sec" id="secPskr">
+    <div class="ch"><h2>PSK Report</h2><b class="sm" id="sumPskr">--</b></div>
     <div class="fr"><label class="sw" title="Upload the stations you decode to pskreporter.info (needs Wi-Fi, a real UTC clock and your callsign + grid). Off by default."><input type="checkbox" id="pskrEnable" onchange="pskrSet(this.checked)"><span>Report my decodes</span></label></div>
     <div class="note" id="pskrInfo"></div>
    </div>
-  </div>
-
-  <div class="col">
-   <div class="card" id="secDisplay">
-    <div class="ch"><h2>LCD / display</h2></div>
+<button class="vr txonly" onclick="pageGo('heardCard')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Heard me</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+<button class="vr" onclick="pageGo('secFt8')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Decoded list</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+ </details>
+ <details class="card grp" id="gDisp">
+  <summary><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><h2>Display</h2><b class="gv" id="sumTheme">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+<div class="sec" id="secDisplay">
+    <div class="ch"><h2>LCD</h2></div>
     <div class="fr"><span class="lb">Layout</span><div class="seg f1">
       <button id="lcdLay0" onclick="sendCtrl('lcd_layout',{val:0})">Default</button><button id="lcdLay1" onclick="sendCtrl('lcd_layout',{val:1})">S-Meter</button><button id="lcdLay2" onclick="sendCtrl('lcd_layout',{val:2})">FT8</button></div></div>
-    <div class="fr"><span class="lb" title="Used by the FT8 layout">FT8 view</span><div class="seg f1">
+    <div class="fr"><span class="lb" title="Used by the FT8 layout">LCD view</span><div class="seg f1">
       <button id="lcdView0" onclick="sendCtrl('view',{mode:0})">Split</button><button id="lcdView1" onclick="sendCtrl('view',{mode:1})">Waterfall</button><button id="lcdView2" onclick="sendCtrl('view',{mode:2})">Messages</button></div></div>
     <div class="fr"><span class="lb">Theme</span><button onclick="sendCtrl('theme',{val:-1})" title="Next LCD color theme">Next: <span id="themeNameTxt">--</span></button>
       <button onclick="sendCtrl('view_toggle')" title="Cycle the LCD layout">Cycle layout</button></div>
@@ -663,28 +634,55 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     </div>
     </div>
    </div>
-
-   <div class="card">
-    <div class="ch"><h2>Options</h2><span class="badge" id="optHeap">heap –</span></div>
-    <div class="row">
-      <label class="sw"><input type="checkbox" id="optLog" onchange="optSet('log',this.checked)"><span>Radio log</span></label>
-      <label class="sw"><input type="checkbox" id="optWebwf" onchange="optSet('webwf',this.checked)"><span>Web waterfall</span></label>
-      <label class="sw"><input type="checkbox" id="optHires" onchange="optSet('hires',this.checked)"><span>Full-resolution waterfall</span></label>
-    </div>
-    <div class="note">Off frees radio memory: log 2 KB, full-resolution rows 1.8 KB, and less memory per open page for each waterfall update. The LCD waterfall is not affected. Saved on the radio.</div>
-   </div>
-
-   <details class="card" id="sysDetails">
-    <summary><h2>Network (Wi-Fi)</h2><span class="note">expand</span></summary>
+<button class="vr" onclick="pageGo('wfCard')"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>Waterfall palette</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+ </details>
+ <details class="card grp" id="gNet">
+  <summary><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><h2>Network and Time</h2><b class="gv" id="sumWifi">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+<div class="sec" id="secWifi">
+    <div class="ch"><h2>Wi-Fi networks</h2></div>
     <div class="row sp"><span class="note">8 saved networks, tried in order (2.4 GHz only)</span>
       <span class="row"><button class="s" onclick="scanWifi()">Scan</button><button class="s" onclick="loadWifiList()">Reload</button></span></div>
     <div id="scanResults" class="hidden note" style="color:var(--accent)"></div>
     <div id="wifiSlots" class="wslots"></div>
     <div class="row"><button class="pri" onclick="saveWifiConfig(false)">Save</button><button onclick="saveWifiConfig(true)">Save &amp; reconnect</button><span id="wifiMsg" class="note"></span></div>
-   </details>
-
-   <div class="card" id="secSystem">
-    <div class="ch"><h2>System</h2></div>
+</div>
+<div class="sec">
+    <div class="ch"><h2>UTC offset / Timezone</h2></div>
+    <div class="fr"><span class="lb" title="Used for the clocks and decode times; FT8 timing stays on UTC">Time zone</span><select id="tzSel" class="f1" onchange="sendCtrl('utc_off',{val:this.value})"></select></div>
+</div>
+<div class="note">Load EiBi is in the radio menu: Network and Time.</div>
+ </details>
+ <details class="card grp" id="gStn">
+  <summary><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg><h2>Stations</h2><b class="gv"></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+<button class="vr" onclick="pageGo('mapCard')"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg><span>Stations heard map</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+<div class="note">Age, band, own grid and Clear are on the map.</div>
+ </details>
+ <details class="card grp" id="gSys">
+  <summary><svg class="ic" aria-hidden="true"><use href="#i-gear"/></svg><h2>System</h2><b class="gv" id="sumVer">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+<div class="sec" id="secCal">
+    <div class="ch"><h2><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>Calibration</h2></div>
+    <div class="fr"><span class="lb" title="Receiver crystal correction for AM and SSB, + = receiver tunes high">Crystal PPM</span><input type="number" id="rxPpm" step="0.1" min="-1500" max="1500"> ppm <button onclick="sendCtrl('rx_ppm',{val:$('rxPpm').value})">Set</button></div>
+    <div class="fr"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg>Auto PPM</span>
+      <select id="acRef" class="f1" aria-label="Reference carrier" onchange="$('acKhz').classList.toggle('hidden',this.value!=='custom')"><option value="5000">BPM / WWV 5 MHz</option><option value="10000">BPM / WWV 10 MHz</option><option value="15000">BPM / WWV 15 MHz</option><option value="current">Current AM station</option><option value="custom">Custom kHz</option></select>
+      <input type="number" id="acKhz" class="hidden" min="151" max="30000" step="1" placeholder="kHz" aria-label="Reference frequency in kHz">
+      <button id="acStart" onclick="autoCalStart()">Start</button>
+      <details class="help"><summary><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg> Help</summary><div class="note">Measures a steady carrier of known frequency for about 15 s (speaker off), then proposes a new PPM. Nothing changes until you press Save. The error it can correct is larger on low frequencies: use 10 MHz or lower for a first calibration.</div></details></div>
+    <div class="fr hidden" id="acBox"><span class="lb"></span><span id="acMsg" class="f1" role="status"></span>
+      <button id="acSave" class="pri hidden" onclick="autoCalOp('save')">Save</button>
+      <button id="acCancel" onclick="autoCalOp('cancel')">Cancel</button></div>
+    <div class="fr"><span class="lb" title="Added to the BFO in USB, all bands"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>USB offset</span><input type="number" id="usbOfs" step="10" min="-2000" max="2000" aria-label="USB offset in Hz"> Hz <button onclick="sendCtrl('cal_offset',{sb:'usb',val:$('usbOfs').value})">Set</button></div>
+    <div class="fr"><span class="lb" title="Added to the BFO in LSB, all bands"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>LSB offset</span><input type="number" id="lsbOfs" step="10" min="-2000" max="2000" aria-label="LSB offset in Hz"> Hz <button onclick="sendCtrl('cal_offset',{sb:'lsb',val:$('lsbOfs').value})">Set</button></div>
+    <details class="help" id="calHelp"><summary><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg> PPM or Hz offset?</summary><div class="note"><b>Crystal PPM</b> corrects the radio's clock error. It is a ratio, so the shift in Hz grows with the frequency. Auto PPM measures it.<br><b>USB / LSB offset</b> is a fixed number of Hz added in that sideband. The Offset chip under the frequency shows the one in use.</div></details>
+   </div>
+<div class="sec hidden" id="fwCard">
+    <div class="ch"><h2><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>Firmware</h2><span class="row"><span class="badge warn" title="Updates are accepted from the local network only"><svg class="ic" aria-hidden="true"><use href="#i-shield"/></svg>LAN only</span><span class="badge mono" id="fwVer">--</span></span></div>
+    <div class="row"><input type="file" id="fwFile" accept=".bin" title="ats-mini.ino.bin of the v3s build">
+      <button class="pri" id="fwBtn" onclick="fwUpload()"><svg class="ic" aria-hidden="true"><use href="#i-upload"/></svg>Update</button></div>
+    <progress id="fwProg" class="hidden" max="100" value="0" style="width:100%"></progress>
+    <div class="note" id="fwMsg"></div>
+   </div>
+<div class="sec" id="secSystem">
+    <div class="ch"><h2>Radio log and heap</h2></div>
     <div class="fr"><span class="lb">Network</span><span class="mono sm" id="sysNet">--</span></div>
     <div class="fr"><span class="lb">Heap free</span><span class="mono sm"><b id="sysHeap">--</b> KB</span></div>
     <div class="fr"><span class="lb">Live link</span><span class="mono sm" id="wsState">connecting…</span></div>
@@ -695,11 +693,22 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
         <button class="s" onclick="logLines.length=0;renderLog()">Clear</button></span></div>
       <div class="logs mono" id="liveLog" style="height:200px"></div>
     </div>
-    <div class="note" id="logOff">Enable "Radio log" in Options to see the radio log here.</div>
+    <div class="note" id="logOff">Turn on "Radio log" in Advanced options to see the log here.</div>
    </div>
-
-   <div class="card" id="aboutCard">
-    <div class="ch"><h2><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>About</h2><span class="badge mono" id="abVer">--</span></div>
+<div class="sec">
+    <div class="ch"><h2>Advanced options</h2><span class="badge" id="optHeap">heap –</span></div>
+    <div class="row">
+      <label class="sw"><input type="checkbox" id="optLog" onchange="optSet('log',this.checked)"><span>Radio log</span></label>
+      <label class="sw"><input type="checkbox" id="optWebwf" onchange="optSet('webwf',this.checked)"><span>Web waterfall</span></label>
+      <label class="sw"><input type="checkbox" id="optHires" onchange="optSet('hires',this.checked)"><span>Full-resolution waterfall</span></label>
+    </div>
+    <div class="note">Off frees radio memory: log 2 KB, full-resolution rows 1.8 KB, and less memory per open page for each waterfall update. The LCD waterfall is not affected. Saved on the radio.</div>
+   </div>
+ </details>
+ <details class="card grp" id="gAbout">
+  <summary><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg><h2>About</h2><b class="gv"></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
+<div class="sec" id="aboutCard">
+    <div class="ch"><h2>Amberwave</h2><span class="badge mono" id="abVer">--</span></div>
     <div class="row"><svg class="ic" aria-hidden="true"><use href="#i-chip"/></svg><span id="abBoard">--</span></div>
     <div class="row"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg>Build <span class="mono" id="abBuild">--</span></div>
     <div class="row"><svg class="ic" aria-hidden="true"><use href="#i-pin"/></svg>Station <span class="mono" id="abStation">--</span></div>
@@ -712,8 +721,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <a href="https://github.com/hoanb1/amberwave/blob/main/docs/source/manual.md" target="_blank" rel="noopener">Manual</a></div>
     <div class="note">Based on ATS-Mini by PU2CLR, Volos Projects, Ralph Xavier, Sunnygold, Goshante, G8PTN, R9UCL and Marat Fayzullin · FT8/FT4 by Karlis Goba (ft8_lib)</div>
    </div>
-  </div>
- </div>
+ </details>
 
 </aside>
 
@@ -778,18 +786,18 @@ function closeSheet() {
 }
 // Recalling a memory or preset closes the sheet
 $('sheetBody').addEventListener('click', e => { if (e.target.closest('tr.bm')) closeSheet(); });
-// Mode and FT8: one click from the Menu drawer
-function menuGo(t) {
+// Menu rows whose controls live on the page: close the drawer and show them
+function pageGo(id) {
   closeDrawer();
-  if (t === 'mode') return goTo('modeSeg');
-  document.body.classList.add('showft');
-  $('secFt8').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (id !== 'mapCard' && id !== 'wfCard') document.body.classList.add('showft');
+  $(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
+// Opens the menu group that holds the control and scrolls to it
 function openDrawerAt(id) {
   openDrawer();
-  const c = $(id);
-  c.classList.remove('closed');
-  setTimeout(() => c.scrollIntoView({ block: 'start' }), 220);
+  const c = $(id), g = c.closest('details.grp');
+  if (g) g.open = true;
+  setTimeout(() => c.scrollIntoView({ block: 'center' }), 220);
 }
 // Frequency digits drawn from outlines, so they need no web font; the digit stays in the cell as hidden text
 // freq-digits begin (tools/gen_freq_font.py; Barlow Condensed Bold, SIL OFL 1.1)
@@ -1247,7 +1255,6 @@ function applyStatus(d) {
   T('volNote', dig && d.web_audio && d.wa_pause !== false ? 'decoding paused (web audio) ·' : !dig && d.web_audio && d.mute ? 'web audio uses its own level ·' : '');
   if (d.adc_raw && (d.adc_raw[1] <= 45 || d.adc_raw[2] >= 4050)) waClipAt = Date.now();
   $('webAudioBtn').title = 'Plays on this phone or computer' + (d.wa_pause !== false ? ' (pauses FT8 decoding)' : '');
-  T('menuMode', d.mode);
   V('volSlider', d.volume);
   if ($('volSlider') !== document.activeElement) T('volText', d.volume);
   window.adcAutoOn = !!d.adc_auto;
@@ -1284,7 +1291,7 @@ function applyStatus(d) {
   if (d.last_duration_ms > 0) T('lastDurText', `last ${d.last_duration_ms} ms`);
 }
 
-function openCalHelp() { $('calHelp').open = true; goTo('calHelp'); }
+function openCalHelp() { $('calHelp').open = true; openDrawerAt('calHelp'); }
 
 // Memories
 // One list from the radio (/api/presets): the memories (slot >= 0) and the built-in presets
@@ -1328,7 +1335,7 @@ function editorRow(it) {
     <label>Bandwidth<select id="edBw">${options(BW_OPTIONS[kind], it.bw)}</select></label></div>
     <div class="edb"><button class="pri" onclick="saveEditor()">${icon('check')}Save</button>
     <button onclick="saveCurrentOver()">${icon('radio')}Use current</button>
-    <button onclick="${it.builtin ? `deletePreset(${it.id})` : `deleteBookmark(${it.slot})`}">${icon('trash')}Delete</button>
+    <button class="dng del" onclick="${it.builtin ? `deletePreset(${it.id})` : `deleteBookmark(${it.slot})`}">${icon('trash')}Delete</button>
     ${it.builtin && it.edited ? `<button onclick="resetPreset(${it.id})">${icon('reset')}Default</button>` : ''}
     <button onclick="openEditor(editKey)">Close</button></div></td></tr>`;
 }
@@ -1415,7 +1422,8 @@ function saveCurrentOver() {
 }
 async function deletePreset(id) {
   const p = presetsCache.find(x => x.id === id);
-  if (!p || !confirm(`Delete preset "${p.name}"? You can restore it later.`)) return;
+  if (!p || !await askDialog('i-trash', 'Delete preset?', p.name, 'You can restore it later.',
+    [['Cancel', '', 'focus'], ['Delete', 'del', 'dng']])) return;
   editKey = null;
   if (document.activeElement) document.activeElement.blur();
   const r = await sendCtrl('preset_del', { id });
@@ -1943,9 +1951,6 @@ async function saveWifiConfig(reconnect) {
     if (!reconnect) loadWifiList();
   } catch (e) { T('wifiMsg', 'Save failed'); }
 }
-$('sysDetails').addEventListener('toggle', e => {
-  if (e.target.open && !document.getElementById('wSsid0')) loadWifiList();
-});
 
 const POLL_MS = 800;
 // ---- Station map: grid locators from FT8/FT4 messages, kept in localStorage ----
@@ -2591,7 +2596,7 @@ function openDrawer() {
   setTabs('setBtn');
   $('drawer').classList.add('open'); $('backdrop').classList.add('open');
   optFetch(); pskrFetch(); fetchTx(); renderLog(); aboutFetch();
-  if ($('sysDetails').open && !document.getElementById('wSsid0')) loadWifiList();
+  if ($('gNet').open && !document.getElementById('wSsid0')) loadWifiList();
   clearInterval(optTimer);
   optTimer = setInterval(() => { if (!document.hidden) optFetch(); }, 5000);
 }
@@ -2606,22 +2611,16 @@ document.addEventListener('keydown', e => {
   closeSheet();
   if (drawerOpen) closeDrawer();
 });
-// Collapsible sections, remembered in this browser
+// Menu groups, remembered in this browser
 let secOpen = {};
-try { secOpen = JSON.parse(localStorage.getItem('setSections') || '{}') || {}; } catch (e) {}
-function saveSec() { try { localStorage.setItem('setSections', JSON.stringify(secOpen)); } catch (e) {} }
-document.querySelectorAll('#drawer .card:not(#secPages)').forEach(c => {
-  const name = c.querySelector('h2').textContent;
-  if (c.tagName === 'DETAILS') {
-    if (secOpen[name] !== undefined) c.open = !!secOpen[name];
-    c.addEventListener('toggle', () => { secOpen[name] = c.open; saveSec(); });
-  } else {
-    if (secOpen[name] === false) c.classList.add('closed');
-    c.querySelector('.ch').addEventListener('click', e => {
-      if (e.target.closest('button,input,select,a,label')) return;
-      c.classList.toggle('closed'); secOpen[name] = !c.classList.contains('closed'); saveSec();
-    });
-  }
+try { secOpen = JSON.parse(localStorage.getItem('menuGroups') || '{}') || {}; } catch (e) {}
+document.querySelectorAll('#drawer details.grp').forEach(g => {
+  g.open = !!secOpen[g.id];
+  g.addEventListener('toggle', () => {
+    secOpen[g.id] = g.open;
+    try { localStorage.setItem('menuGroups', JSON.stringify(secOpen)); } catch (e) {}
+    if (g.id === 'gNet' && g.open && !document.getElementById('wSsid0')) loadWifiList();
+  });
 });
 
 renderBookmarks();
