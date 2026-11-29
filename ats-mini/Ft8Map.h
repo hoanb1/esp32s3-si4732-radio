@@ -1,5 +1,5 @@
-#ifndef FT8MAP_H
-#define FT8MAP_H
+#ifndef FT8MAP_VIEW_H
+#define FT8MAP_VIEW_H
 
 #include <Arduino.h>
 
