@@ -13,6 +13,7 @@
 #include "WorldMap.h"
 #include "AutoCal.h"
 #include "PerfMon.h"
+#include "Ota.h"
 
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -399,6 +400,7 @@ static void heapWatchdog()
 
 void netTickTime()
 {
+  otaTickTime();
   optionsApply();
   wsTick();
   processControlQueue();
@@ -1939,6 +1941,10 @@ static void webInit()
     }
     request->send(200, "application/json", "{\"ok\":true}");
   });
+
+#ifdef BOARD_V3S
+  otaRegisterRoutes(server, loginUsername, loginPassword);
+#endif
 
   server.onNotFound([] (AsyncWebServerRequest *request) {
     request->send(404, "text/plain", "Not found");

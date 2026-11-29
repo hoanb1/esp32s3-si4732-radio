@@ -5,6 +5,11 @@ PROFILE	?= classic
 ifeq ($(PROFILE),v3s)
 FQBN	= esp32.esp32.esp32s3
 PORT	?= /dev/ttyACM0
+# The V3S has its own 16 MB partition table with two app slots (updates over Wi-Fi). The core
+# copies partitions.csv for every board, so a later prebuild step (the core uses 1-8) replaces
+# the copy. The size limit is one app slot.
+PARTITIONS = --build-property 'recipe.hooks.prebuild.9.pattern=cp "{build.source.path}/partitions_v3s.csv" "{build.path}/partitions.csv"' \
+	--build-property upload.maximum_size=3080192
 else
 FQBN	= esp32.esp32.esp32
 PORT	?= /dev/ttyUSB0
@@ -25,7 +30,8 @@ endif
 
 OPTIONS = \
 	--build-property "compiler.cpp.extra_flags=$(DEFINES)" \
-	--warnings all
+	--warnings all \
+	$(PARTITIONS)
 
 HEADERS = $(wildcard *.h)
 SRC = $(INO) $(wildcard *.cpp)
