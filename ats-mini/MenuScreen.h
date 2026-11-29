@@ -46,6 +46,7 @@ bool v3sEditing();                       // a value editor is open
 bool v3sEditDirty();                     // ... and differs from the saved value
 void v3sEditSync();                      // call once per loop after the input handling
 void v3sEditTurned();                    // call after the knob changed the open command
+void v3sEditExternal();                  // call before web tuning: drops the open radio editor
 void v3sBack();                          // long press: one level up, nothing saved
 const char *v3sToast(bool *saved);       // "Saved ..." / "Cancelled ...", nullptr if none
 bool v3sToastExpired();                  // true once, when the toast has to be removed

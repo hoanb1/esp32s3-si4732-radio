@@ -1,0 +1,1 @@
+- V3S: tuning from the web page now closes an open Mode, Band or Memory screen, so the knob can no longer bring the old station and its decoder back.

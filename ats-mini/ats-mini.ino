@@ -926,6 +926,9 @@ void loop()
   {
     uint8_t ev = webBtnEvent;
     webBtnEvent = 0;
+#if defined(BOARD_V3S)
+    if(ev == 4 || ev == 5) v3sEditExternal();   // web seek
+#endif
     if(ev == 1) pb1st.wasClicked = remoteClick = true;
     else if(ev == 2) pb1st.wasShortPressed = true;
     else if(ev == 3) pb1st.isLongPressed = true;

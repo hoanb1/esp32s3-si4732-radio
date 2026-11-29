@@ -24,6 +24,7 @@
 #include "Ota.h"
 #include "FreqUnit.h"
 #include "BandScan.h"
+#include "MenuScreen.h"
 
 #include <WiFi.h>
 #include <AsyncTCP.h>
@@ -1074,6 +1075,12 @@ static void runControlAction(const ControlRequest &cr)
 
     // Any web control wakes a sleeping display; "enc" goes through the same handling as the knob
     if (sleepOn() && action != "enc") sleepOn(false);
+
+#if defined(BOARD_V3S)
+    // "enc" is not listed: it is the knob
+    for (const char *a : {"mode", "dig_mode", "band", "freq", "tune", "bookmark_tune", "preset_tune"})
+      if (action == a) v3sEditExternal();
+#endif
 
     if (action == "volume") {
       int v = getParamStr("val").toInt();

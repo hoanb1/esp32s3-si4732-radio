@@ -343,6 +343,16 @@ static void v3sEditCancel()
     v3sEditRestore(cmd, v3sEdit.saved);
 }
 
+// Web tuning wins over an open Mode, Band or Memory screen: it closes without
+// restoring, or a later knob turn and Back would bring the old station (and its decoder) back
+void v3sEditExternal()
+{
+  if(!v3sMovesRadio(v3sEdit.cmd)) return;
+  if(currentCmd == v3sEdit.cmd) currentCmd = CMD_NONE;
+  v3sEdit.cmd = CMD_NONE;
+  v3sOptCursor = 0;
+}
+
 static bool v3sIsNav(uint16_t cmd)
 {
   return(cmd == CMD_MENU || cmd == CMD_GROUP || cmd == CMD_CALMENU);
