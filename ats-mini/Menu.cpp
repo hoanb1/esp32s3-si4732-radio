@@ -1083,7 +1083,8 @@ bool calibrationBack()
   switch(currentCmd)
   {
     case CMD_CALMENU: currentCmd = CMD_SETTINGS; break;
-    case CMD_AUTOCAL: autoCalCancel(); // fall through
+    // Going back stops a measurement but keeps an unsaved result
+    case CMD_AUTOCAL: if(autoCalActive()) autoCalCancel(); // fall through
     case CMD_PPM:
     case CMD_CAL:     currentCmd = CMD_CALMENU; break;
     default:          return(false);

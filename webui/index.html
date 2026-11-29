@@ -426,7 +426,7 @@ main{padding:6px;gap:6px}
       <button id="acStart" onclick="autoCalStart()">Start</button>
       <details class="help"><summary><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg> Help</summary><div class="note">Measures a steady carrier of known frequency for about 15 s (speaker off), then proposes a new PPM. Nothing changes until you press Save. The error it can correct is larger on low frequencies: use 10 MHz or lower for a first calibration.</div></details></div>
     <div class="fr hidden" id="acBox"><span class="lb"></span><span id="acMsg" class="f1" role="status"></span>
-      <button id="acSave" class="hidden" onclick="autoCalOp('save')">Save</button>
+      <button id="acSave" class="pri hidden" onclick="autoCalOp('save')">Save</button>
       <button id="acCancel" onclick="autoCalOp('cancel')">Cancel</button></div>
     <div class="fr"><span class="lb">Band offset</span><b id="calVal" class="mono">0 Hz</b>
       <button id="calSave" onclick="sendCtrl('save_cal')" title="Add the current BFO offset to this band's calibration (USB / LSB)">Save BFO</button>
@@ -2039,17 +2039,19 @@ async function audInSync() {
 audInSync(); setInterval(audInSync, 5000);
 
 // Auto Cal: the radio measures, this only polls /api/autocal while a measurement or result is open
-let acTimer = 0;
+let acTimer = 0, acSaving = false;
 function autoCalShow(a) {
   const run = a.state === 'measuring', done = a.state === 'done';
-  $('acBox').classList.toggle('hidden', a.state === 'idle');
+  const saved = acSaving && a.state === 'idle';
+  $('acBox').classList.toggle('hidden', a.state === 'idle' && !saved);
+  $('acCancel').classList.toggle('hidden', saved);
   $('acSave').classList.toggle('hidden', !done);
   $('acStart').disabled = run;
   T('acCancel', a.state === 'failed' ? 'Close' : 'Cancel');
   const ppm = v => (v > 0 ? '+' : '') + v.toFixed(1);
   T('acMsg', run ? `⏳ Measuring ${a.ref} kHz… ${a.progress}%`
-    : done ? `✅ ${a.quality} · tone ${a.hz.toFixed(1)} Hz ±${a.std.toFixed(2)} · SNR ${a.snr.toFixed(0)} dB · ppm ${ppm(a.old_ppm)} → ${ppm(a.new_ppm)}`
-    : a.state === 'failed' ? `❌ Failed: ${a.error}` : '');
+    : done ? `⚠ Not saved · ppm ${ppm(a.old_ppm)} → ${ppm(a.new_ppm)} · ${a.quality} · tone ${a.hz.toFixed(1)} Hz ±${a.std.toFixed(2)} · SNR ${a.snr.toFixed(0)} dB`
+    : a.state === 'failed' ? `❌ Failed: ${a.error}` : saved ? `💾 Saved · ppm ${ppm(a.ppm)}` : '');
 }
 async function autoCalPoll() {
   clearTimeout(acTimer);
@@ -2059,6 +2061,7 @@ async function autoCalPoll() {
   if (a.state === 'measuring' || a.state === 'done') acTimer = setTimeout(autoCalPoll, 1000);
 }
 async function autoCalOp(op, params = {}) {
+  acSaving = op === 'save';
   await sendCtrl('autocal', { op, ...params });
   acTimer = setTimeout(autoCalPoll, 400);
 }

@@ -289,7 +289,9 @@ bool autoCalSaveSelected() { return saveSelected; }
 
 void autoCalMenuOpen()
 {
-  if(state != AUTOCAL_RUNNING) state = AUTOCAL_IDLE;
+  // A result that was neither saved nor cancelled is offered again
+  if(state == AUTOCAL_FAILED) state = AUTOCAL_IDLE;
+  saveSelected = true;
 }
 
 void autoCalMenuRotate(int dir)
@@ -297,7 +299,7 @@ void autoCalMenuRotate(int dir)
   if(state == AUTOCAL_IDLE)
     choice = (choice + (dir > 0 ? 1 : AUTOCAL_CHOICES - 1)) % AUTOCAL_CHOICES;
   else if(state == AUTOCAL_DONE)
-    saveSelected = !saveSelected;
+    saveSelected = dir < 0;   // Save is the upper row: extra detents must not flip back and forth
 }
 
 void autoCalMenuClick()
