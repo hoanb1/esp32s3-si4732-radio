@@ -12,6 +12,7 @@
 #include "Ft8Tx.h"
 #include "PskReporter.h"
 #include "SstvRx.h"
+#include "DecodeRx.h"
 
 #include "Si5351Ctl.h"
 #include <Preferences.h>
@@ -565,6 +566,7 @@ static void adcTask(void *arg) {
         uint8_t *ring = webAudRing;
 #ifdef BOARD_V3S
         sstvFeed(acc);
+        textRxFeed(acc);
         static bool webAudWas = false;
         if (ring && !webAudWas) webAudDc = acc;   // start at the present DC level: no thump
         webAudWas = ring != NULL;
@@ -1329,8 +1331,20 @@ bool ft8TickWaterfall() {
   bool digActive = ft8DigitalMode != FT8_DIG_OFF && !autoCalActive() && (currentMode == USB || currentMode == LSB);
   bool ft4Mode = HAS_FT4 && digActive && ft8DigitalMode == FT8_DIG_FT4;
   bool sstvMode = digActive && ft8DigitalMode == FT8_DIG_SSTV;
+  bool textMode = digActive && ft8IsTextDig(ft8DigitalMode);
 #ifdef BOARD_V3S
   sstvSetActive(sstvMode);
+  textRxSetMode(!textMode ? TEXTRX_OFF : ft8DigitalMode == FT8_DIG_CW ? TEXTRX_CW : TEXTRX_RTTY);
+  if (textMode) {
+    // Redraw for new text or a new lock state
+    static uint32_t drawnRevision = 0;
+    TextRxStatus text;
+    textRxGetStatus(text);
+    if (text.revision != drawnRevision) {
+      drawnRevision = text.revision;
+      needRedraw = true;
+    }
+  }
 #endif
 
 
@@ -1442,7 +1456,7 @@ bool ft8TickWaterfall() {
 
     // In non-digital mode (FM / AM / SSB Voice), wrap monitor blocks continuously so waterfall never pauses
     // (also while web audio holds part of the buffer: FT8 cannot decode then, so just keep scrolling)
-    bool scrollOnly = !digActive || ft4Mode || sstvMode || webAudBorrowed;
+    bool scrollOnly = !digActive || ft4Mode || sstvMode || textMode || webAudBorrowed;
     if (scrollOnly && liveMon.wf.num_blocks >= liveMon.wf.max_blocks) {
       monitor_reset(&liveMon);
     }
@@ -1465,7 +1479,7 @@ bool ft8TickWaterfall() {
   }
 
   // Trigger live FT8 LDPC decoding at 84 blocks (13.44s) so the ~1.07s decode finishes at ~14.51s (before :00.0s of next slot)
-  if (digActive && !ft4Mode && !sstvMode && !slotDecoded && !webAudBorrowed) {
+  if (digActive && !ft4Mode && !sstvMode && !textMode && !slotDecoded && !webAudBorrowed) {
     if (liveMon.wf.num_blocks >= 84 || ((slotSec == 13 && subMs >= 440 || slotSec >= 14) && liveMon.wf.num_blocks >= 55)) {
       slotDecoded = true;
       int cnt = ft8LiveDecode(&liveMon);
@@ -1534,7 +1548,7 @@ uint8_t ft8GetViewMode() {
 
 void ft8SetDigitalMode(uint8_t digMode) {
 #ifdef BOARD_V3S
-  if (digMode > FT8_DIG_SSTV) digMode = FT8_DIG_OFF;
+  if (digMode > FT8_DIG_RTTY) digMode = FT8_DIG_OFF;
 #else
   if (digMode > FT8_DIG_OFF) digMode = FT8_DIG_OFF;
 #endif
@@ -1558,6 +1572,8 @@ const char* ft8GetDisplayModeDesc() {
     if (ft8DigitalMode == FT8_DIG_FT8) return "FT8";
     if (ft8DigitalMode == FT8_DIG_FT4) return "FT4";
     if (ft8DigitalMode == FT8_DIG_SSTV) return "SSTV";
+    if (ft8DigitalMode == FT8_DIG_CW) return "CW";
+    if (ft8DigitalMode == FT8_DIG_RTTY) return "RTTY";
     if (bands[bandIdx].bandwidthIdx == 0) return "CW";
   }
   return bandModeDesc[currentMode];
@@ -1581,8 +1597,19 @@ static void applyDigitalRxProfile() {
   doBandwidth(0);
 }
 
+void ft8StartTextMode(uint8_t digMode) {
+  setDigitalRxProfile(bands[bandIdx]);
+  // The CW tone search ends at 1000 Hz: a narrower filter keeps other signals out
+  if (digMode == FT8_DIG_CW) bands[bandIdx].bandwidthIdx = 2; // 1.2k
+  doAgc(0);
+  doAvc(0);
+  doBandwidth(0);
+  ft8SetDigitalMode(digMode);
+}
+
 void ft8CheckFrequencyDigitalMode(uint16_t freqKhz, uint8_t mode) {
   if (mode == USB) {
+    if (ft8IsTextDig(ft8DigitalMode)) return;
     // All FT8 dials are checked before the FT4 ones
     for (const DigitalFreq &d : DIGITAL_FREQS) {
       if (freqKhz == d.ft8Khz) {
@@ -2217,6 +2244,101 @@ static void sstvDrawBody() {
   v3sText(148, 127, buf, VF_11B, V3C_MUTED);
 }
 
+// Header line of the CW and RTTY screens: tone or tone pair, speed or sense, lock
+static void textDrawStatus() {
+  char buf[40];
+  TextRxStatus st;
+  textRxGetStatus(st);
+  bool cwScreen = ft8GetDigitalMode() == FT8_DIG_CW;
+  v3sIcon(VI_RX10, 4, 24, st.locked ? V3C_GOOD : V3C_MUTED);
+  v3sText(19, 33, st.locked ? "Locked" : "Search", VF_11X, st.locked ? V3C_GOOD : V3C_MUTED);
+  if (cwScreen) {
+    spr.fillSmoothCircle(88, 29, 4, st.keyed && st.locked ? V3C_AMBER : V3C_BAR_BG, V3C_BG);
+    if (st.locked) snprintf(buf, sizeof(buf), "Tone %u Hz", st.toneHz);
+    else strcpy(buf, "Tone 400-1000 Hz");
+    v3sText(100, 33, buf, VF_11B, V3C_TEXT);
+    if (st.locked && st.wpm) snprintf(buf, sizeof(buf), "%u WPM", st.wpm);
+    else strcpy(buf, "-- WPM");
+    v3sText(317, 33, buf, VF_11X, V3C_AMBER, V3_RIGHT);
+  } else {
+    if (st.locked) snprintf(buf, sizeof(buf), "Mark %u  Space %u Hz", st.markHz, st.spaceHz);
+    else strcpy(buf, "45.45 Bd  170 Hz");
+    v3sText(82, 33, buf, VF_11B, V3C_TEXT);
+    v3sText(317, 33, st.reverse ? "Reverse" : "Normal", VF_11X, V3C_AMBER, V3_RIGHT);
+  }
+}
+
+#define TEXT_ROWS   6
+#define TEXT_LINES  512   // Wrapped lines reachable by scrolling, a power of two
+
+// CW and RTTY screen body: the decoded text, wrapped, newest line at the bottom
+static void textDrawBody() {
+  static char *text = NULL;
+  static uint16_t lineStart[TEXT_LINES], lineEnd[TEXT_LINES];
+  if (!text) text = (char *)ps_malloc(TEXTRX_TEXT);
+  size_t n = text ? textRxCopy(0, text, TEXTRX_TEXT) : 0;
+
+  if (!n) {
+    bool cwScreen = ft8GetDigitalMode() == FT8_DIG_CW;
+    char buf[40];
+    v3sIcon(VI_DOWNLOAD, 152, 46, V3C_LIME);
+    v3sText(160, 82, cwScreen ? "Listening for CW" : "Listening for RTTY", VF_13X, V3C_TEXT, V3_CENTER);
+    v3sText(160, 100, cwScreen ? "Tune the tone to 400-1000 Hz" : "Wrong letters: try Reverse", VF_11B, V3C_MUTED, V3_CENTER);
+    snprintf(buf, sizeof(buf), "Audio Vpp %d  RMS %.0f", lastAdcVpp, lastBlockRms);
+    v3sText(160, 117, buf, VF_11B, V3C_MUTED, V3_CENTER);
+    textRxScrollLimit(0);
+    return;
+  }
+
+  // Word wrap by the glyph widths
+  const int maxW = 312;
+  int lines = 0, start = 0, space = -1, width = 0;
+  auto emit = [&](int end, int next) {
+    lineStart[lines & (TEXT_LINES - 1)] = start;
+    lineEnd[lines & (TEXT_LINES - 1)] = end;
+    lines++;
+    start = next;
+    space = -1;
+  };
+  auto widthOf = [&](int from, int to) {
+    int w = 0;
+    for (int i = from; i < to; i++) { char c[2] = { text[i], 0 }; w += v3sTextWidth(c, VF_12X); }
+    return w;
+  };
+  for (int i = 0; i < (int)n; i++) {
+    if (text[i] == '\n') {
+      emit(i, i + 1);
+      width = 0;
+      continue;
+    }
+    char c[2] = { text[i], 0 };
+    int w = v3sTextWidth(c, VF_12X);
+    if (width + w > maxW) {
+      if (text[i] == ' ') { emit(i, i + 1); width = 0; continue; }
+      if (space > start) emit(space, space + 1);
+      else emit(i, i);
+      width = widthOf(start, i);
+    }
+    if (text[i] == ' ') space = i;
+    width += w;
+  }
+  if (start < (int)n) emit(n, n);
+
+  int kept = lines < TEXT_LINES ? lines : TEXT_LINES;
+  textRxScrollLimit(kept - TEXT_ROWS);
+  int last = lines - textRxScrollPos();
+  int first = last - TEXT_ROWS;
+  if (first < lines - kept) first = lines - kept;
+  for (int l = first, y = 50; l < last; l++, y += 16) {
+    char row[96];
+    int from = lineStart[l & (TEXT_LINES - 1)], len = lineEnd[l & (TEXT_LINES - 1)] - from;
+    if (len > (int)sizeof(row) - 1) len = sizeof(row) - 1;
+    memcpy(row, text + from, len);
+    row[len] = 0;
+    v3sText(4, y, row, VF_12X, V3C_TEXT);
+  }
+}
+
 static void ft8DrawHeader() {
   char buf[32];
   spr.fillRect(0, 0, 320, 22, V3C_PANEL);
@@ -2264,6 +2386,10 @@ static void ft8DrawHeader() {
     sstvDrawProgress();
     return;
   }
+  if (ft8IsTextDig(ft8GetDigitalMode())) {
+    textDrawStatus();
+    return;
+  }
 
   // Slot progress, amber while the decoder runs
   uint32_t slotLen = ft8GetDigitalMode() == FT8_DIG_FT4 ? 7500 : 15000;
@@ -2281,13 +2407,15 @@ static void ft8DrawFooter(const char *statusLine) {
   char buf[32];
   spr.drawFastHLine(0, 135, 320, V3C_LINE);
   bool sstvScreen = ft8GetDigitalMode() == FT8_DIG_SSTV;
-  if ((ft8ViewMode == FT8_VIEW_SPLIT || ft8ViewMode == FT8_VIEW_WATERFALL) && !sstvScreen) {
+  bool textScreen = ft8IsTextDig(ft8GetDigitalMode());
+  bool plain = sstvScreen || textScreen;   // No FT8 view, count or PSK status
+  if ((ft8ViewMode == FT8_VIEW_SPLIT || ft8ViewMode == FT8_VIEW_WATERFALL) && !plain) {
     v3sText(3, 145, "200", VF_10B, V3C_MUTED);
     v3sText(ft8ViewMode == FT8_VIEW_SPLIT ? 81 : 82, 145, ft8ViewMode == FT8_VIEW_SPLIT ? "2.9k Hz" : "- 2.9k Hz",
             VF_10B, V3C_MUTED, ft8ViewMode == FT8_VIEW_SPLIT ? V3_RIGHT : V3_LEFT);
   }
 
-  int left = ft8ViewMode == FT8_VIEW_WATERFALL && !sstvScreen ? 150 : 87;
+  int left = ft8ViewMode == FT8_VIEW_WATERFALL && !plain ? 150 : 87;
   if (statusLine && statusLine[0]) {
     v3sText(left, 145, statusLine, VF_11X, V3C_TEXT, V3_LEFT, 318 - left);
     return;
@@ -2297,6 +2425,13 @@ static void ft8DrawFooter(const char *statusLine) {
     v3sIcon(VI_IMAGE14, 4, 133, V3C_MUTED);
     snprintf(buf, sizeof(buf), "%d saved", sstvImageCount());
     v3sText(22, 145, buf, VF_105X, V3C_TEXT);
+  } else if (textScreen) {
+    // The knob scrolls back through the text
+    int back = textRxScrollPos();
+    v3sIcon(VI_UP10, 6, 136, back ? V3C_AMBER : V3C_MUTED);
+    if (back) snprintf(buf, sizeof(buf), "-%d lines", back);
+    else strcpy(buf, "Live");
+    v3sText(22, 145, buf, VF_105X, back ? V3C_AMBER : V3C_TEXT);
   } else if (ft8ViewMode != FT8_VIEW_WATERFALL) {
     if (ft8IsDecoding) v3sText(87, 145, "Decoding", VF_105X, V3C_AMBER);
     else {
@@ -2315,7 +2450,7 @@ static void ft8DrawFooter(const char *statusLine) {
   spr.fillRect(166, 139, afW, 6, lastAdcMin < 16 ? V3C_RED : V3C_GOOD);
   if (ft8SpeakerMuted) v3sText(199, 145, "Muted", VF_10B, V3C_AMBER);
 
-  if (pskrEnabled() && !sstvScreen) {
+  if (pskrEnabled() && !plain) {
     bool error = pskrHasError();
     if (error) strcpy(buf, "PSK error");
     else snprintf(buf, sizeof(buf), "PSK %lu sent", (unsigned long)pskrSentCount());
@@ -2333,6 +2468,8 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
   bool sstvScreen = ft8GetDigitalMode() == FT8_DIG_SSTV;
   if (sstvScreen) {
     sstvDrawBody();
+  } else if (ft8IsTextDig(ft8GetDigitalMode())) {
+    textDrawBody();
   } else if (ft8ViewMode == FT8_VIEW_SPLIT) {
     ft8DrawWaterfall(3, 38, 78, 94);
     if (ft8TrafficCount) ft8DrawMessages(false);

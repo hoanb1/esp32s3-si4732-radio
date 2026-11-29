@@ -13,10 +13,11 @@ static const char * const v3sUnitDesc[] = { "Auto", "kHz", "MHz" };  // FREQ_UNI
 //
 enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, PG_SLEEP, PG_FM,
        PG_CLEAR, PG_CAL, PG_MEMACT, PG_PREACT, PG_MEMCAT,
-       PG_DELOK, PG_REPOK, PG_RSTOK, PG_COUNT };
+       PG_DELOK, PG_REPOK, PG_RSTOK, PG_TEXT, PG_COUNT };
 
 enum { ACT_PAGE, ACT_EDIT, ACT_SEEK, ACT_SCAN, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
-       ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT, ACT_SLEEPNOW };
+       ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT, ACT_SLEEPNOW,
+       ACT_TEXTREV, ACT_TEXTCLEAR };
 
 struct V3sItem
 {
@@ -32,6 +33,7 @@ static const V3sItem v3sRootItems[] =
   {"Mode", VI_MODE, ACT_EDIT, CMD_MODE},
   {"Receiver", VI_BANDWIDTH, ACT_PAGE, PG_RECEIVER},
   {"FT8", VI_DOWNLOAD, ACT_PAGE, PG_FT8},
+  {"CW/RTTY", VI_DOWNLOAD, ACT_PAGE, PG_TEXT},
   {"Display", VI_SUN, ACT_PAGE, PG_DISPLAY},
   {"Network and Time", VI_GLOBE, ACT_PAGE, PG_NETWORK},
   {"System", VI_GEAR, ACT_PAGE, PG_SYSTEM},
@@ -52,6 +54,11 @@ static const V3sItem v3sFt8Items[] =
   {"Clear Log", VI_CLEAR, ACT_PAGE, PG_CLEAR},
   {"My Station", VI_PERSON, ACT_STATION, 0},
   {"PSK Report", VI_SEND, ACT_EDIT, CMD_PSKR},
+};
+static const V3sItem v3sTextItems[] =
+{
+  {"Reverse", VI_SEEK, ACT_TEXTREV, 0},
+  {"Clear Text", VI_CLEAR, ACT_TEXTCLEAR, 0},
 };
 static const V3sItem v3sDisplayItems[] =
 {
@@ -158,6 +165,7 @@ static const struct
   V3S_PAGE("Delete?", VI_CLEAR, PG_MEMACT, v3sDelItems),
   V3S_PAGE("Replace?", VI_SAVE12, PG_MEMACT, v3sRepItems),
   V3S_PAGE("Restore?", VI_BACK, PG_PREACT, v3sRstItems),
+  V3S_PAGE("CW/RTTY", VI_DOWNLOAD, PG_ROOT, v3sTextItems),
 };
 static_assert(ITEM_COUNT(v3sPages) == PG_COUNT, "one entry per page");
 
@@ -518,7 +526,12 @@ static const char *v3sItemOff(const V3sItem &it)
   if(it.act == ACT_PAGE && it.arg == PG_DSP)
     return(digital ? "decoder on" : currentMode == FM ? "AM/SSB only" : nullptr);
   if((edit && it.arg == CMD_FT8VIEW) || (it.act == ACT_PAGE && it.arg == PG_CLEAR))
-    return(digital && ft8GetDigitalMode() != FT8_DIG_SSTV ? nullptr : "FT8/FT4 only");
+    return(digital && ft8GetDigitalMode() != FT8_DIG_SSTV && !ft8IsTextDig(ft8GetDigitalMode())
+      ? nullptr : "FT8/FT4 only");
+  if(it.act == ACT_TEXTREV)
+    return(ft8GetDigitalMode() == FT8_DIG_RTTY ? nullptr : "RTTY only");
+  if(it.act == ACT_TEXTCLEAR)
+    return(ft8IsTextDig(ft8GetDigitalMode()) ? nullptr : "CW/RTTY only");
   if(it.act == ACT_PAGE && it.arg == PG_FM)
     return(currentMode == FM ? nullptr : "FM only");
   return(v3sMemOff(it.act));
@@ -556,6 +569,11 @@ static void v3sActivate()
       ft8ClearTraffic();
       v3sShowPage(PG_FT8);
       v3sNote("Log cleared", true);
+      break;
+    case ACT_TEXTREV: textRxSetReverse(!textRxReverse()); break;
+    case ACT_TEXTCLEAR:
+      textRxClear();
+      currentCmd = CMD_NONE;
       break;
     case ACT_STATION: currentCmd = CMD_STATION; stationEditStart(); break;
     case ACT_EIBI:    currentCmd = CMD_NONE; eibiLoadSchedule(); break;
@@ -731,6 +749,7 @@ static int v3sSavedChoice(uint16_t cmd)
     if(v3sSnap.mode == FM) return(LAST_ITEM(modeMenuDesc));
     if(v3sSnap.mode == USB) return(v3sSnap.digital == FT8_DIG_FT8 ? 3 : v3sSnap.digital == FT8_DIG_FT4 ? 4 :
                                   v3sSnap.digital == FT8_DIG_SSTV ? 5 :
+                                  v3sSnap.digital == FT8_DIG_CW ? 7 : v3sSnap.digital == FT8_DIG_RTTY ? 8 :
                                   v3sSnap.bands[v3sSnap.bandIdx].bandwidthIdx == 0 ? 6 : 1);
     return(v3sSnap.mode == AM ? 2 : 0);
   }
@@ -783,6 +802,7 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
     else if(it.arg == CAL_AUTO) strlcpy(v, autoCalChoiceName(autoCalChoice()), n);
     else snprintf(v, n, "%+d Hz", it.arg == CAL_LSB ? lsbOffsetHz : usbOffsetHz);
   }
+  else if(it.act == ACT_TEXTREV) strlcpy(v, textRxReverse() ? "Reverse" : "Normal", n);
   else if(it.act == ACT_EIBI) strlcpy(v, eibiAvailable() ? "loaded" : "not loaded", n);
   else if(it.act == ACT_ABOUT) snprintf(v, n, "v%d.%02d", VER_APP / 100, VER_APP % 100);
   else if(it.act == ACT_SCAN) strlcpy(v, "start", n);

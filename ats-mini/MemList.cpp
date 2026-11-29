@@ -131,8 +131,12 @@ static bool presetRecall(int idx, bool digital)
   Preset p;
   builtinPreset(idx, &p);
   if(p.flags & PRESET_DELETED) return(false);
+  bool textDig = false;
+#if defined(BOARD_V3S)
+  textDig = ft8IsTextDig(p.dig);     // Tuned as stored, then the decoder starts
+#endif
   // An unedited FT8/FT4 dial also starts its decoder
-  if(digital && p.dig != FT8_DIG_OFF && p.stepIdx < 0 && p.bwIdx < 0)
+  if(digital && p.dig != FT8_DIG_OFF && !textDig && p.stepIdx < 0 && p.bwIdx < 0)
   {
     ft8TuneBandDigitalFreq(p.band, p.dig);
     return(true);
@@ -145,7 +149,11 @@ static bool presetRecall(int idx, bool digital)
   // A voice preset does not keep the CW filter the band was left on
   if(bwIdx < 0 && (p.mode == LSB || p.mode == USB) && !bands[p.band].bandwidthIdx)
     bwIdx = getDefaultBwIdx(p.mode);
-  return(tuneToMemory(&m, p.stepIdx, bwIdx));
+  bool ok = tuneToMemory(&m, p.stepIdx, bwIdx);
+#if defined(BOARD_V3S)
+  if(ok && digital && textDig) ft8StartTextMode(p.dig);
+#endif
+  return(ok);
 }
 
 bool presetTune(int idx) { return(presetRecall(idx, true)); }
