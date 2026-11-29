@@ -110,7 +110,7 @@ static void drawList(uint16_t cmd)
 
   if(nav) v3sFooter("move", "select", "back");
   else if(station) v3sFooter("move", "select", "cancel");
-  else if(cmd == CMD_MEMORY) v3sFooter("choose", "recall", "save/delete");
+  else if(cmd == CMD_MEMORY) v3sFooter("choose", "recall", "actions");
   else v3sFooter(cmd == CMD_PSKR || cmd == CMD_WIFIMODE ? "move" : "preview", "OK", "cancel");
 }
 
@@ -261,8 +261,10 @@ void drawV3sOverlay()
 
   if(hint)
   {
-    spr.fillRect(0, 124, 320, 15, V3C_PANEL);
-    v3sText(160, 135, hint, VF_10X, V3C_LIME, V3_CENTER, 316);
+    // The volume needs no scale: its hint covers everything down to the tabs
+    int h = cmd == CMD_VOLUME ? 23 : 15;
+    spr.fillRect(0, 124, 320, h, V3C_PANEL);
+    v3sText(160, 124 + (h + 7) / 2, hint, VF_10X, V3C_LIME, V3_CENTER, 316);
   }
   drawToast();
 }

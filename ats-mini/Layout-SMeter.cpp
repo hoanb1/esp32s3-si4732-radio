@@ -227,6 +227,11 @@ void drawLayoutSmeter(const char *statusLine1, const char *statusLine2)
   }
 
 #if defined(BOARD_V3S)
-  if(currentCmd == CMD_TABS || currentCmd == CMD_VOLUME) v3sTabBar();
+  if(currentCmd == CMD_TABS || currentCmd == CMD_VOLUME)
+  {
+    // The hint and the tabs take the place of the scale and the meters
+    spr.fillRect(0, 110, 320, 37, TH.bg);
+    v3sTabBar();
+  }
 #endif
 }
