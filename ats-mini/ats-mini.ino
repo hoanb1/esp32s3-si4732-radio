@@ -22,6 +22,7 @@
 #include "Layout-FT8.h"
 #include "esp_bt.h"
 #include "AutoCal.h"
+#include "V3sUi.h"
 
 SET_LOOP_TASK_STACK_SIZE(6144);
 
@@ -837,6 +838,9 @@ bool processRssiSnr()
   // G8PTN: Based on 1.2s interval, update RSSI & SNR
   if(!(updateCounter++ & 7))
   {
+#if defined(BOARD_V3S)
+    v3sSignalSample(newRSSI);
+#endif
     // Show RSSI status only if this condition has changed
     if(newRSSI != rssi)
     {
@@ -983,6 +987,13 @@ void loop()
           // Current frequency may have changed
           prefsRequestSave(SAVE_CUR_BAND);
           break;
+#if defined(BOARD_V3S)
+        case CMD_TABS:
+          // Move the highlight along the bottom tabs
+          v3sTabFocus = (v3sTabFocus + V3_TABS + (encCount > 0 ? 1 : -1)) % V3_TABS;
+          needRedraw = true;
+          break;
+#endif
         default:
           // Side bar menus / settings
           needRedraw |= doSideBar(currentCmd, encCount, encCountAccel);
@@ -1066,6 +1077,15 @@ void loop()
       {
         // Activate menu
         currentCmd = CMD_MENU;
+#if defined(BOARD_V3S)
+        // The V3S screens have bottom tabs: the knob picks one first, "Menu" preselected.
+        // The S-meter layout has none and opens the menu directly.
+        if(ft8GetDigitalMode() != FT8_DIG_OFF || uiLayoutIdx != UI_SMETER)
+        {
+          v3sTabFocus = V3_TAB_MENU;
+          currentCmd = CMD_TABS;
+        }
+#endif
         needRedraw = true;
       }
     }
@@ -1156,7 +1176,7 @@ void loop()
   if(needRedraw) background_timer = currentTime;
   if((currentTime - background_timer) > BACKGROUND_REFRESH_TIME)
   {
-    if(currentCmd == CMD_NONE) needRedraw = true;
+    if(currentCmd == CMD_NONE || currentCmd == CMD_TABS) needRedraw = true;
     background_timer = currentTime;
   }
 
