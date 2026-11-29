@@ -1172,8 +1172,9 @@ void loop()
   {
     // if(getCpuFrequencyMhz()!=80) setCpuFrequencyMhz(80);
 #if defined(BOARD_V3S)
-    // An editor with an unsaved value stays open until pushed or held
-    if(!v3sEditDirty() && !(currentCmd == CMD_STATION && stationEditDirty()))
+    // An editor with an unsaved value stays open until pushed or held;
+    // the Volume tab keeps the knob until another tab is picked
+    if(currentCmd != CMD_VOLUME && !v3sEditDirty() && !(currentCmd == CMD_STATION && stationEditDirty()))
 #endif
     if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_STATION && currentCmd != CMD_AUTOCAL)
     {
@@ -1245,6 +1246,9 @@ void loop()
   if(needRedraw) background_timer = currentTime;
   if((currentTime - background_timer) > BACKGROUND_REFRESH_TIME)
   {
+#if defined(BOARD_V3S)
+    if(currentCmd == CMD_VOLUME) needRedraw = true;
+#endif
     if(currentCmd == CMD_NONE || currentCmd == CMD_TABS) needRedraw = true;
     background_timer = currentTime;
   }

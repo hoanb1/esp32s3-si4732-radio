@@ -174,13 +174,21 @@ void v3sSignalSample(uint8_t level)
   sigHistory[SIG_POINTS - 1] = level;
 }
 
+// Crosses out the speaker icon of the given size
+static void muteCross(int x, int y, int size)
+{
+  int a = x + size / 2, b = x + size, c = y + size / 4, d = y + size - 1;
+  spr.drawWideLine(a, c, b, d, 2, V3C_RED);
+  spr.drawWideLine(a, d, b, c, 2, V3C_RED);
+}
+
 static void infoRow(int row, V3sIconId icon, const char *label, const char *value)
 {
   static const uint16_t tileCmd[4] = { CMD_STEP, CMD_BANDWIDTH, CMD_VOLUME, CMD_AGC };
   int y = 25 + row * 15;
   // The tile under the encoder, or the one being edited in place
   bool focus = currentCmd == CMD_TABS && v3sTabFocus == V3_TABS + row;
-  bool edit = v3sTileEditing() && currentCmd == tileCmd[row];
+  bool edit = (v3sTileEditing() || currentCmd == CMD_VOLUME) && currentCmd == tileCmd[row];
   if(focus) spr.fillRoundRect(4, y - 2, 74, 15, 4, V3C_LIME);
   if(edit) spr.fillRoundRect(4, y - 2, 74, 15, 4, V3C_AMBER);
   bool on = focus || edit;
@@ -202,6 +210,7 @@ void v3sInfoPanel()
   else if(muteOn(MUTE_SQUELCH)) snprintf(buf, sizeof(buf), "%d/sq", volume);
   else snprintf(buf, sizeof(buf), "%d", volume);
   infoRow(2, VI_VOL11, "Vol", buf);
+  if(muteOn(MUTE_MAIN)) muteCross(6, 25 + 2 * 15, 11);
 
   if(!agcNdx && !agcIdx) strcpy(buf, "On");
   else snprintf(buf, sizeof(buf), "Att %d", agcNdx);
@@ -361,9 +370,32 @@ void v3sTabBar()
       spr.fillRoundRect(4 + i * 80, 151, 72, 16, 8, V3C_LIME);
     }
     uint16_t color = focus ? (on ? V3C_BG : V3C_TEXT) : (on ? V3C_LIME : V3C_MUTED);
-    if(on && !focus) spr.fillRect(15 + i * 80, 168, 50, 2, V3C_LIME);
+    if(on && !focus && !(i == V3_TAB_VOLUME && currentCmd == CMD_VOLUME)) spr.fillRect(15 + i * 80, 168, 50, 2, V3C_LIME);
     v3sIcon(tabs[i].icon, tabs[i].ix, 152, color);
-    v3sText(tabs[i].tx, 163, tabs[i].label, VF_11X, color);
+    if(i != V3_TAB_VOLUME)
+    {
+      v3sText(tabs[i].tx, 163, tabs[i].label, VF_11X, color);
+      continue;
+    }
+
+    // The Volume tab carries the state: mute, or the level while the knob sets it
+    bool digital = ft8GetDigitalMode() != FT8_DIG_OFF;
+    bool muted = muteOn(MUTE_MAIN) || (digital && ft8IsSpeakerMuted());
+    bool setting = currentCmd == CMD_VOLUME;
+    int level = digital ? ft8GetAdcVolume() : volume;
+    char text[12];
+    if(muted) strcpy(text, "Mute");
+    else if(setting) snprintf(text, sizeof(text), "%s %d", digital ? "Dec" : "Vol", level);
+    else strcpy(text, tabs[i].label);
+    if(muted) muteCross(tabs[i].ix, 152, 14);
+    v3sText(tabs[i].tx, 163, text, VF_11X, color);
+    if(setting)
+    {
+      int lo = digital ? 36 : 0;
+      int w = constrain(level - lo, 0, 63 - lo) * 64 / (63 - lo);
+      spr.fillRect(88, 166, 64, 4, V3C_BAR_BG);
+      spr.fillRect(88, 166, w, 4, muted ? V3C_MUTED : V3C_LIME);
+    }
   }
 }
 

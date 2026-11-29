@@ -160,9 +160,7 @@ static void drawStepGrid()
 
 static void drawNumber(const V3sNumber &n)
 {
-  bool live = currentCmd == CMD_VOLUME;   // the volume applies at once
-
-  v3sHeader(n.icon, n.title, !live && v3sEditDirty() ? "not saved" : "", V3C_AMBER);
+  v3sHeader(n.icon, n.title, v3sEditDirty() ? "not saved" : "", V3C_AMBER);
 
   char value[32], saved[32];
   snprintf(value, sizeof(value), "%s%s%s", n.value, *n.unit ? " " : "", n.unit);
@@ -174,8 +172,8 @@ static void drawNumber(const V3sNumber &n)
     spr.fillSmoothRoundRect(30, 104, 260, 8, 4, V3C_BAR_BG, V3C_BG);
     int w = (int)(260 * n.frac + 0.5f);
     if(w >= 8) spr.fillSmoothRoundRect(30, 104, w, 8, 4, V3C_LIME, V3C_BAR_BG);
-    if(!live && n.savedFrac >= 0) spr.fillRect(30 + (int)(258 * n.savedFrac), 100, 2, 17, V3C_TEXT);
-    if(!live) v3sText(160, 130, saved, VF_115B, V3C_MUTED, V3_CENTER);
+    if(n.savedFrac >= 0) spr.fillRect(30 + (int)(258 * n.savedFrac), 100, 2, 17, V3C_TEXT);
+    v3sText(160, 130, saved, VF_115B, V3C_MUTED, V3_CENTER);
     v3sText(160, 144, n.note, VF_105B, V3C_MUTED, V3_CENTER);
   }
   else
@@ -185,8 +183,7 @@ static void drawNumber(const V3sNumber &n)
     v3sText(160, 133, saved, VF_115X, V3C_GOOD, V3_CENTER);
   }
 
-  if(live) v3sFooter("level", "mute", "back");
-  else v3sFooter("preview", "OK", "cancel");
+  v3sFooter("preview", "OK", "cancel");
 }
 
 static void drawAutoCalScreen()
@@ -257,7 +254,8 @@ void drawV3sOverlay()
   uint16_t cmd = currentCmd;
   const char *hint = nullptr;
 
-  if(cmd == CMD_SEEK) hint = "Seek - Turn: direction - Push: done - Hold: back";
+  if(cmd == CMD_VOLUME) hint = "Turn: level - Push: mute - Hold: tabs";
+  else if(cmd == CMD_SEEK) hint = "Seek - Turn: direction - Push: done - Hold: back";
   else if(cmd == CMD_SCAN) hint = "Scan - Turn: tune - Push: scan again - Hold: back";
   else if(v3sTileEditing()) hint = "Turn: change - Push: save - Hold: cancel";
 
@@ -274,7 +272,8 @@ bool drawV3sMenu()
   uint16_t cmd = currentCmd;
   V3sNumber number;
 
-  if(v3sTileEditing()) return(false);
+  // Volume and the info tiles are edited on the main screen
+  if(cmd == CMD_VOLUME || v3sTileEditing()) return(false);
 
   if(cmd == CMD_AUTOCAL) drawAutoCalScreen();
   else if(cmd == CMD_STEP && currentMode != FM) drawStepGrid();
