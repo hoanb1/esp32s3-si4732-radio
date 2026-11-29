@@ -7,8 +7,8 @@
 
 // Band scan: sweeps a band once, keeps RSSI/SNR per step and the strongest
 // stations (SSB/CW: signals), then goes back to the frequency it started from.
-// FM steps 100 kHz, MW/LW 9 or 10 kHz, SW AM 5 kHz, SSB 1 kHz, CW 500 Hz
-// (the half kHz comes from the BFO).
+// FM steps 100 kHz, MW/LW 9 or 10 kHz, SW AM 5 kHz, SSB and CW 1 kHz
+// (measured with the AM detector and its 1 kHz filter).
 
 #define BANDSCAN_POINTS 450
 #define BANDSCAN_PEAKS    8
