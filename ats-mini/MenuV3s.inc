@@ -196,9 +196,6 @@ static int32_t v3sEditGet(uint16_t cmd)
   {
     case CMD_MODE: case CMD_BAND: case CMD_MEMORY:
       return((int32_t)(currentFrequency ^ (bandIdx << 16) ^ (currentMode << 23) ^ (ft8GetDigitalMode() << 26)));
-    case CMD_VOLUME:
-      if(isDigitalMode()) return(ft8GetAdcVolume() | (ft8GetAdcAuto() << 8) | (ft8IsSpeakerMuted() << 9) | 0x400);
-      return(volume);
     case CMD_SQUELCH:   return(currentSquelch);
     case CMD_BRT:       return(currentBrt);
     case CMD_PPM:       return(ssbPpmCal10);
@@ -264,16 +261,6 @@ static void v3sEditRestore(uint16_t cmd, int32_t v)
 
   switch(cmd)
   {
-    case CMD_VOLUME:
-      if(v & 0x400)
-      {
-        ft8SetAdcVolume(v & 0xFF);
-        ft8SetAdcAuto(v & 0x100);
-        ft8SetSpeakerMuted(v & 0x200);
-        ft8ApplyAudio();
-      }
-      else doVolume(v - volume);
-      break;
     case CMD_SQUELCH:   currentSquelch = v; break;
     case CMD_BRT:       currentBrt = v; doBrt(0); break;
     case CMD_PPM:       ssbPpmCal10 = v; doPpm(0); ssbPpmDirty = v3sEdit.ppmDirty; break;
@@ -592,6 +579,11 @@ void v3sBack()
   switch(cmd)
   {
     case CMD_ABOUT:    v3sShowPage(PG_SYSTEM); break;
+    case CMD_VOLUME:
+      // The volume is set in place: hold hands the knob back to the tabs
+      v3sTabFocus = V3_TAB_VOLUME;
+      currentCmd = CMD_TABS;
+      break;
     case CMD_AUTOCAL:
       if(autoCalInfo().state != AUTOCAL_IDLE) autoCalCancel();   // also drops an unsaved result
       currentCmd = CMD_CALMENU;
@@ -901,17 +893,6 @@ bool v3sNumberInfo(uint16_t cmd, V3sNumber &n)
 
   switch(cmd)
   {
-    case CMD_VOLUME:
-      title = "Volume"; n.icon = VI_VOLUME;
-      if(isDigitalMode())
-      {
-        title = "Decoder level"; lo = 36; hi = 63;
-        now &= 0xFF;
-        if(old & 0x400) old &= 0xFF;
-        if(ft8IsSpeakerMuted()) n.note = "speaker muted";
-      }
-      else { hi = 63; if(muteOn(MUTE_MAIN)) n.note = "muted"; }
-      break;
     case CMD_SQUELCH:  title = "Squelch"; n.icon = VI_SQUELCH; hi = SQUELCH_MAX; n.note = "0 = off, short push clears"; break;
     case CMD_BRT:      title = "Brightness"; n.icon = VI_SUN; lo = BRT_MIN; hi = BRT_MAX; break;
     case CMD_SLEEP:    title = "Sleep"; n.icon = VI_MOON; hi = 255; n.unit = "s"; n.note = "0 = never sleep"; break;

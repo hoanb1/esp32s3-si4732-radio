@@ -227,6 +227,6 @@ void drawLayoutSmeter(const char *statusLine1, const char *statusLine2)
   }
 
 #if defined(BOARD_V3S)
-  if(currentCmd == CMD_TABS) v3sTabBar();
+  if(currentCmd == CMD_TABS || currentCmd == CMD_VOLUME) v3sTabBar();
 #endif
 }
