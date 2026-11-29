@@ -129,7 +129,7 @@ class GuardedWebServer : public AsyncWebServer
 
 //
 // The public address reaches this web server through a cloudflared tunnel on a LAN host, and there
-// is no login by default: pages that show or change Wi-Fi, login or firmware are for the LAN only
+// is no login by default: a remote visitor may only watch and listen, with what is listed below
 //
 #define TUNNEL_HOST IPAddress(192, 168, 3, 24)
 
@@ -140,12 +140,56 @@ bool webIsRemote(AsyncWebServerRequest *request)
          (request->client() && request->client()->remoteIP() == TUNNEL_HOST);
 }
 
-static bool webLanOnly(const String &url)
+// Everything a remote visitor may request; anything not listed gets 403. A row without an action is
+// a page or data that can only be read (GET); the others are the listening controls of /api/control
+#define REMOTE_CONTROL "/api/control"
+static const struct { const char *path; const char *action; } REMOTE_ALLOWED[] =
 {
-  // Each entry also covers everything below it
-  static const char *const paths[] = { "/api/ota", "/api/wifi", "/config", "/setconfig" };
-  for (const char *p : paths)
-    if (url == p || url.startsWith(String(p) + "/")) return true;
+  { "/", NULL },
+  { "/map.svg", NULL },
+  { "/ws", NULL },
+  { "/api/status", NULL },
+  { "/api/about", NULL },
+  { "/api/bookmarks", NULL },
+  { "/api/waterfall", NULL },
+  { "/api/ft8/traffic", NULL },
+  { "/api/audio.wav", NULL },
+  { REMOTE_CONTROL, "tune" },
+  { REMOTE_CONTROL, "freq" },
+  { REMOTE_CONTROL, "step" },
+  { REMOTE_CONTROL, "band" },
+  { REMOTE_CONTROL, "mode" },
+  { REMOTE_CONTROL, "dig_mode" },
+  { REMOTE_CONTROL, "bw" },
+  { REMOTE_CONTROL, "bw_set" },
+  { REMOTE_CONTROL, "agc" },
+  { REMOTE_CONTROL, "agc_set" },
+  { REMOTE_CONTROL, "avc" },
+  { REMOTE_CONTROL, "avc_set" },
+  { REMOTE_CONTROL, "softmute" },
+  { REMOTE_CONTROL, "squelch" },
+  { REMOTE_CONTROL, "volume" },
+  { REMOTE_CONTROL, "mute" },
+  { REMOTE_CONTROL, "view" },
+  { REMOTE_CONTROL, "seek" },
+  { REMOTE_CONTROL, "enc" },
+};
+
+// action: the "action" parameter of a /api/control request, "" for every other path
+static bool remoteAllowed(const String &path, const String &action)
+{
+  for (const auto &r : REMOTE_ALLOWED)
+    if (path == r.path && action == (r.action ? r.action : "")) return true;
+  return false;
+}
+
+static bool remoteRequestAllowed(AsyncWebServerRequest *request)
+{
+  if (request->url() != REMOTE_CONTROL)
+    return request->method() == HTTP_GET && remoteAllowed(request->url(), "");
+  for (size_t i = 0; i < request->params(); i++)
+    if (request->getParam(i)->name() == "action")
+      return remoteAllowed(request->url(), request->getParam(i)->value());
   return false;
 }
 
@@ -772,6 +816,7 @@ static bool wifiConnect()
 // so that only one task ever talks to the SI4732 over I2C
 //
 struct ControlRequest {
+  bool remote;   // came through the public address
   uint8_t count;
   String keys[6];
   String values[6];
@@ -791,6 +836,7 @@ static bool queueControlRequest(AsyncWebServerRequest *request)
   bool ok = next != controlTail;
   if (ok) {
     ControlRequest &cr = controlQueue[controlHead];
+    cr.remote = webIsRemote(request);
     cr.count = 0;
     for (size_t i = 0; i < request->params() && cr.count < 6; i++) {
       const AsyncWebParameter *p = request->getParam(i);
@@ -812,6 +858,8 @@ static void runControlAction(const ControlRequest &cr)
     return "";
   };
   String action = getParamStr("action");
+  // Checked again on what was queued (only the first parameters are kept)
+  if (cr.remote && !remoteAllowed(REMOTE_CONTROL, action)) return;
 
     // Any web control wakes a sleeping display; "enc" goes through the same handling as the knob
     if (sleepOn() && action != "enc") sleepOn(false);
@@ -1624,7 +1672,7 @@ static void webInit()
       return;
     }
     // An upload is received before this runs, so /api/ota also checks while receiving
-    if (webLanOnly(request->url()) && webIsRemote(request)) {
+    if (webIsRemote(request) && !remoteRequestAllowed(request)) {
       request->send(403, "application/json", "{\"ok\":false,\"error\":\"local network only\"}");
       return;
     }
