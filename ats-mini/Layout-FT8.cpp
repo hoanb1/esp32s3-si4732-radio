@@ -1857,7 +1857,7 @@ void ft8PrintDiag() {
   Serial.println("\r\n========== HARDWARE & SIGNAL DIAGNOSTICS ==========");
   Serial.printf("Si4732 Radio : %s %u kHz (BFO: %d Hz, Cal: %d Hz, BW: %s, PatchID: 0x%04X)\r\n",
                 bandModeDesc[currentMode], currentFrequency, currentBFO,
-                currentMode == USB ? getCurrentBand()->usbCal : getCurrentBand()->lsbCal,
+                ssbOffsetHz(),
                 getCurrentBandwidth()->desc, rx.getPatchId());
   Serial.printf("Si4732 Signal: RSSI = %u dBuV | SNR = %u dB | RF_AGC = %s | SSB_AVC = %d dB (Max) | Speaker_Vol = %u/63\r\n",
                 curRssi, curSnr, disableAgc ? "ATTN" : "ON(MaxSens)", isSSB() ? SsbAvcIdx : AmAvcIdx, volume);

@@ -3,6 +3,7 @@
 // =================================
 
 #include "Common.h"
+#include "SsbCal.h"
 #include "Si5351Ctl.h"
 #include <Wire.h>
 #include "Rotary.h"
@@ -244,6 +245,9 @@ void setup()
   // If loading bands fails, save default bands
   if(!prefsLoad(SAVE_BANDS|SAVE_VERIFY)) prefsSave(SAVE_BANDS);
 
+  // Once: fold the old per-band SSB calibration into the global USB/LSB offsets
+  prefsMigrateSsbCal();
+
   // Ensure optimal SI4732 SSB AGC=ON (0), AVC=84 dB (clean non-saturating FT8 gain), and SoftMute=0
   if(wifiModeIdx == NET_OFF || wifiModeIdx == NET_SYNC) wifiModeIdx = NET_AP_CONNECT;
   SsbSoftMuteIdx = 0;
@@ -412,19 +416,33 @@ void ssbPpmSave()
 }
 
 //
-// Program the SSB BFO: user BFO + per-band calibration + crystal ppm correction
+// Program the SSB BFO: user BFO + sideband offset + crystal ppm correction
 //
+int16_t usbOffsetHz = 0;
+int16_t lsbOffsetHz = 0;
+
+int ssbOffsetHz()
+{
+  return (currentMode == USB) ? usbOffsetHz : (currentMode == LSB) ? lsbOffsetHz : 0;
+}
+
 void applySSBBfo()
 {
-  const Band *band = getCurrentBand();
-  int cal = 0;
+  int bfo = currentBFO;
   if(currentMode == USB || currentMode == LSB)
   {
-    cal = (currentMode == USB) ? band->usbCal : band->lsbCal;
-    cal -= ppmCorrectionHz(currentFrequency) - rxTuneShiftKhz * 1000;
+    // Auto Cal measures the crystal error alone, so the offsets stay out while it runs
+    int offset = autoCalActive() ? 0 : ssbOffsetHz();
+    bfo = ssbBfoHz(currentBFO, offset, ppmCorrectionHz(currentFrequency), rxTuneShiftKhz);
   }
   // To move frequency forward, need to move the BFO backwards
-  rx.setSSBBfo(-(currentBFO + cal));
+  rx.setSSBBfo(-bfo);
+}
+
+void setSsbOffset(bool lsb, int hz)
+{
+  (lsb ? lsbOffsetHz : usbOffsetHz) = constrain(hz, -MAX_CAL, MAX_CAL);
+  if(isSSB()) applySSBBfo();
 }
 
 void useBand(const Band *band)

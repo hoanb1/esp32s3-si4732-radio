@@ -70,9 +70,10 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 * **Calibration** (ruler icon) - Submenu. Rotate to select, click to open or confirm, long press to go back one level (while sleep is on, a long press keeps its usual function).
   * **PPM** - Receiver crystal error in 0.1 ppm steps (-1500...1500, + = receiver tunes high). Applied to AM and SSB tuning, so the dial frequency used for FT8/FT4 and PSK Reporter spots is corrected; FM is not changed.
   * **Auto** - Sets **PPM** from a reference carrier. Choose 5, 10 or 15 MHz (time signal stations) or **Current** (the tuned AM or SSB frequency) and click. Click again to stop while it measures. When it finishes, choose **Save** or **Cancel**; the radio then returns to the previous frequency. It needs a clean carrier close to the dial frequency.
-  * **Band offset** - Fine-tuning: SSB calibration offset in Hz (-2000...2000, per mode/band). Shown only in LSB and USB.
+  * **USB offset** - Hz added to the BFO in USB on all bands (-2000...2000, 10 Hz steps, default 0).
+  * **LSB offset** - The same for LSB.
 
-  The web page has the same three controls in the **Calibration** card of the settings panel.
+  The web page has the same four controls in the **Calibration** card of the settings panel.
 * **RDS** - Radio Data System options: PS - radio station name, CT - time, RT - text, PTY - genre, ALL (EU/US) - everything. Note that the time can be transmitted either in UTC or in local timezone, as well as be completely bogus. The clock is synchronized only once, so you can pick the right time source (switch the receiver power off and on to resync it again).
 * **UTC Offset** - Affects the displayed time, whether it was received via RDS or NTP.
 * **FM Region** - FM de-emphasis time constant by region (50µs for EU/JP/AU and 70µs for the US).
@@ -220,8 +221,8 @@ Alternatively, open the following web terminal in Google Chrome: <https://www.se
 | <kbd>a</kbd> | AGC/Att Down        | Automatic Gain Control or Attenuator down                                                    |
 | <kbd>L</kbd> | Backlight Up        |                                                                                              |
 | <kbd>l</kbd> | Backlight Down      |                                                                                              |
-| <kbd>I</kbd> | Calibration Up      |                                                                                              |
-| <kbd>i</kbd> | Calibration Down    |                                                                                              |
+| <kbd>I</kbd> | SSB offset Up       | USB or LSB offset of the current mode, 10 Hz                                                 |
+| <kbd>i</kbd> | SSB offset Down     | USB or LSB offset of the current mode, 10 Hz                                                 |
 | <kbd>O</kbd><kbd>^</kbd> | Sleep On | Two characters, so that a stray serial byte does not blank the screen |
 | <kbd>o</kbd> | Sleep Off           |                                                                                              |
 | <kbd>t</kbd> | Toggle Log          | Toggle the receiver monitor (log) on and off                                                 |
@@ -243,7 +244,7 @@ The following comma separated information is sent out on the serial interface wh
 | 1        | APP_VERSION      | F/W version       | Example 201, F/W = v2.01            |
 | 2        | currentFrequency | Frequency         | FM = 10 kHz, AM/SSB = 1 kHz         |
 | 3        | currentBFO       | BFO               | SSB = Hz                            |
-| 4        | bandCal          | BFO               | SSB = Hz                            |
+| 4        | ssbOffset        | BFO               | USB/LSB offset, Hz                  |
 | 5        | bandName         | Band              | See the [bands table](#bands-table) |
 | 6        | currentMode      | Mode              | FM/LSB/USB/AM                       |
 | 7        | currentStepIdx   | Step              |                                     |

@@ -431,9 +431,8 @@ main{padding:6px;gap:6px}
     <div class="fr hidden" id="acBox"><span class="lb"></span><span id="acMsg" class="f1" role="status"></span>
       <button id="acSave" class="pri hidden" onclick="autoCalOp('save')">Save</button>
       <button id="acCancel" onclick="autoCalOp('cancel')">Cancel</button></div>
-    <div class="fr"><span class="lb">Band offset</span><b id="calVal" class="mono">0 Hz</b>
-      <button id="calSave" onclick="sendCtrl('save_cal')" title="Add the current BFO offset to this band's calibration (USB / LSB)">Save BFO</button>
-      <span class="note">Fine-tune · SSB, per band</span></div>
+    <div class="fr"><span class="lb" title="Added to the BFO in USB, all bands"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>USB offset</span><input type="number" id="usbOfs" step="10" min="-2000" max="2000" aria-label="USB offset in Hz"> Hz <button onclick="sendCtrl('cal_offset',{sb:'usb',val:$('usbOfs').value})">Set</button></div>
+    <div class="fr"><span class="lb" title="Added to the BFO in LSB, all bands"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>LSB offset</span><input type="number" id="lsbOfs" step="10" min="-2000" max="2000" aria-label="LSB offset in Hz"> Hz <button onclick="sendCtrl('cal_offset',{sb:'lsb',val:$('lsbOfs').value})">Set</button></div>
    </div>
 
    <div class="card">
@@ -904,9 +903,9 @@ function applyStatus(d) {
   T('bfoChip', d.bfo + ' Hz'); T('bfoVal', d.bfo + ' Hz');
   const ssb = d.mode_id === 1 || d.mode_id === 2;
   $('fineRow').classList.toggle('hidden', !ssb);
-  T('calChip', d.cal + ' Hz'); T('calVal', d.cal + ' Hz');
-  $('calSave').disabled = !ssb;
+  T('calChip', d.cal + ' Hz');
   if ($('rxPpm') !== document.activeElement) V('rxPpm', d.rx_ppm);
+  V('usbOfs', d.usb_offset); V('lsbOfs', d.lsb_offset);
   T('stepBtnTxt', d.step);
   renderBandwidthButtons(d.mode_id, d.bw_idx);
 

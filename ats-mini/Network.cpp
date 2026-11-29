@@ -1012,20 +1012,14 @@ static void runControlAction(const ControlRequest &cr)
         updateBFO(0, true);
         prefsRequestSave(SAVE_CUR_BAND);
       }
-    } else if (action == "save_cal") {
-      int16_t newCal = 0;
-      if (currentMode == USB) {
-        bands[bandIdx].usbCal += currentBFO;
-        newCal = bands[bandIdx].usbCal;
-      } else if (currentMode == LSB) {
-        bands[bandIdx].lsbCal += currentBFO;
-        newCal = bands[bandIdx].lsbCal;
+    } else if (action == "cal_offset") {
+      // sb=usb|lsb, val=Hz: global SSB offset
+      String sb = getParamStr("sb");
+      String val = getParamStr("val");
+      if ((sb == "usb" || sb == "lsb") && val.length()) {
+        setSsbOffset(sb == "lsb", val.toInt());
+        prefsRequestSave(SAVE_SETTINGS, true);
       }
-      currentBFO = 0;
-      updateBFO(0, true);
-      prefsRequestSave(SAVE_BANDS, true);
-      Serial.printf("[Web] Saved band calibration: %d Hz\r\n", (int)newCal);
-      return;
     } else if (action == "bw") {
       int d = getParamStr("val").toInt();
       doBandwidth(d ? d : 1);
@@ -1325,8 +1319,7 @@ static int buildStatusJson(char *json, size_t cap)
     snprintf(freqStr, sizeof(freqStr), "%.2f", fKhz);
   }
 
-  int16_t cal = (currentMode == USB) ? getCurrentBand()->usbCal :
-                ((currentMode == LSB) ? getCurrentBand()->lsbCal : 0);
+  int cal = ssbOffsetHz();
   bool isAp = (WiFi.status() != WL_CONNECTED);
   String ip = isAp ? WiFi.softAPIP().toString() : WiFi.localIP().toString();
   String ssid = isAp ? String(apSSID) : WiFi.SSID();
@@ -1363,7 +1356,7 @@ static int buildStatusJson(char *json, size_t cap)
   int len = snprintf(json, cap,
     "{\"freq_khz\":\"%s\",\"raw_freq\":%u,\"unit\":\"%s\",\"band\":\"%s\",\"band_id\":%d,"
     "\"band_min\":%u,\"band_max\":%u,"
-    "\"mode\":\"%s\",\"mode_id\":%u,\"dig_mode\":%u,\"bfo\":%d,\"cal\":%d,"
+    "\"mode\":\"%s\",\"mode_id\":%u,\"dig_mode\":%u,\"bfo\":%d,\"cal\":%d,\"usb_offset\":%d,\"lsb_offset\":%d,"
     "\"bw\":\"%s\",\"bw_idx\":%d,\"step\":\"%s\","
     "\"agc\":%d,\"att_db\":%d,\"avc\":%d,\"softmute\":%d,\"squelch\":%u,"
     "\"rssi\":%u,\"snr\":%u,\"s_level\":%d,\"stereo\":%s,"
@@ -1376,7 +1369,7 @@ static int buildStatusJson(char *json, size_t cap)
     "\"adc_slot\":%lu,\"adc_slot_raw\":%lu,\"adc_slot_tail\":%u,\"dig_want\":%s,\"dig_run\":%s,\"dig_frames\":%lu,\"dig_peak\":%d,\"adc_samples\":%lu,\"adc_bad\":%lu,\"adc_spikes\":%lu,\"adc_raw\":[%d,%d,%d],\"tx\":%s,\"adc_pin\":%d,\"dig_ok\":%s,\"wa_pause\":%s,\"sleep\":%s}",
     freqStr, (unsigned int)currentFrequency, unit, getCurrentBand()->bandName, bandIdx,
     (unsigned int)getCurrentBand()->minimumFreq, (unsigned int)getCurrentBand()->maximumFreq,
-    ft8GetDisplayModeDesc(), (unsigned int)currentMode, (unsigned int)ft8GetDigitalMode(), (int)currentBFO, (int)cal,
+    ft8GetDisplayModeDesc(), (unsigned int)currentMode, (unsigned int)ft8GetDigitalMode(), (int)currentBFO, cal, (int)usbOffsetHz, (int)lsbOffsetHz,
     getCurrentBandwidth()->desc, (int)bands[bandIdx].bandwidthIdx, getCurrentStep()->desc,
     (int)agcIdx, (int)agcNdx, (int)curAvc, (int)curSm, (unsigned int)currentSquelch,
     rssi, snr, getStrength(rssi), isStereo ? "true" : "false",
@@ -1540,7 +1533,7 @@ static void wsTick()
   // Status JSON and new waterfall rows, every 500 ms
   if (now - lastStatusMs >= 500) {
     lastStatusMs = now;
-    static char json[1344];
+    static char json[1408];
     int len = buildStatusJson(json, sizeof(json));
     // The status frame doubles as the page's heartbeat: a page that misses it falls back to HTTP polling,
     // which costs far more heap than the frame. So it gets a much lower reserve than the waterfall, and a
@@ -1698,7 +1691,7 @@ static void webInit()
   });
 
   server.on("/api/status", HTTP_GET, [] (AsyncWebServerRequest *request) {
-    static char json[1344];
+    static char json[1408];
     int len = buildStatusJson(json, sizeof(json));
     AsyncWebServerResponse *response = new FlashResponse(200, "application/json", (const uint8_t *)json, (size_t)len);
     response->addHeader("Cache-Control", "no-store");

@@ -15,7 +15,8 @@ Source: <https://github.com/hoanb1/esp32s3-si4732-radio>
 - Callsign, grid locator, antenna text and PSK Reporter upload (off by default) can be set on the device (Settings menu) and on the web page.
 - Receiver crystal error (**PPM**) can be set on the device (it was web and serial only).
 - **Auto** calibration: sets the PPM value from a reference carrier at 5, 10 or 15 MHz or the current frequency, on the device and on the web page.
-- One **Calibration** entry (LCD submenu and web card) holds PPM, Auto and the per-band SSB offset.
+- One **Calibration** entry (LCD submenu and web card) holds PPM, Auto, USB offset and LSB offset.
+- The per-band SSB calibration is replaced by one USB and one LSB offset for all bands. On first start they are set to the average of the non-zero per-band values. The web action `save_cal` is replaced by `cal_offset`.
 - Local time with a configurable time zone, and the clock and IP address on the LCD.
 - Per-digit tuning on the web page: arrows, mouse wheel or arrow keys step each digit of the frequency. It replaces the row of kHz and MHz step buttons; only the SSB fine-tune buttons remain.
 - Firmware update over Wi-Fi on the V3S: the **Firmware** card of the web page, with a progress bar and automatic roll back to the previous version if the new one does not stay up. **The first V3S install of this version must be done over USB with `ats-mini.ino.merged.bin`** (new partition table; this resets the settings); later updates can go over Wi-Fi ([instructions](https://github.com/hoanb1/esp32s3-si4732-radio/blob/main/docs/source/flash.md#updating-over-wi-fi-v3s)). The classic build has no updates over Wi-Fi.

@@ -29,22 +29,22 @@ int bandIdx = 0;
 // Do not forget to update the bands table in the manual.md
 Band bands[] =
 {
-  {"VHF",  FM_BAND_TYPE, FM,   6400, 10800, 10390, 2, 0, 0, 0},
+  {"VHF",  FM_BAND_TYPE, FM,   6400, 10800, 10390, 2, 0},
   // All band. LW, MW and SW (from 150kHz to 30MHz)
-  {"ALL",  SW_BAND_TYPE, AM,    150, 30000, 15000, 1, 4, 0, 0},
-  {"11M",  SW_BAND_TYPE, AM,  25600, 26100, 25850, 1, 4, 0, 0},
-  {"13M",  SW_BAND_TYPE, AM,  21500, 21900, 21650, 1, 4, 0, 0},
-  {"15M",  SW_BAND_TYPE, AM,  18900, 19100, 18950, 1, 4, 0, 0},
-  {"16M",  SW_BAND_TYPE, AM,  17400, 18100, 17650, 1, 4, 0, 0},
-  {"19M",  SW_BAND_TYPE, AM,  15100, 15900, 15450, 1, 4, 0, 0},
-  {"22M",  SW_BAND_TYPE, AM,  13500, 13900, 13650, 1, 4, 0, 0},
-  {"25M",  SW_BAND_TYPE, AM,  11000, 13000, 11850, 1, 4, 0, 0},
-  {"31M",  SW_BAND_TYPE, AM,   9000, 11000,  9650, 1, 4, 0, 0},
-  {"41M",  SW_BAND_TYPE, AM,   7000,  9000,  7300, 1, 4, 0, 0},
-  {"49M",  SW_BAND_TYPE, AM,   5000,  7000,  6000, 1, 4, 0, 0},
-  {"60M",  SW_BAND_TYPE, AM,   4000,  5100,  4950, 1, 4, 0, 0},
-  {"75M",  SW_BAND_TYPE, AM,   3500,  4000,  3950, 1, 4, 0, 0},
-  {"90M",  SW_BAND_TYPE, AM,   3000,  3500,  3300, 1, 4, 0, 0},
+  {"ALL",  SW_BAND_TYPE, AM,    150, 30000, 15000, 1, 4},
+  {"11M",  SW_BAND_TYPE, AM,  25600, 26100, 25850, 1, 4},
+  {"13M",  SW_BAND_TYPE, AM,  21500, 21900, 21650, 1, 4},
+  {"15M",  SW_BAND_TYPE, AM,  18900, 19100, 18950, 1, 4},
+  {"16M",  SW_BAND_TYPE, AM,  17400, 18100, 17650, 1, 4},
+  {"19M",  SW_BAND_TYPE, AM,  15100, 15900, 15450, 1, 4},
+  {"22M",  SW_BAND_TYPE, AM,  13500, 13900, 13650, 1, 4},
+  {"25M",  SW_BAND_TYPE, AM,  11000, 13000, 11850, 1, 4},
+  {"31M",  SW_BAND_TYPE, AM,   9000, 11000,  9650, 1, 4},
+  {"41M",  SW_BAND_TYPE, AM,   7000,  9000,  7300, 1, 4},
+  {"49M",  SW_BAND_TYPE, AM,   5000,  7000,  6000, 1, 4},
+  {"60M",  SW_BAND_TYPE, AM,   4000,  5100,  4950, 1, 4},
+  {"75M",  SW_BAND_TYPE, AM,   3500,  4000,  3950, 1, 4},
+  {"90M",  SW_BAND_TYPE, AM,   3000,  3500,  3300, 1, 4},
 //  {"25M",  SW_BAND_TYPE, AM,  11600, 12100, 11850, 1, 4, 0},
 //  {"31M",  SW_BAND_TYPE, AM,   9400,  9900,  9650, 1, 4, 0},
 //  {"41M",  SW_BAND_TYPE, AM,   7200,  7500,  7300, 1, 4, 0},
@@ -52,21 +52,21 @@ Band bands[] =
 //  {"60M",  SW_BAND_TYPE, AM,   4700,  5100,  4950, 1, 4, 0},
 //  {"75M",  SW_BAND_TYPE, AM,   3900,  4000,  3950, 1, 4, 0},
 //  {"90M",  SW_BAND_TYPE, AM,   3200,  3400,  3300, 1, 4, 0},
-  {"MW3",  MW_BAND_TYPE, AM,   1700,  3500,  2500, 1, 4, 0, 0},
-  {"MW2",  MW_BAND_TYPE, AM,    495,  1701,   783, 2, 4, 0, 0},
-  {"MW1",  MW_BAND_TYPE, AM,    150,  1800,   810, 3, 4, 0, 0},
-  {"160M", MW_BAND_TYPE, USB,  1800,  2000,  1840, 5, 5, 0, 0},
-  {"80M",  SW_BAND_TYPE, USB,  3500,  4000,  3573, 5, 5, 0, 0},
-  {"40M",  SW_BAND_TYPE, USB,  7000,  7300,  7074, 5, 5, 0, 0},
-  {"30M",  SW_BAND_TYPE, USB, 10000, 10200, 10136, 5, 5, 0, 0},
-  {"20M",  SW_BAND_TYPE, USB, 14000, 14400, 14074, 5, 5, 0, 0},
-  {"17M",  SW_BAND_TYPE, USB, 18000, 18200, 18100, 5, 5, 0, 0},
-  {"15M",  SW_BAND_TYPE, USB, 21000, 21500, 21074, 5, 5, 0, 0},
-  {"12M",  SW_BAND_TYPE, USB, 24800, 25000, 24915, 5, 5, 0, 0},
-  {"10M",  SW_BAND_TYPE, USB, 28000, 29700, 28074, 5, 5, 0, 0},
+  {"MW3",  MW_BAND_TYPE, AM,   1700,  3500,  2500, 1, 4},
+  {"MW2",  MW_BAND_TYPE, AM,    495,  1701,   783, 2, 4},
+  {"MW1",  MW_BAND_TYPE, AM,    150,  1800,   810, 3, 4},
+  {"160M", MW_BAND_TYPE, USB,  1800,  2000,  1840, 5, 5},
+  {"80M",  SW_BAND_TYPE, USB,  3500,  4000,  3573, 5, 5},
+  {"40M",  SW_BAND_TYPE, USB,  7000,  7300,  7074, 5, 5},
+  {"30M",  SW_BAND_TYPE, USB, 10000, 10200, 10136, 5, 5},
+  {"20M",  SW_BAND_TYPE, USB, 14000, 14400, 14074, 5, 5},
+  {"17M",  SW_BAND_TYPE, USB, 18000, 18200, 18100, 5, 5},
+  {"15M",  SW_BAND_TYPE, USB, 21000, 21500, 21074, 5, 5},
+  {"12M",  SW_BAND_TYPE, USB, 24800, 25000, 24915, 5, 5},
+  {"10M",  SW_BAND_TYPE, USB, 28000, 29700, 28074, 5, 5},
   // https://www.hfunderground.com/wiki/CB
   // Also see MIN_CB_FREQUENCY and MAX_CB_FREQUENCY
-  {"CB",   SW_BAND_TYPE, AM,  25000, 28000, 27135, 0, 4, 0, 0},
+  {"CB",   SW_BAND_TYPE, AM,  25000, 28000, 27135, 0, 4},
 };
 
 int getTotalBands() { return(ITEM_COUNT(bands)); }
@@ -194,13 +194,12 @@ static bool settingsAvailable(int idx)
 
 #define CAL_PPM     0
 #define CAL_AUTO    1
-#define CAL_OFFSET  2   // per-band SSB fine-tune
+#define CAL_USB     2
+#define CAL_LSB     3
 
 static int8_t calIdx = CAL_PPM;
 
-static const char *calItems[] = { "PPM", "Auto", "Band offset" };
-
-static bool calAvailable(int idx) { return(idx != CAL_OFFSET || isSSB()); }
+static const char *calItems[] = { "PPM", "Auto", "USB offset", "LSB offset" };
 
 // For lists with nothing to hide, such as bands: changeBand() adjusts the mode
 static bool allAvailable(int idx) { return(true); }
@@ -664,17 +663,17 @@ void doFmRegion(int16_t enc)
   rx.setFMDeEmphasis(fmRegions[FmRegionIdx].value);
 }
 
+// Global SSB offset picked in the Calibration submenu, applied while turning
+static void doCalOffset(int16_t enc)
+{
+  bool lsb = calIdx == CAL_LSB;
+  setSsbOffset(lsb, (lsb ? lsbOffsetHz : usbOffsetHz) + 10*enc);
+}
+
+// Remote 'I'/'i' keys: the offset of the current sideband
 void doCal(int16_t enc)
 {
-  if (currentMode == USB)
-    bands[bandIdx].usbCal = clamp_range(bands[bandIdx].usbCal, 10*enc, -MAX_CAL, MAX_CAL);
-  else if (currentMode == LSB)
-    bands[bandIdx].lsbCal = clamp_range(bands[bandIdx].lsbCal, 10*enc, -MAX_CAL, MAX_CAL);
-  // else: no calibration change for other modes
-
-  // If in SSB mode set the SI4732/5 BFO value
-  // This adjusts the BFO while in the calibration menu
-  if(isSSB()) updateBFO(currentBFO, true);
+  if(isSSB()) setSsbOffset(currentMode == LSB, ssbOffsetHz() + 10*enc);
 }
 
 // Crystal correction in 0.1 ppm steps, applied while turning; loop() saves it after leaving the menu
@@ -1070,11 +1069,12 @@ static void doSettings(int16_t enc)
 
 static void clickCalibration()
 {
-  switch(stepAvailable(calIdx, 0, ITEM_COUNT(calItems), calAvailable))
+  switch(calIdx)
   {
     case CAL_PPM:    currentCmd = CMD_PPM; break;
     case CAL_AUTO:   currentCmd = CMD_AUTOCAL; autoCalMenuOpen(); break;
-    case CAL_OFFSET: currentCmd = CMD_CAL; break;
+    case CAL_USB:
+    case CAL_LSB:    currentCmd = CMD_CAL; break;
   }
 }
 
@@ -1144,8 +1144,8 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_FM_REGION: doFmRegion(scrollDirection * enc);break;
     case CMD_SETTINGS:  doSettings(scrollDirection * enc);break;
     case CMD_BRT:       doBrt(enca);break;
-    case CMD_CALMENU:   calIdx = stepAvailable(calIdx, scrollDirection * enc, ITEM_COUNT(calItems), calAvailable);break;
-    case CMD_CAL:       doCal(enca);break;
+    case CMD_CALMENU:   calIdx = stepAvailable(calIdx, scrollDirection * enc, ITEM_COUNT(calItems), allAvailable);break;
+    case CMD_CAL:       doCalOffset(enca);break;
     case CMD_PPM:       doPpm(enca);break;
     case CMD_AUTOCAL:   autoCalMenuRotate(scrollDirection * enc);break;
     case CMD_THEME:     doTheme(scrollDirection * enc);break;
@@ -1680,16 +1680,14 @@ static void drawSoftMuteMaxAtt(int x, int y, int sx)
 static void drawCalMenu(int x, int y, int sx)
 {
   drawCommon(settings[MENU_CALIBRATION], x, y, sx);
-  int idx = stepAvailable(calIdx, 0, ITEM_COUNT(calItems), calAvailable);
-  drawZoomedMenu(calItems[idx]);
+  drawZoomedMenu(calItems[calIdx]);
   spr.setTextDatum(MC_DATUM);
 
-  for(int i=0, row=0 ; i<ITEM_COUNT(calItems) ; i++)
+  for(int i=0 ; i<ITEM_COUNT(calItems) ; i++)
   {
-    if(!calAvailable(i)) continue;
-    int cy = 44+y+(row++)*22;
-    if(i == idx) spr.fillRoundRect(6+x, cy-9, 66+sx, 18, 2, TH.menu_hl_bg);
-    spr.setTextColor(i == idx ? TH.menu_hl_text : TH.menu_item);
+    int cy = 36+y+i*20;
+    if(i == calIdx) spr.fillRoundRect(6+x, cy-9, 66+sx, 18, 2, TH.menu_hl_bg);
+    spr.setTextColor(i == calIdx ? TH.menu_hl_text : TH.menu_item);
     spr.drawString(calItems[i], 40+x+(sx/2), cy, 2);
   }
 }
@@ -1757,24 +1755,16 @@ static void drawAutoCal(int x, int y, int sx)
 
 static void drawCal(int x, int y, int sx)
 {
-  drawCommon("Fine-tune", x, y, sx);
-  drawZoomedMenu("Band offset");
+  bool lsb = calIdx == CAL_LSB;
+  drawCommon(calItems[calIdx], x, y, sx);
+  drawZoomedMenu(calItems[calIdx]);
   spr.setTextDatum(MC_DATUM);
 
+  char value[12];
+  snprintf(value, sizeof(value), "%+d", lsb ? lsbOffsetHz : usbOffsetHz);
   spr.setTextColor(TH.menu_param);
-  if (currentMode == USB)
-  {
-    spr.drawString("USB", 40+x+(sx/2), 35+y, 2);
-    spr.drawNumber(getCurrentBand()->usbCal, 40+x+(sx/2), 65+y, 4);
-  }
-  else if (currentMode == LSB)
-  {
-    spr.drawString("LSB", 40+x+(sx/2), 35+y, 2);
-    spr.drawNumber(getCurrentBand()->lsbCal, 40+x+(sx/2), 65+y, 4);
-  }
-  else
-    spr.drawNumber(0, 40+x+(sx/2), 65+y, 4);  // Display zero or nothing for other modes
-
+  spr.drawString(lsb ? "LSB" : "USB", 40+x+(sx/2), 35+y, 2);
+  spr.drawString(value, 40+x+(sx/2), 65+y, 4);
   spr.drawString("Hz", 40+x+(sx/2), 95+y, 4);
 }
 

@@ -22,6 +22,7 @@ bool diskInit(bool force = false);
 
 void prefsRequestSave(uint32_t what, bool now = false);
 void prefsSave(uint32_t items = SAVE_ALL);
+void prefsMigrateSsbCal();
 bool prefsLoad(uint32_t items = SAVE_ALL);
 void prefsSaveBand(uint8_t idx, bool openPrefs = true);
 bool prefsLoadBand(uint8_t idx, bool openPrefs = true);

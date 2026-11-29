@@ -51,9 +51,9 @@
 #define ITEM_COUNT(array) (sizeof(array) / sizeof((array)[0]))
 #define LAST_ITEM(array)  (ITEM_COUNT(array) - 1)
 
-// BFO and Calibration limits (MAX_BFO + MAX_CAL <= 16000)
+// BFO and SSB offset limits (MAX_BFO + MAX_CAL <= 16000)
 #define MAX_BFO       14000  // Maximum range for currentBFO = +/- MAX_BFO
-#define MAX_CAL       2000   // Maximum range for currentCAL = +/- MAX_CAL
+#define MAX_CAL       2000   // Maximum range for the USB/LSB offsets = +/- MAX_CAL
 
 // Network connection modes
 #define NET_OFF        0 // Do not connect to the network
@@ -75,8 +75,6 @@ typedef struct
   uint16_t currentFreq;   // Default frequency or current frequency
   int8_t currentStepIdx;  // Default frequency step
   int8_t bandwidthIdx;    // Index of the table bandwidthFM, bandwidthAM or bandwidthSSB;
-  int16_t usbCal;         // USB calibration value
-  int16_t lsbCal;         // LSB calibration value
 } Band;
 
 typedef struct __attribute__((packed))
@@ -192,6 +190,10 @@ bool ntpIsAvailable();
 extern int16_t ssbPpmCal10;
 extern bool ssbPpmDirty;
 void applySSBBfo();
+extern int16_t usbOffsetHz;  // Added to the BFO in USB
+extern int16_t lsbOffsetHz;  // Added to the BFO in LSB
+int ssbOffsetHz();           // Offset of the current sideband, 0 outside SSB
+void setSsbOffset(bool lsb, int hz);
 void rxSetFrequency(uint16_t khz);
 uint16_t rxGetFrequency();
 void ssbPpmLoad();

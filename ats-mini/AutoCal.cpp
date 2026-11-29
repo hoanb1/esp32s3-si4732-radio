@@ -90,13 +90,13 @@ static void restoreRadio()
     // The user retuned during the measurement: keep that, only return what was borrowed
     if(bandIdx == CAL_BAND)
     {
-      bands[CAL_BAND].usbCal = savedBand.usbCal;
       bands[CAL_BAND].bandwidthIdx = savedBand.bandwidthIdx;
-      if(isSSB()) applySSBBfo();
       setBandwidth();
     }
     else
       bands[CAL_BAND] = savedBand;
+    // The offset was left out during the measurement
+    if(isSSB()) applySSBBfo();
     ft8ApplyAudio();
   }
   if(muteOn(MUTE_MAIN) || muteOn(MUTE_SQUELCH))
@@ -152,7 +152,6 @@ void autoCalStart(uint16_t ref, bool lcd)
   state = AUTOCAL_RUNNING;
   bands[CAL_BAND].bandMode = USB;
   bands[CAL_BAND].currentFreq = refKhz - 1;
-  bands[CAL_BAND].usbCal = 0;
   bands[CAL_BAND].bandwidthIdx = CAL_BW_IDX;
   selectBand(CAL_BAND, false);
   tunedFreq = currentFrequency;

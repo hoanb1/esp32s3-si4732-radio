@@ -1,4 +1,5 @@
 #include "Common.h"
+#include "SsbCal.h"
 #include "Storage.h"
 #include "Themes.h"
 #include "Menu.h"
@@ -107,8 +108,8 @@ struct SavedBand
   uint16_t currentFreq;   // Current frequency
   int8_t currentStepIdx;  // Current frequency step
   int8_t bandwidthIdx;    // Index of the table bandwidthFM, bandwidthAM or bandwidthSSB;
-  int16_t usbCal;         // USB calibration value
-  int16_t lsbCal;         // LSB calibration value
+  int16_t usbCal;         // Per-band calibration of 2.33 and older: kept as stored,
+  int16_t lsbCal;         // only read once by prefsMigrateSsbCal()
 };
 
 void prefsSaveBand(uint8_t idx, bool openPrefs)
@@ -121,12 +122,13 @@ void prefsSaveBand(uint8_t idx, bool openPrefs)
 
   // Compose preference name and value
   sprintf(name, "Band-%d", idx);
+  // Carry the old calibration fields over unchanged
+  if(!prefs.isKey(name) || prefs.getBytes(name, &value, sizeof(value)) != sizeof(value))
+    value.usbCal = value.lsbCal = 0;
   value.currentFreq    = bands[idx].currentFreq;     // Frequency
   value.bandMode       = bands[idx].bandMode;        // Modulation
   value.currentStepIdx = bands[idx].currentStepIdx;  // Step
   value.bandwidthIdx   = bands[idx].bandwidthIdx;    // Bandwidth
-  value.usbCal         = bands[idx].usbCal;          // USB Calibration
-  value.lsbCal         = bands[idx].lsbCal;          // LSB Calibration
 
   // Write a preference
   prefs.putBytes(name, &value, sizeof(value));
@@ -154,8 +156,6 @@ bool prefsLoadBand(uint8_t idx, bool openPrefs)
     bands[idx].bandMode       = value.bandMode;       // Modulation
     bands[idx].currentStepIdx = value.currentStepIdx; // Step
     bands[idx].bandwidthIdx   = value.bandwidthIdx;   // Bandwidth
-    bands[idx].usbCal         = value.usbCal;         // USB Calibration
-    bands[idx].lsbCal         = value.lsbCal;         // LSB Calibration
   }
 
   // Done with band preferences
@@ -163,6 +163,44 @@ bool prefsLoadBand(uint8_t idx, bool openPrefs)
 
   // Done
   return(result);
+}
+
+//
+// Set the global USB/LSB offsets to the average of the non-zero per-band values stored by older
+// firmware. Runs once; the "SsbCalMig" key marks it done.
+//
+void prefsMigrateSsbCal()
+{
+  prefs.begin("settings", true, STORAGE_PARTITION);
+  bool done = prefs.isKey("SsbCalMig");
+  prefs.end();
+  if(done) return;
+
+  SsbCalAverage usb, lsb;
+  prefs.begin("bands", true, STORAGE_PARTITION);
+  if(prefs.getUChar("Version", 0) == VER_BANDS)
+  {
+    for(int i=0 ; i<getTotalBands() ; i++)
+    {
+      SavedBand value;
+      char name[32];
+      sprintf(name, "Band-%d", i);
+      if(prefs.getBytes(name, &value, sizeof(value)) != sizeof(value)) continue;
+      usb.add(value.usbCal);
+      lsb.add(value.lsbCal);
+    }
+  }
+  prefs.end();
+
+  usbOffsetHz = constrain(usb.value(), -MAX_CAL, MAX_CAL);
+  lsbOffsetHz = constrain(lsb.value(), -MAX_CAL, MAX_CAL);
+
+  prefs.begin("settings", false, STORAGE_PARTITION);
+  prefs.putShort("UsbOfs", usbOffsetHz);
+  prefs.putShort("LsbOfs", lsbOffsetHz);
+  prefs.putBool("SsbCalMig", true);
+  prefs.end();
+  Serial.printf("[Prefs] SSB offsets migrated: USB %d Hz, LSB %d Hz\r\n", usbOffsetHz, lsbOffsetHz);
 }
 
 void prefsSaveMemory(uint8_t idx, bool openPrefs)
@@ -235,6 +273,8 @@ void prefsSave(uint32_t items)
     prefs.putUChar("Squelch",     currentSquelch); // Squelch
     prefs.putUChar("FmRegion",    FmRegionIdx);    // FM region
     prefs.putUChar("UILayout",    uiLayoutIdx);    // UI Layout
+    prefs.putShort("UsbOfs",      usbOffsetHz);    // USB offset, Hz
+    prefs.putShort("LsbOfs",      lsbOffsetHz);    // LSB offset, Hz
 
     // Done with global settings
     prefs.end();
@@ -314,6 +354,8 @@ bool prefsLoad(uint32_t items)
     currentSquelch = prefs.getUChar("Squelch", currentSquelch); // Squelch
     FmRegionIdx    = prefs.getUChar("FmRegion", FmRegionIdx);   // FM region
     uiLayoutIdx    = prefs.getUChar("UILayout", uiLayoutIdx);   // UI Layout
+    usbOffsetHz    = prefs.getShort("UsbOfs", usbOffsetHz);     // USB offset, Hz
+    lsbOffsetHz    = prefs.getShort("LsbOfs", lsbOffsetHz);     // LSB offset, Hz
 
     // Done with global settings
     prefs.end();

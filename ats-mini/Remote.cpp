@@ -283,8 +283,7 @@ void remotePrintStatus()
                 VER_APP,
                 currentFrequency,
                 currentBFO,
-                ((currentMode == USB) ? getCurrentBand()->usbCal :
-                 (currentMode == LSB) ? getCurrentBand()->lsbCal : 0),
+                ssbOffsetHz(),
                 getCurrentBand()->bandName,
                 bandModeDesc[currentMode],
                 getCurrentStep()->desc,
