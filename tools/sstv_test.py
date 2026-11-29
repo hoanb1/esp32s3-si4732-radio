@@ -17,12 +17,20 @@ CASES = [
     ("r36-noisy", "r36", "Robot36", ["--ppm", "400", "--offset", "40", "--snr", "15"], 13),
     ("m1-noisy", "m1", "Martin M1", ["--ppm", "-300", "--snr", "10"], 12),
     ("s1-weak", "s1", "Scottie S1", ["--snr", "7"], 15),
+    ("m1-high", "m1", "Martin M1", ["--offset", "200", "--snr", "15"], 14),     # Off tune, with header
+    ("s1-low", "s1", "Scottie S1", ["--offset", "-300"], 15),
+    ("r36-high", "r36", "Robot36", ["--offset", "300", "--snr", "15"], 12),
 ]
 # Tuned in mid-picture (no header): name, mode, expected mode name, generator options, seconds cut off, PSNR floor
 JOINED = [
     ("m1-mid", "m1", "Martin M1", ["--ppm", "300", "--offset", "60", "--snr", "15"], 30, 12),
     ("s1-mid", "s1", "Scottie S1", ["--offset", "-70"], 40, 15),
     ("r36-mid", "r36", "Robot36", ["--snr", "15"], 10, 12),
+    ("m1-mid-high", "m1", "Martin M1", ["--offset", "200", "--snr", "15"], 30, 11),
+    ("s1-mid-high", "s1", "Scottie S1", ["--offset", "300", "--snr", "15"], 40, 12),
+    ("r36-mid-high", "r36", "Robot36", ["--offset", "200", "--snr", "15"], 10, 11),
+    ("s1-mid-low", "s1", "Scottie S1", ["--offset", "-250", "--snr", "15"], 40, 12),
+    ("r36-mid-low", "r36", "Robot36", ["--offset", "-150", "--snr", "15"], 10, 11),
 ]
 # Fades: name, mode, expected mode name, generator options, seconds cut off, (from, to) seconds replaced by noise,
 # PSNR floor. The picture must stay one picture and reach the same length
@@ -73,15 +81,19 @@ def main():
         if m:
             run("ffmpeg", "-v", "error", "-y", "-i", os.path.join(out, name + "-1.ppm"), os.path.join(out, name + ".png"))
         os.remove(wav)
-    # Two minutes of noise must not start a picture
-    noise = os.path.join(out, "noise.wav")
-    run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", "anoisesrc=r=6000:d=120:a=0.3:seed=1",
-        "-ac", "1", "-c:a", "pcm_s16le", noise)
-    r = subprocess.run([exe, noise, os.path.join(out, "noise")], capture_output=True, text=True, timeout=120)
-    ok = "headers=0 images=0" in r.stdout
-    failed += not ok
-    print("%-4s %-10s %s" % ("ok" if ok else "FAIL", "noise", r.stdout.strip().replace("\n", " | ")))
-    total = len(cases) + 1
+    # Noise must not start a picture: white, and band limited like receiver audio
+    noises = [("noise", "anoisesrc=r=6000:d=600:a=0.3:seed=1", "anull"),
+              ("noise-band", "anoisesrc=r=6000:d=600:a=0.3:seed=2", "highpass=f=300,lowpass=f=2700")]
+    for name, source, filt in noises:
+        noise = os.path.join(out, name + ".wav")
+        run("ffmpeg", "-v", "error", "-y", "-f", "lavfi", "-i", source, "-af", filt,
+            "-ac", "1", "-c:a", "pcm_s16le", noise)
+        r = subprocess.run([exe, noise, os.path.join(out, name)], capture_output=True, text=True, timeout=120)
+        ok = "headers=0 images=0" in r.stdout
+        failed += not ok
+        print("%-4s %-10s %s" % ("ok" if ok else "FAIL", name, r.stdout.strip().replace("\n", " | ")))
+        os.remove(noise)
+    total = len(cases) + len(noises)
     print("%d of %d passed, output in %s" % (total - failed, total, out))
     sys.exit(1 if failed else 0)
 

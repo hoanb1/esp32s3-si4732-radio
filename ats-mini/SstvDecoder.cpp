@@ -1,5 +1,6 @@
 #include "SstvDecoder.h"
 
+#include <algorithm>
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
@@ -17,7 +18,8 @@ static const float CENTER_HZ = 1700.0f;       // 1700/6000 = 17/60: the oscillat
 static const float SPM = SAMPLE_RATE / 1000.0f; // Samples per millisecond
 static const int PRE_SAMPLES = 360;           // History kept before the end of the header
 static const int SYNC_SEARCH_STEP = 12;       // Header search every 2 ms
-static const float SYNC_BELOW_HZ = 1360.0f;   // Smoothed frequency of a sync pulse (offset up to about 150 Hz)
+static const float MAX_OFFSET_HZ = 350.0f;    // Largest tuning offset accepted from a VIS leader
+static const float SYNC_SPREAD_HZ = 80.0f;    // Pulses of one train have about the same frequency
 static const int SYNC_HISTORY = 2000;         // Samples kept before a first sync found without a header (Scottie: 278 ms)
 static const float LOST_SYNC_MS = 15000.0f;   // Long gap: this long without a line sync ends the picture
 
@@ -26,6 +28,17 @@ static const ModeInfo MODES[MODE_COUNT] = {
   { "Martin M1",  44,  320, 256, 446.446f, 4.862f, 0.0f,   445.9f },
   { "Scottie S1", 60,  320, 256, 428.22f,  9.0f,   288.48f, 148.74f },
   { "Robot36",    8,   320, 240, 150.0f,   9.0f,   0.0f,   150.0f },
+};
+
+// Line sync detectors, one per range of tuning offsets: a pulse is a run of the smoothed frequency below
+// "below", a train of them counts if its sync frequency gives an offset inside the range. Off tune the same
+// threshold cannot work: at +200 Hz the sync is at 1400 Hz, at -300 Hz black is at 1200 Hz. Black pixels
+// pass the high threshold of a signal that is on tune, so that detector asks for two more lines and the
+// middle one gets there first. The middle range comes first for the same reason
+static const struct { float below, minOff, maxOff; int extra; } SYNC_RANGES[] = {
+  { 1360.0f, -150.0f, 125.0f, 0 },
+  { 1170.0f, -330.0f, -80.0f, 0 },
+  { 1560.0f,   80.0f, 340.0f, 2 },
 };
 
 const ModeInfo &modeInfo(Mode mode) { return MODES[mode < MODE_COUNT ? mode : MODE_NONE]; }
@@ -64,9 +77,8 @@ void Decoder::reset()
   dcValid = false;
   count = 0;
   candMode = MODE_NONE;
-  nPulses = 0;
+  memset(trains, 0, sizeof(trains));
   smoothSum = 0;
-  lowStart = lowEnd = 0;
   for (int i = 0; i < SMOOTH; i++) { smooth[i] = 1900; smoothSum += 1900; }
   rx = false;
   curMode = MODE_NONE;
@@ -101,8 +113,8 @@ int16_t Decoder::demod(int16_t x)
   prevI = i;
   prevQ = q;
   float f = CENTER_HZ + atan2f(im, re) * (SAMPLE_RATE / (2.0f * PI_F));
-  if (f < 1000.0f) f = 1000.0f;
-  if (f > 2500.0f) f = 2500.0f;
+  if (f < 800.0f) f = 800.0f;
+  if (f > 2700.0f) f = 2700.0f;
   return (int16_t)lroundf(f);
 }
 
@@ -147,9 +159,10 @@ void Decoder::searchHeader()
   };
 
   float stop = cell(9);
-  if (stop < 1050.0f || stop > 1350.0f) return;
+  const float lowest = 1190.0f - MAX_OFFSET_HZ, highest = 1210.0f + MAX_OFFSET_HZ;
+  if (stop < lowest || stop > highest) return;
   float start = cell(0);
-  if (start < 1050.0f || start > 1350.0f) return;
+  if (start < lowest || start > highest) return;
 
   // Leader: 200 ms before the start bit
   const int lead = 1200;
@@ -157,7 +170,7 @@ void Decoder::searchHeader()
   for (int i = 0; i < lead; i++) mean += ring[(first - lead - 12 + i) % RING];
   mean /= lead;
   float off = mean - 1900.0f;
-  if (off < -150.0f || off > 150.0f) return;
+  if (off < -MAX_OFFSET_HZ || off > MAX_OFFSET_HZ) return;
   // Steadiness, judged on 2 ms averages so that noise on single samples does not count
   int close = 0;
   for (int i = 0; i < lead; i += 12) {
@@ -203,46 +216,53 @@ void Decoder::searchHeader()
   candEnd = end;
 }
 
-// Collect pulses at the sync frequency: runs of 3 to 14 ms of the smoothed frequency below SYNC_BELOW_HZ
+// Collect pulses at the sync frequency: runs of 3 to 14 ms of the smoothed frequency below a threshold
 void Decoder::searchSyncs(int16_t f)
 {
   int slot = count % SMOOTH;
   smoothSum += f - smooth[slot];
   smooth[slot] = f;
 
-  if (smoothSum < SYNC_BELOW_HZ * SMOOTH) {
-    if (!lowStart) lowStart = count;
-    lowEnd = count;
-    return;
-  }
-  if (!lowStart || count - lowEnd < 6) return;      // Bridge dips shorter than 1 ms
-  uint32_t from = lowStart, width = lowEnd - lowStart + 1;
-  lowStart = 0;
-  if (width < 3 * SPM || width > 14 * SPM || from < SMOOTH) return;
+  for (int d = 0; d < TRAINS && !rx; d++) {
+    SyncTrain &t = trains[d];
+    if (smoothSum < SYNC_RANGES[d].below * SMOOTH) {
+      if (!t.lowStart) t.lowStart = count;
+      t.lowEnd = count;
+      continue;
+    }
+    if (!t.lowStart || count - t.lowEnd < 6) continue;  // Bridge dips shorter than 1 ms
+    uint32_t from = t.lowStart, width = t.lowEnd - t.lowStart + 1;
+    t.lowStart = 0;
+    if (width < 3 * SPM || width > 14 * SPM || from < SMOOTH) continue;
 
-  // The average lags the stream by half its length
-  from -= SMOOTH / 2;
-  float sum = 0;
-  for (uint32_t i = from + 6; i < from + width - 6; i++) sum += ring[i % RING];
-  Pulse &p = pulses[nPulses++ % PULSES];
-  p.centre = from + width / 2;
-  p.width = (uint16_t)width;
-  p.freq = sum / (width - 12);
-  matchSyncs();
+    // The average lags the stream by half its length
+    from -= SMOOTH / 2;
+    // Median: a high threshold takes in the porch next to the sync, which must not bias the frequency
+    int16_t sorted[(int)(14 * SPM)];
+    int n = 0;
+    for (uint32_t i = from + 6; i < from + width - 6; i++) sorted[n++] = ring[i % RING];
+    std::nth_element(sorted, sorted + n / 2, sorted + n);
+    Pulse &p = t.pulses[t.n++ % PULSES];
+    p.centre = from + width / 2;
+    p.width = (uint16_t)width;
+    p.freq = sorted[n / 2];
+    matchSyncs(d);
+  }
 }
 
 // Do the newest pulse and the ones before it repeat at the line period of a mode?
-void Decoder::matchSyncs()
+void Decoder::matchSyncs(int d)
 {
-  const Pulse &last = pulses[(nPulses - 1) % PULSES];
-  int stored = nPulses < PULSES ? nPulses : PULSES;
+  const SyncTrain &t = trains[d];
+  const Pulse &last = t.pulses[(t.n - 1) % PULSES];
+  int stored = t.n < PULSES ? t.n : PULSES;
 
   for (int m = 1; m < MODE_COUNT; m++) {
     const ModeInfo &mi = MODES[m];
     // Width limits keep Martin (5 ms) apart from the 9 ms modes: 3 Robot36 lines are close to one Martin line
     float lo = mi.syncMs < 7.0f ? 3.0f : 6.5f, hi = mi.syncMs < 7.0f ? 7.5f : 13.0f;
     if (last.width < lo * SPM || last.width > hi * SPM) continue;
-    int back = mi.lineMs < 200.0f ? 8 : 5, need = back - 1;
+    int back = (mi.lineMs < 200.0f ? 8 : 5) + SYNC_RANGES[d].extra, need = back - 1;
     double period = mi.lineMs * SPM;
     int found = 0;
     float freqSum = last.freq;
@@ -250,8 +270,9 @@ void Decoder::matchSyncs()
       double expect = last.centre - k * period;
       double tol = 1.5 * SPM + k * period * 0.002;
       for (int j = 1; j < stored; j++) {
-        const Pulse &p = pulses[(nPulses - 1 - j) % PULSES];
+        const Pulse &p = t.pulses[(t.n - 1 - j) % PULSES];
         if (p.width < lo * SPM || p.width > hi * SPM || fabs(p.centre - expect) > tol) continue;
+        if (fabsf(p.freq - last.freq) > SYNC_SPREAD_HZ) continue;
         found++;
         freqSum += p.freq;
         break;
@@ -259,7 +280,7 @@ void Decoder::matchSyncs()
     }
     if (found < need) continue;
     float off = freqSum / (found + 1) - 1200.0f;
-    if (off < -150.0f || off > 150.0f) continue;
+    if (off < SYNC_RANGES[d].minOff || off > SYNC_RANGES[d].maxOff) continue;
 
     double sync = last.centre - mi.syncMs * SPM / 2.0;
     if (sync < SYNC_HISTORY || count < RING / 2) return;
@@ -279,8 +300,7 @@ void Decoder::startImage(Mode m, float off, uint32_t from, double firstSync)
   nHeaders++;
   nextLine = nSync = lastSynced = 0;
   rx = true;
-  nPulses = 0;
-  lowStart = 0;
+  memset(trains, 0, sizeof(trains));
 
   len = 0;
   for (uint32_t i = from; i != count && len < cap; i++) freq[len++] = ring[i % RING];
