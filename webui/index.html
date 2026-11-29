@@ -60,6 +60,9 @@ body:not(.sstv):not(.showsstv) #secSstv{display:none}
 #sstvList figcaption{display:flex;justify-content:space-between;align-items:center;gap:var(--s1);font-size:.72rem}
 @media(min-width:1100px){main{grid-template-columns:minmax(0,1fr) 370px}.colL,.colR{display:flex;flex-direction:column;gap:var(--s2);min-width:0}.colL{grid-column:1;order:1}.colR{grid-column:2;order:2}.colL>*,.colR>*{order:0}#mapCard,#foot{grid-column:1/-1}}
 #secFt8 .cols{grid-template-columns:minmax(0,1fr)}
+#scanCard{margin-bottom:var(--s2)}
+#scanCanvas{width:100%;height:130px;display:block;background:var(--inset);border:1px solid var(--border);border-radius:10px;cursor:pointer}
+#scanCard input{width:84px;min-width:0}
 #volCard.sel{outline:2px solid var(--accent);outline-offset:-2px}
 #backdrop{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:25;display:none}
 #backdrop.open{display:block}
@@ -430,6 +433,17 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <button id="waNrBtn" class="s" onclick="toggleNr()" title="Noise reduction: quieten the gaps between signals"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>NR</span></button>
 </div>
 <div id="secWf">
+<div class="card hidden" id="scanCard">
+    <div class="ch"><span><svg class="ic" aria-hidden="true"><use href="#i-antenna"/></svg><h2>Band scan</h2></span>
+     <span class="row"><input id="scanFrom" inputmode="decimal" placeholder="From" aria-label="Scan from"><input id="scanTo" inputmode="decimal" placeholder="To" aria-label="Scan to"><span id="scanUnit" class="note">MHz</span>
+      <button id="scanBtn" class="s" onclick="startScan()"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg><span>Scan</span></button>
+      <button id="scanStopBtn" class="s hidden" onclick="sendCtrl('scan_stop')"><svg class="ic" aria-hidden="true"><use href="#i-squelch"/></svg><span>Stop</span></button></span></div>
+    <span class="note" id="scanNote">The speaker is muted while scanning.</span>
+    <div class="sstvbar hidden" id="scanBar"><i id="scanFill"></i></div>
+    <canvas id="scanCanvas" class="hidden" aria-label="Signal strength by frequency: click a peak to tune"></canvas>
+    <div class="wf-axis mono hidden" id="scanAxis"><span></span><span></span><span></span></div>
+    <div class="row" id="scanPeaks"></div>
+   </div>
 <div class="card" id="wfCard">
     <div class="ch"><span><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><h2>Waterfall</h2></span>
      <span class="row"><span id="wfHoverFreq" class="mono note" style="min-width:58px">--- Hz</span>
@@ -994,7 +1008,7 @@ async function sendCtrl(action, params = {}) {
     kick(120);
     return { ok: true, applied };
   } catch (e) {
-    const why = e.status === 403 ? 'not allowed for remote listeners' : e.status === 503 ? 'radio busy, try again' : e.status ? 'error ' + e.status : 'radio not reachable';
+    const why = e.status === 409 ? 'stop the decoder first, or wait' : e.status === 403 ? 'not allowed for remote listeners' : e.status === 503 ? 'radio busy, try again' : e.status ? 'error ' + e.status : 'radio not reachable';
     finish(false, `${label || action}: ${why}`);
     kick(120);
     return { ok: false, applied: Promise.resolve(false) };
@@ -1276,6 +1290,87 @@ async function fetchStatus() {
 
 let hasTx = false;
 let isRemote = false;   // set by /api/status only; the /ws push does not carry it, so it stays
+// Band scan: the radio sweeps once, the page draws signal strength by frequency
+let scanData = null, scanKey = '', scanTimer = 0;
+const scanText = khz => scanData && scanData.fm ? (khz / 1000).toFixed(1) : String(khz);
+function startScan() {
+  const k = curStatus.mode_id === 0 ? 1000 : 1;
+  const kHz = id => Math.round((parseFloat($(id).value.replace(',', '.')) || 0) * k);
+  sendCtrl('scan', { from: kHz('scanFrom'), to: kHz('scanTo') }).then(r => { if (r.ok) setTimeout(loadScan, 300); });
+}
+async function loadScan() {
+  clearTimeout(scanTimer);
+  try { scanData = await req('/api/scan'); }
+  catch (e) { scanTimer = setTimeout(loadScan, 2000); return; }
+  renderScan();
+  if (scanData.running) scanTimer = setTimeout(loadScan, 1000);
+}
+function scanStatus(d) {
+  if (d.scan_rev === undefined) return;   // firmware without band scan
+  $('scanCard').classList.remove('hidden');
+  T('scanUnit', d.mode_id === 0 ? 'MHz' : 'kHz');
+  const dig = d.dig_mode !== 2, running = !!(scanData && scanData.running);
+  $('scanBtn').disabled = dig || running;
+  if (!running) T('scanNote', dig ? 'Stop the decoder first.' : scanData && scanData.done && !scanData.current ? 'Result of another band: scan again.' : scanData && scanData.done ? 'Click a peak to tune.' : 'The speaker is muted while scanning.');
+  const key = [d.scan_rev, d.band_id, d.mode_id].join(':');
+  if (key !== scanKey) { scanKey = key; loadScan(); }
+}
+function renderScan() {
+  const s = scanData, has = s.done > 0 || s.running;
+  for (const id of ['scanCanvas', 'scanAxis']) $(id).classList.toggle('hidden', !has);
+  $('scanBar').classList.toggle('hidden', !s.running);
+  $('scanStopBtn').classList.toggle('hidden', !s.running);
+  $('scanBtn').disabled = s.running || curStatus.dig_mode !== 2;
+  const pct = s.count ? Math.round(100 * s.done / s.count) : 0;
+  $('scanFill').style.width = pct + '%';
+  T('scanNote', s.running ? `Scanning ${pct}%` : s.done && !s.current ? 'Result of another band: scan again.' : s.done ? `Click a peak to tune. ${(s.ms / 1000).toFixed(0)} s${s.cancelled ? ', stopped early' : ''}.` : 'The speaker is muted while scanning.');
+  const end = s.from_khz + Math.max(s.count - 1, 0) * s.step_khz;
+  [s.from_khz, (s.from_khz + end) / 2, end].forEach((f, i) => { $('scanAxis').children[i].textContent = scanText(Math.round(f)) + (i === 2 ? (s.fm ? ' MHz' : ' kHz') : ''); });
+  const box = $('scanPeaks');
+  box.textContent = '';
+  for (const p of s.current ? s.peaks : []) {
+    const b = document.createElement('button');
+    b.className = 's mono';
+    b.title = `${p.rssi} dBuV, SNR ${p.snr} dB`;
+    b.textContent = `${scanText(p.khz)} · ${p.rssi} dB`;
+    b.onclick = () => sendCtrl('freq', { freq: p.khz, unit: 'khz' });
+    box.appendChild(b);
+  }
+  if (has) drawScanCanvas();
+}
+function drawScanCanvas() {
+  const s = scanData, c = $('scanCanvas');
+  if (!s || !c.clientWidth) return;
+  const dpr = window.devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  c.width = w * dpr; c.height = h * dpr;
+  const g = c.getContext('2d'), css = getComputedStyle(document.documentElement);
+  g.scale(dpr, dpr);
+  const max = Math.max(30, ...s.rssi), bw = w / Math.max(s.count, 1);
+  const peaks = new Set((s.peaks || []).map(p => (p.khz - s.from_khz) / s.step_khz));
+  s.rssi.forEach((v, i) => {
+    const y = Math.max(1, v / max * (h - 6));
+    g.fillStyle = css.getPropertyValue(peaks.has(i) ? '--green' : '--accent').trim();
+    g.fillRect(i * bw, h - y, Math.max(1, bw - (bw > 3 ? 1 : 0)), y);
+  });
+  const tuned = curStatus.mode_id === 0 ? curStatus.raw_freq * 10 : curStatus.raw_freq;
+  const x = ((tuned - s.from_khz) / s.step_khz + .5) * bw;
+  if (s.current && x >= 0 && x <= w) { g.fillStyle = css.getPropertyValue('--amber').trim(); g.fillRect(x - 1, 0, 2, h); }
+}
+$('scanCanvas').addEventListener('click', e => {
+  const s = scanData;
+  if (!s || s.running || !s.current || !s.count) return;
+  const r = e.currentTarget.getBoundingClientRect();
+  const i = Math.min(s.count - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * s.count)));
+  // A click near a station tunes the station itself
+  let khz = s.from_khz + i * s.step_khz, best = 12;
+  for (const p of s.peaks) {
+    const px = Math.abs(((p.khz - s.from_khz) / s.step_khz - i) * r.width / s.count);
+    if (px <= best) { best = px; khz = p.khz; }
+  }
+  sendCtrl('freq', { freq: khz, unit: 'khz' });
+});
+let scanTuned = 0;
+window.addEventListener('resize', () => drawScanCanvas());
 function applyStatus(d) {
   setOnline(true);
   document.body.classList.remove('loading');
@@ -1309,6 +1404,8 @@ function applyStatus(d) {
   unitMap = d.unit_map;
   // something the memory list shows changed, on the radio or on another page
   if (d.mem_rev !== memRev) { memRev = d.mem_rev; loadBookmarks(); }
+  scanStatus(d);
+  if (d.raw_freq !== scanTuned) { scanTuned = d.raw_freq; drawScanCanvas(); }
   const bs = $('dialBandSelect');
   if (bs !== document.activeElement && bs.value !== String(d.band_id)) bs.value = d.band_id;
   const activeMode = (dig || isSstv || mode === 'CW') ? mode : ['FM', 'LSB', 'USB', 'AM'][d.mode_id];

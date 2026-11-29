@@ -22,6 +22,7 @@
 #include "PerfMon.h"
 #include "Ota.h"
 #include "FreqUnit.h"
+#include "BandScan.h"
 
 #include <WiFi.h>
 #include <AsyncTCP.h>
@@ -160,6 +161,7 @@ static const struct { const char *path; const char *action; } REMOTE_ALLOWED[] =
   { "/api/audio.wav", NULL },
   { "/api/sstv", NULL },
   { "/api/sstv/image", NULL },
+  { "/api/scan", NULL },
   { REMOTE_CONTROL, "tune" },
   { REMOTE_CONTROL, "freq" },
   { REMOTE_CONTROL, "step" },
@@ -183,6 +185,8 @@ static const struct { const char *path; const char *action; } REMOTE_ALLOWED[] =
   { REMOTE_CONTROL, "view" },
   { REMOTE_CONTROL, "freq_unit" },
   { REMOTE_CONTROL, "seek" },
+  { REMOTE_CONTROL, "scan" },
+  { REMOTE_CONTROL, "scan_stop" },
 };
 
 // action: the "action" parameter of a /api/control request, "" for every other path
@@ -915,6 +919,65 @@ static uint32_t queueControlRequest(AsyncWebServerRequest *request)
   return seq;
 }
 
+#if defined(BOARD_V3S)
+static void sendScanJson(AsyncWebServerRequest *request)
+{
+  const BandScanInfo &s = bandScanInfo();
+  bool running = bandScanRunning();
+  bool fm = s.mode == FM;
+  int toKhz = fm ? 10 : 1;
+  const char *blocked = bandScanBlocked();
+
+  AsyncResponseStream *r = request->beginResponseStream("application/json");
+  r->printf("{\"running\":%s,\"blocked\":\"%s\",\"rev\":%lu,\"current\":%s,\"cancelled\":%s,"
+            "\"from_khz\":%lu,\"step_khz\":%u,\"count\":%u,\"done\":%u,\"ms\":%lu,\"fm\":%s,\"rssi\":[",
+            running ? "true" : "false", blocked ? blocked : "", (unsigned long)s.rev,
+            bandScanCurrent() ? "true" : "false", s.cancelled ? "true" : "false",
+            (unsigned long)s.from * toKhz, (unsigned)(s.step * toKhz), s.count, s.done,
+            (unsigned long)s.ms, fm ? "true" : "false");
+  for (int i = 0; i < s.done; i++) r->printf(i ? ",%u" : "%u", bandScanRssi(i));
+  r->print("],\"peaks\":[");
+  // The list is built when the sweep ends
+  for (int i = 0; !running && i < bandScanPeakCount(); i++) {
+    int p = bandScanPeak(i);
+    r->printf("%s{\"khz\":%lu,\"rssi\":%u,\"snr\":%u}", i ? "," : "",
+              (unsigned long)bandScanFreq(p) * toKhz, bandScanRssi(p), bandScanSnr(p));
+  }
+  r->print("]}");
+  request->send(r);
+}
+
+// "scan" (optional from and to in kHz) and "scan_stop": true if the request was one of them
+static bool handleScanControl(AsyncWebServerRequest *request)
+{
+  if (!request->hasParam("action") && !request->hasParam("action", true)) return false;
+  auto param = [request](const char *name) -> String {
+    if (request->hasParam(name)) return request->getParam(name)->value();
+    if (request->hasParam(name, true)) return request->getParam(name, true)->value();
+    return "";
+  };
+  String action = param("action");
+  if (action == "scan_stop") {
+    bandScanStop();
+  } else if (action == "scan") {
+    int toKhz = currentMode == FM ? 10 : 1;
+    long from = param("from").toInt() / toKhz, to = param("to").toInt() / toKhz;
+    if (from < 0 || to < 0 || from > 0xFFFF || to > 0xFFFF) from = to = 0;
+    if (!bandScanRunning() && !bandScanRequest(from, to, true)) {
+      const char *why = bandScanBlocked();
+      char json[80];
+      snprintf(json, sizeof(json), "{\"ok\":false,\"error\":\"%s\"}", why ? why : "busy");
+      request->send(409, "application/json", json);
+      return true;
+    }
+  } else {
+    return false;
+  }
+  request->send(200, "application/json", "{\"ok\":true}");
+  return true;
+}
+#endif
+
 // Web tuning keeps FT8/FT4 following the dial frequencies while it is on, but never turns it on:
 // that would change the mode and mute the speaker without being asked
 static void webKeepDigital(bool wasDigital)
@@ -1642,6 +1705,11 @@ static int buildStatusJson(char *json, size_t cap)
   for (int i = 0; i < bandCount; i++) unitMap[i] = '0' + freqUnitChoice(i);
   unitMap[bandCount] = '\0';
 
+  char scanRev[24] = "";
+#if defined(BOARD_V3S)
+  snprintf(scanRev, sizeof(scanRev), ",\"scan_rev\":%lu", (unsigned long)bandScanInfo().rev);
+#endif
+
   int len = snprintf(json, cap,
     "{\"freq_khz\":\"%s\",\"raw_freq\":%u,\"unit\":\"%s\",\"band\":\"%s\",\"band_id\":%d,"
     "\"band_min\":%u,\"band_max\":%u,"
@@ -1655,7 +1723,7 @@ static int buildStatusJson(char *json, size_t cap)
     "\"synced\":%s,\"sync_src\":\"%s\",\"slot\":%u,\"decoding\":%s,"
     "\"last_duration_ms\":%lu,\"volume\":%u,\"mute\":%s,\"web_audio\":%s,"
     "\"adc_auto\":%s,\"rx_ppm\":%.1f,\"audio_level\":%u,\"heap_free\":%u,\"heap_largest\":%u,\"heap_min\":%u,\"msg_count\":%lu,"
-    "\"adc_slot\":%lu,\"adc_slot_raw\":%lu,\"adc_slot_tail\":%u,\"dig_want\":%s,\"dig_run\":%s,\"dig_frames\":%lu,\"dig_peak\":%d,\"adc_samples\":%lu,\"adc_bad\":%lu,\"adc_spikes\":%lu,\"adc_raw\":[%d,%d,%d],\"tx\":%s,\"adc_pin\":%d,\"dig_ok\":%s,\"wa_pause\":%s,\"sleep\":%s,\"seek_sched\":%s,\"ctl_done\":%lu,\"mhz\":%s,\"unit_map\":\"%s\",\"mem_rev\":%lu}",
+    "\"adc_slot\":%lu,\"adc_slot_raw\":%lu,\"adc_slot_tail\":%u,\"dig_want\":%s,\"dig_run\":%s,\"dig_frames\":%lu,\"dig_peak\":%d,\"adc_samples\":%lu,\"adc_bad\":%lu,\"adc_spikes\":%lu,\"adc_raw\":[%d,%d,%d],\"tx\":%s,\"adc_pin\":%d,\"dig_ok\":%s,\"wa_pause\":%s,\"sleep\":%s,\"seek_sched\":%s,\"ctl_done\":%lu,\"mhz\":%s,\"unit_map\":\"%s\",\"mem_rev\":%lu%s}",
     freqStr, (unsigned int)currentFrequency, unit, getCurrentBand()->bandName, bandIdx,
     (unsigned int)getCurrentBand()->minimumFreq, (unsigned int)getCurrentBand()->maximumFreq,
     ft8GetDisplayModeDesc(), (unsigned int)currentMode, (unsigned int)ft8GetDigitalMode(), (int)currentBFO, cal, (int)usbOffsetHz, (int)lsbOffsetHz,
@@ -1686,7 +1754,7 @@ static int buildStatusJson(char *json, size_t cap)
     FT8_WEB_AUDIO_BORROWS ? "true" : "false", sleepOn() ? "true" : "false",
     seekMode(false) == SEEK_SCHEDULE ? "true" : "false", (unsigned long)controlDone,
     freqUnitMhz() ? "true" : "false", unitMap,
-    (unsigned long)memListRevision()
+    (unsigned long)memListRevision(), scanRev
   );
   if (len < 0) len = 0;
   if (len >= (int)cap) len = cap - 1;
@@ -2151,8 +2219,19 @@ static void webInit()
     request->send(200, "application/json", json);
   });
 
+#if defined(BOARD_V3S)
+  // /api/scan - Band scan state, signal strength per step and the strongest stations
+  server.on("/api/scan", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    sendScanJson(request);
+  });
+#endif
+
   // /api/control - Radio & FT8 control actions
   server.on("/api/control", HTTP_ANY, [] (AsyncWebServerRequest *request) {
+#if defined(BOARD_V3S)
+    // The sweep blocks loop(), so it is started and stopped here and not through the queue
+    if (handleScanControl(request)) return;
+#endif
     // Runs in the AsyncTCP task: only copy the parameters, the radio is driven from loop()
     uint32_t seq = queueControlRequest(request);
     if (!seq) {

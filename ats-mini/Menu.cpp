@@ -18,6 +18,7 @@
 #include "Storage.h"
 #include "PerfMon.h"
 #include "FreqUnit.h"
+#include "BandScan.h"
 
 //
 // Bands Menu
