@@ -17,6 +17,7 @@
 #include "AutoCal.h"
 #include "PerfMon.h"
 #include "Ota.h"
+#include "FreqUnit.h"
 
 #include <WiFi.h>
 #include <WiFiUdp.h>
@@ -171,6 +172,7 @@ static const struct { const char *path; const char *action; } REMOTE_ALLOWED[] =
   { REMOTE_CONTROL, "volume" },
   { REMOTE_CONTROL, "mute" },
   { REMOTE_CONTROL, "view" },
+  { REMOTE_CONTROL, "freq_unit" },
   { REMOTE_CONTROL, "seek" },
 };
 
@@ -990,6 +992,11 @@ static void runControlAction(const ControlRequest &cr)
         changeDigitalMode((uint8_t)dm);
         prefsRequestSave(dm == FT8_DIG_FT8 || dm == FT8_DIG_FT4 ? SAVE_ALL : SAVE_SETTINGS);
       }
+    } else if (action == "freq_unit") {
+      String v = getParamStr("val");   // Display unit of the current band
+      if (v == "khz") freqUnitSet(bandIdx, FREQ_UNIT_KHZ);
+      else if (v == "mhz") freqUnitSet(bandIdx, FREQ_UNIT_MHZ);
+      else if (v == "toggle") freqUnitToggle();
     } else if (action == "freq") {
       double f = getParamStr("freq").toDouble();
       String u = getParamStr("unit");
@@ -1443,6 +1450,11 @@ static int buildStatusJson(char *json, size_t cap)
   int adcMean, adcMin, adcMax;
   ft8GetAdcLevels(&adcMean, &adcMin, &adcMax);
 
+  char unitMap[33];   // Unit choice per band: 0 default, 1 kHz, 2 MHz
+  int bandCount = min(getTotalBands(), (int)sizeof(unitMap) - 1);
+  for (int i = 0; i < bandCount; i++) unitMap[i] = '0' + freqUnitChoice(i);
+  unitMap[bandCount] = '\0';
+
   int len = snprintf(json, cap,
     "{\"freq_khz\":\"%s\",\"raw_freq\":%u,\"unit\":\"%s\",\"band\":\"%s\",\"band_id\":%d,"
     "\"band_min\":%u,\"band_max\":%u,"
@@ -1456,7 +1468,7 @@ static int buildStatusJson(char *json, size_t cap)
     "\"synced\":%s,\"sync_src\":\"%s\",\"slot\":%u,\"decoding\":%s,"
     "\"last_duration_ms\":%lu,\"volume\":%u,\"mute\":%s,\"web_audio\":%s,"
     "\"adc_auto\":%s,\"rx_ppm\":%.1f,\"audio_level\":%u,\"heap_free\":%u,\"heap_largest\":%u,\"heap_min\":%u,\"msg_count\":%lu,"
-    "\"adc_slot\":%lu,\"adc_slot_raw\":%lu,\"adc_slot_tail\":%u,\"dig_want\":%s,\"dig_run\":%s,\"dig_frames\":%lu,\"dig_peak\":%d,\"adc_samples\":%lu,\"adc_bad\":%lu,\"adc_spikes\":%lu,\"adc_raw\":[%d,%d,%d],\"tx\":%s,\"adc_pin\":%d,\"dig_ok\":%s,\"wa_pause\":%s,\"sleep\":%s,\"seek_sched\":%s,\"ctl_done\":%lu}",
+    "\"adc_slot\":%lu,\"adc_slot_raw\":%lu,\"adc_slot_tail\":%u,\"dig_want\":%s,\"dig_run\":%s,\"dig_frames\":%lu,\"dig_peak\":%d,\"adc_samples\":%lu,\"adc_bad\":%lu,\"adc_spikes\":%lu,\"adc_raw\":[%d,%d,%d],\"tx\":%s,\"adc_pin\":%d,\"dig_ok\":%s,\"wa_pause\":%s,\"sleep\":%s,\"seek_sched\":%s,\"ctl_done\":%lu,\"mhz\":%s,\"unit_map\":\"%s\"}",
     freqStr, (unsigned int)currentFrequency, unit, getCurrentBand()->bandName, bandIdx,
     (unsigned int)getCurrentBand()->minimumFreq, (unsigned int)getCurrentBand()->maximumFreq,
     ft8GetDisplayModeDesc(), (unsigned int)currentMode, (unsigned int)ft8GetDigitalMode(), (int)currentBFO, cal, (int)usbOffsetHz, (int)lsbOffsetHz,
@@ -1481,7 +1493,8 @@ static int buildStatusJson(char *json, size_t cap)
     (unsigned long)adcSamples, (unsigned long)adcBad, (unsigned long)adcSpikes, adcMean, adcMin, adcMax,
     HAS_TX ? "true" : "false", (int)FT8_ADC_PIN, DIG_PIN_BCK >= 0 ? "true" : "false",
     FT8_WEB_AUDIO_BORROWS ? "true" : "false", sleepOn() ? "true" : "false",
-    seekMode(false) == SEEK_SCHEDULE ? "true" : "false", (unsigned long)controlDone
+    seekMode(false) == SEEK_SCHEDULE ? "true" : "false", (unsigned long)controlDone,
+    freqUnitMhz() ? "true" : "false", unitMap
   );
   if (len < 0) len = 0;
   if (len >= (int)cap) len = cap - 1;
@@ -1663,7 +1676,7 @@ static void wsTick()
   // Status JSON and new waterfall rows, every 500 ms
   if (now - lastStatusMs >= 500) {
     lastStatusMs = now;
-    static char json[1408];
+    static char json[1472];
     int len = buildStatusJson(json, sizeof(json));
     // The status frame doubles as the page's heartbeat: a page that misses it falls back to HTTP polling,
     // which costs far more heap than the frame. So it gets a much lower reserve than the waterfall, and a
@@ -1837,8 +1850,8 @@ static void webInit()
   server.on("/api/status", HTTP_GET, [] (AsyncWebServerRequest *request) {
     // Tells the page to leave out what only works on the local network
     static const char tail[] = ",\"remote\":true}";
-    static char json[1408 + sizeof(tail)];
-    int len = buildStatusJson(json, 1408);
+    static char json[1472 + sizeof(tail)];
+    int len = buildStatusJson(json, 1472);
     if (webIsRemote(request) && len > 0 && json[len - 1] == '}') {
       len = jsonHideNetwork(json, len);
       memcpy(json + len - 1, tail, sizeof(tail));
@@ -2287,9 +2300,10 @@ static const String webRadioPage()
 {
   String ip = "";
   String ssid = "";
-  String freq = currentMode == FM?
-    String(currentFrequency / 100.0) + "MHz "
-  : String(currentFrequency + currentBFO / 1000.0) + "kHz ";
+  double khz = currentMode == FM? currentFrequency * 10.0 : currentFrequency + currentBFO / 1000.0;
+  String freq = freqUnitMhz()?
+    String(khz / 1000.0, currentMode == FM? 2 : 5) + "MHz "
+  : String(khz, currentMode == FM? 0 : 2) + "kHz ";
 
   if(WiFi.status()==WL_CONNECTED)
   {
@@ -2333,9 +2347,11 @@ static const String webMemoryPage()
       items += "&nbsp;---&nbsp;</TD></TR>";
     else
     {
-      String freq = memories[j].mode == FM?
-        String(memories[j].freq / 1000000.0) + "MHz "
-      : String(memories[j].freq / 1000.0) + "kHz ";
+      uint32_t hz = memories[j].freq;
+      bool isFm = memories[j].mode == FM;
+      String freq = freqUnitIsMhz(memories[j].band, hz / 1000)?
+        String(hz / 1000000.0, isFm? 2 : 5) + "MHz "
+      : String(hz / 1000.0, isFm? 0 : 2) + "kHz ";
       items += freq + bandModeDesc[memories[j].mode] + "</TD></TR>";
     }
   }

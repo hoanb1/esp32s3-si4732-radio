@@ -7,6 +7,7 @@
 #include "Menu.h"
 #include "Draw.h"
 #include "V3sUi.h"
+#include "FreqUnit.h"
 #include "Storage.h"
 #include "Ft8Tx.h"
 #include "PskReporter.h"
@@ -2129,9 +2130,10 @@ static void ft8DrawHeader() {
   v3sText(20, 15, ft8GetDisplayModeDesc(), VF_12X, V3C_BG, V3_CENTER);
 
   uint32_t fHz = (uint32_t)currentFrequency * 1000UL + currentBFO;
-  snprintf(buf, sizeof(buf), "%lu.%03lu", (unsigned long)(fHz / 1000000UL), (unsigned long)((fHz / 1000UL) % 1000UL));
+  bool mhz = freqUnitMhz();
+  freqUnitFormat(buf, sizeof(buf), fHz, false, mhz);
   int x = 43 + v3sText(43, 17, buf, VF_17X, V3C_AMBER);
-  x += 4 + v3sText(x + 4, 16, "MHz", VF_10X, V3C_AMBER);
+  x += 4 + v3sText(x + 4, 16, mhz ? "MHz" : "kHz", VF_10X, V3C_AMBER);
   snprintf(buf, sizeof(buf), "%s %s", getCurrentBand()->bandName, bandModeDesc[currentMode]);
   if (switchThemeEditor()) v3sText(x + 7, 15, TH.name, VF_10B, V3C_AMBER, V3_LEFT, 176 - x - 7);
   else v3sText(x + 7, 15, buf, VF_10B, V3C_MUTED, V3_LEFT, 176 - x - 7);
@@ -2383,7 +2385,8 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
   spr.setTextFont(1);   // numbered fonts below, not the radio layout's free font
 
   uint32_t fHz = (uint32_t)currentFrequency * 1000UL + currentBFO;
-  snprintf(buf, sizeof(buf), "%lu.%03lu", (unsigned long)(fHz / 1000000UL), (unsigned long)((fHz / 1000UL) % 1000UL));
+  bool mhz = freqUnitMhz();
+  freqUnitFormat(buf, sizeof(buf), fHz, false, mhz);
 
   uint8_t clockH = 0, clockM = 0, clockS = 0;
   uint16_t utcMs = 0;
@@ -2401,7 +2404,7 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
   spr.setTextColor(FT_TEXT);
   x += spr.drawString(buf, x, 9, 2);
   spr.setTextColor(FT_MUTED);
-  spr.drawString(" MHz", x, 9, 2);
+  spr.drawString(mhz ? " MHz" : " kHz", x, 9, 2);
 
   snprintf(buf, sizeof(buf), "%02u:%02u:%02u", clockH, clockM, clockS);
   spr.setTextDatum(MR_DATUM);

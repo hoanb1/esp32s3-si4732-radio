@@ -1,0 +1,1 @@
+Frequencies can be shown in kHz or MHz, chosen per band and remembered (default: FM and shortwave/ham in MHz, long and medium wave in kHz). Click the unit next to the number on the web page to switch; frequency entry accepts 7.074, 7074k and 7.074M.

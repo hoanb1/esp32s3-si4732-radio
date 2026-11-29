@@ -4,6 +4,7 @@
 #include "Menu.h"
 #include "Draw.h"
 #include "FreqFont.h"
+#include "FreqUnit.h"
 #include "Storage.h"
 #include "V3sUi.h"
 
@@ -206,38 +207,54 @@ void v3sInfoPanel()
 // hl: digit selected by the encoder (see getFreqInputPos), top bit: digit selector on, 100: none
 void v3sFrequency(uint8_t hl)
 {
-  const int right = 250;
-  char text[16];
-  int decimals;
+  const int right = 250, sp = 11;  // sp: pitch of the small Hz digits
+  char text[16], tail[8] = "";
+  bool fm = currentMode == FM, mhz = freqUnitMhz();
+  int decimals = 99;               // Big digits right of the dot, 99: no dot
+  int small = 0;                   // Digits in the small group (AM/SSB in MHz)
 
-  if(currentMode == FM)
+  if(fm)
   {
-    snprintf(text, sizeof(text), "%u.%02u", currentFrequency / 100, currentFrequency % 100);
-    decimals = 2;
+    freqUnitFormat(text, sizeof(text), currentFrequency * 10000UL, true, mhz);
+    if(mhz) decimals = 2;
   }
   else
   {
     uint32_t hz = (uint32_t)currentFrequency * 1000 + (isSSB() ? currentBFO : 0);
-    snprintf(text, sizeof(text), "%lu.%03lu", (unsigned long)(hz / 1000), (unsigned long)(hz % 1000));
+    if(mhz)
+    {
+      freqUnitFormat(text, sizeof(text), hz, false, true);
+      snprintf(tail, sizeof(tail), "%03lu", (unsigned long)(hz % 1000));
+      small = 3;
+    }
+    else
+      snprintf(text, sizeof(text), "%lu.%03lu", (unsigned long)(hz / 1000), (unsigned long)(hz % 1000));
     decimals = 3;
   }
 
   // The digit size for this many digits: pitch 37 px (4 digits) down to 19 px (8)
   static const FreqDigits *const sizes[] = { &freqDigits37, &freqDigits31, &freqDigits25, &freqDigits21, &freqDigits19 };
-  int n = strlen(text) - 1;
-  const FreqDigits &set = *sizes[constrain(n - 4, 0, 4)];
+  int n = strlen(text) - (strchr(text, '.') ? 1 : 0);
+  const FreqDigits &set = *sizes[constrain(n - (small ? 3 : 4), 0, 4)];
   int w = set.w, h = set.h, pitch = w + 2, dotW = pitch * 7 / 20;
   int y = 67 - h / 2;
+  int bigRight = right - (small ? small * sp + 1 : 0);
 
-  // Digit places count from the right
-  auto digitX = [&](int place) { return right - w - place * pitch - (place >= decimals ? dotW : 0); };
+  // Digit places count from the right, the small group included
+  auto digitX = [&](int place)
+  {
+    if(place < small) return right - (place + 1) * sp;
+    int big = place - small;
+    return bigRight - w - big * pitch - (big >= decimals ? dotW : 0);
+  };
+  auto digitW = [&](int place) { return place < small ? sp - 1 : w; };
 
-  for(int i = strlen(text) - 1, place = 0 ; i >= 0 ; i--)
+  for(int i = strlen(text) - 1, place = small ; i >= 0 ; i--)
   {
     if(text[i] == '.')
     {
       int dot = h / 8 + 1;
-      int gapL = digitX(decimals) + w, gapR = digitX(decimals - 1);
+      int gapL = digitX(small + decimals) + w, gapR = digitX(small + decimals - 1);
       spr.fillRoundRect((gapL + gapR - dot + 1) / 2, y + h - dot, dot, dot, 1, V3C_AMBER);
     }
     else
@@ -247,16 +264,23 @@ void v3sFrequency(uint8_t hl)
     }
   }
 
-  v3sText(258, 91, currentMode == FM ? "MHz" : "kHz", VF_15X, V3C_AMBER);
+  for(int place = 0 ; place < small ; place++)
+  {
+    char c[2] = { tail[small - 1 - place], 0 };
+    v3sText(digitX(place) + sp / 2, y + h, c, VF_17X, V3C_AMBER, V3_CENTER);
+  }
+
+  v3sText(258, 91, mhz ? "MHz" : "kHz", VF_15X, V3C_AMBER);
 
   // Underline of the selected digit; odd positions (steps of 5) cover two digits
   bool selectOn = hl & 0x80;
   hl &= 0x7F;
-  if(hl < (currentMode == FM ? 9 : 15))
+  if(hl < (fm ? 9 : 15))
   {
-    int place = hl / 2;
+    // In kHz the FM digits start one place higher (96000 against 96.00)
+    int place = hl / 2 + (fm && !mhz ? 1 : 0);
     int x0 = digitX(place + (hl & 1));
-    int x1 = digitX(place) + w;
+    int x1 = digitX(place) + digitW(place);
     if(x0 < 84) x0 = 84;
     spr.fillRect(x0, y + h + 2, x1 - x0, 3, selectOn ? V3C_RED : V3C_LIME);
   }
@@ -281,9 +305,10 @@ void v3sDial(uint32_t freq)
     if(major)
     {
       char label[12];
-      if(currentMode == FM) snprintf(label, sizeof(label), "%ld.%ld", (long)(unit / 10), (long)(unit % 10));
-      else if(unit >= 100) snprintf(label, sizeof(label), "%ld.%02ld", (long)(unit / 100), (long)(unit % 100));
-      else snprintf(label, sizeof(label), "%ld", (long)(unit * 10));
+      // A scale unit is 100 kHz on FM and 10 kHz elsewhere
+      if(!freqUnitMhz()) snprintf(label, sizeof(label), "%ld", (long)(unit * (currentMode == FM ? 100 : 10)));
+      else if(currentMode == FM) snprintf(label, sizeof(label), "%ld.%ld", (long)(unit / 10), (long)(unit % 10));
+      else snprintf(label, sizeof(label), "%ld.%02ld", (long)(unit / 100), (long)(unit % 100));
       bool centre = x > 152 && x < 168;
       if(x > 12 && x < 308)
         v3sText(x, 143, label, centre ? VF_105X : VF_105B, centre ? V3C_TEXT : V3C_MUTED, V3_CENTER);

@@ -6,6 +6,7 @@
 #include <LittleFS.h>
 #include "nvs_flash.h"
 #include "AutoCal.h"
+#include "FreqUnit.h"
 
 // Time of inactivity to start writing preferences
 #define STORE_TIME    10000
@@ -279,6 +280,7 @@ void prefsSave(uint32_t items)
     prefs.putUChar("UILayout",    uiLayoutIdx);    // UI Layout
     prefs.putShort("UsbOfs",      usbOffsetHz);    // USB offset, Hz
     prefs.putShort("LsbOfs",      lsbOffsetHz);    // LSB offset, Hz
+    prefs.putULong64("FreqUnit",  freqUnits);      // kHz/MHz choice per band
 
     // Done with global settings
     prefs.end();
@@ -360,6 +362,7 @@ bool prefsLoad(uint32_t items)
     uiLayoutIdx    = prefs.getUChar("UILayout", uiLayoutIdx);   // UI Layout
     usbOffsetHz    = prefs.getShort("UsbOfs", usbOffsetHz);     // USB offset, Hz
     lsbOffsetHz    = prefs.getShort("LsbOfs", lsbOffsetHz);     // LSB offset, Hz
+    freqUnits      = prefs.getULong64("FreqUnit", freqUnits);   // kHz/MHz choice per band
 
     // Done with global settings
     prefs.end();

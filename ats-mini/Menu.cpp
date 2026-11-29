@@ -12,6 +12,7 @@
 #include "V3sUi.h"
 #include "Storage.h"
 #include "PerfMon.h"
+#include "FreqUnit.h"
 
 //
 // Bands Menu
@@ -1634,10 +1635,13 @@ static void drawMemory(int x, int y, int sx)
 
     if(!memories[j].freq)
       text = "- - -";
-    else if(memories[j].mode==FM)
-      sprintf(buf, "%3.2f %s", memories[j].freq / 1000000.0, bandModeDesc[memories[j].mode]);
     else
-      sprintf(buf, "%5lu %s", memories[j].freq / 1000, bandModeDesc[memories[j].mode]);
+    {
+      char freq[12];
+      bool mhz = freqUnitIsMhz(memories[j].band, memories[j].freq / 1000);
+      freqUnitFormat(freq, sizeof(freq), memories[j].freq, memories[j].mode==FM, mhz);
+      snprintf(buf, sizeof(buf), "%5s %s", freq, bandModeDesc[memories[j].mode]);
+    }
 
     if(i==0) {
       drawZoomedMenu(text);
