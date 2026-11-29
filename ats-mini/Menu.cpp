@@ -3,6 +3,7 @@
 #include "Themes.h"
 #include "Utils.h"
 #include "Menu.h"
+#include "Presets.h"
 #include "Draw.h"
 #include "EIBI.h"
 #include "Layout-FT8.h"
@@ -749,10 +750,17 @@ bool tuneToMemory(const Memory *memory)
   // Band must contain frequency and modulation
   if(!isMemoryInBand(&bands[memory->band], memory)) return(false);
 
+  // Step and bandwidth saved with a memory slot
+  const MemoryExtra *extra = memory >= memories && memory <= &memories[LAST_ITEM(memories)] ?
+    memoryExtra(memory - memories) : NULL;
+  int stepIdx = extra && extra->stepIdx >= 0 && extra->stepIdx <= getLastStep(memory->mode) ? extra->stepIdx : -1;
+  int bwIdx = extra && extra->bwIdx >= 0 && extra->bwIdx <= getLastBandwidth(memory->mode) ? extra->bwIdx : -1;
+
   // Must differ from the current band, frequency and modulation
   // FIXME: bands should store frequency in Hz (otherwise sub-kHz
   // digits are lost after a power cycle)
-  if(memory->band==bandIdx && freq==bands[bandIdx].currentFreq && memory->mode==bands[bandIdx].bandMode)
+  if(memory->band==bandIdx && freq==bands[bandIdx].currentFreq && memory->mode==bands[bandIdx].bandMode &&
+     (stepIdx<0 || stepIdx==bands[bandIdx].currentStepIdx) && (bwIdx<0 || bwIdx==bands[bandIdx].bandwidthIdx))
     return(true);
 
   // Save current band settings
@@ -765,6 +773,8 @@ bool tuneToMemory(const Memory *memory)
   // Load frequency and modulation from memory slot
   bands[memory->band].currentFreq = freq;
   bands[memory->band].bandMode    = memory->mode;
+  if(stepIdx>=0) bands[memory->band].currentStepIdx = stepIdx;
+  if(bwIdx>=0) bands[memory->band].bandwidthIdx = bwIdx;
 
   // Enable the new band
   selectBand(memory->band);

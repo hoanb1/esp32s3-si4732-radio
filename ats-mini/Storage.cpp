@@ -3,6 +3,7 @@
 #include "Storage.h"
 #include "Themes.h"
 #include "Menu.h"
+#include "Presets.h"
 #include <LittleFS.h>
 #include "nvs_flash.h"
 #include "AutoCal.h"
@@ -220,6 +221,12 @@ void prefsSaveMemory(uint8_t idx, bool openPrefs)
   // Write a preference
   prefs.putBytes(name, &memories[idx], sizeof(memories[idx]));
 
+  // Long name, step and bandwidth, only while they belong to this record
+  sprintf(name, "MemX-%d", idx);
+  const MemoryExtra *extra = memoryExtra(idx);
+  if(extra) prefs.putBytes(name, extra, sizeof(*extra));
+  else if(prefs.isKey(name)) prefs.remove(name);
+
   // Done with memory preferences
   if(openPrefs) prefs.end();
 }
@@ -236,6 +243,11 @@ bool prefsLoadMemory(uint8_t idx, bool openPrefs)
 
   // Write a preference
   bool result = !!prefs.getBytes(name, &memories[idx], sizeof(memories[idx]));
+
+  memoryClearExtra(idx);
+  sprintf(name, "MemX-%d", idx);
+  if(prefs.isKey(name) && prefs.getBytes(name, &memoryExtras[idx], sizeof(memoryExtras[idx])) != sizeof(memoryExtras[idx]))
+    memoryClearExtra(idx);
 
   // Done with memory preferences
   if(openPrefs) prefs.end();

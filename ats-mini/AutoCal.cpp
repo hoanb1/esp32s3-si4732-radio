@@ -8,6 +8,7 @@
 #include <ft8_lib.h>
 #include "AutoCalMath.h"
 #include "AutoCal.h"
+#include "Presets.h"
 #include <atomic>
 
 #ifdef BOARD_V3S
@@ -288,7 +289,7 @@ void autoCalStatusJson(char *buf, size_t len)
 // LCD menu
 //
 
-static const uint16_t choiceKhz[AUTOCAL_CHOICES] = { 5000, 10000, 15000, 0 };
+static const uint16_t choiceKhz[AUTOCAL_CHOICES] = { CAL_REF_KHZ[0], CAL_REF_KHZ[1], CAL_REF_KHZ[2], 0 };
 
 const char *autoCalChoiceName(int idx)
 {
