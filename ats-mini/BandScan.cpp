@@ -10,6 +10,7 @@
 #include "Ft8Tx.h"
 #include "MenuScreen.h"
 #include "BandScan.h"
+#include "Si5351Ctl.h"
 #include "Button.h"
 
 extern ButtonTracker pb1;
@@ -18,7 +19,6 @@ uint32_t consumeEncoderCounts();
 #define TUNE_DELAY_FM       60
 #define TUNE_DELAY_AM_SSB   80
 #define TUNE_TIMEOUT_MS    500
-#define BFO_SETTLE_MS       60
 #define REDRAW_MS          300
 #define PEAK_ABOVE_FLOOR     6   // dB
 
@@ -89,8 +89,8 @@ static void findPeaks()
   for(int sum = 0; floor < 255; floor++)
     if((sum += hist[floor]) * 4 >= info.done) break;
 
-  // FM stations and SSB signals are wider than one step
-  int span = info.mode == AM ? 1 : 2;
+  // FM stations are wider than one step
+  int span = info.mode == FM ? 2 : 1;
   for(int i = 0; i < info.done; i++)
   {
     uint8_t v = scanRssi[i];
@@ -125,7 +125,7 @@ static void scanRange(uint32_t from, uint32_t to)
   uint32_t step;
 
   if(currentMode == FM) step = 100000;
-  else if(isSSB()) step = currentMode == USB && !band->bandwidthIdx ? 500 : 1000;
+  else if(isSSB()) step = 1000;   // SSB and CW, measured in AM: whole kHz only
   else if(band->bandType == MW_BAND_TYPE || band->bandType == LW_BAND_TYPE)
     step = getCurrentStep()->step == 10 ? 10000 : 9000;
   else step = 5000;
@@ -176,13 +176,24 @@ static void scanSweep(bool &byButton)
   rx.setMaxDelaySetFrequency(currentMode == FM ? TUNE_DELAY_FM : TUNE_DELAY_AM_SSB);
   muteOn(MUTE_TEMP, true);
   uint16_t savedFreq = rxGetFrequency();
-  // SSB and CW: the narrow filter, so that neighbouring signals stay apart
-  if(isSSB())
+  // SSB and CW: the SI4732 SSB RSSI hardly follows the tuning, so the sweep
+  // runs in AM with the 1 kHz filter, where it does
+  bool ssb = isSSB();
+  uint16_t savedDial = currentFrequency;
+  int savedBfo = currentBFO;
+  if(ssb)
   {
-    rx.setSSBAudioBandwidth(info.step < 1000 ? 4 : 5);   // 0.5 or 1.0 kHz
-    rx.setSSBSidebandCutoffFilter(0);
+    const Band *band = getCurrentBand();
+    unloadSSB();
+    rx.setAM(band->minimumFreq, band->maximumFreq, savedDial, 1);
+    rx.setRefClock(rxRefClockHz());
+    rx.setGpioCtl(1, 0, 0);   // same antenna switching as useBand()
+    rx.setGpio(1, 0, 0);
+    rx.setBandwidth(4, 1);    // 1.0 kHz, power line filter on
+    rx.setAmSoftMuteMaxAttenuation(0);
+    rx.setAutomaticGainControl(0, 0);
+    muteOn(MUTE_TEMP, true);  // the power up may have unmuted
   }
-  uint16_t tunedKhz = 0;
 
   uint32_t start = millis(), drawn = start;
   drawScreen();
@@ -192,26 +203,14 @@ static void scanSweep(bool &byButton)
     uint32_t hz = bandScanFreq(info.done);
     uint16_t freq = currentMode == FM ? hz / 10000 : hz / 1000;
 
-    if(freq != tunedKhz)
+    rxSetFrequency(freq);
+    uint32_t tuned = millis();
+    do
     {
-      rxSetFrequency(freq);
-      tunedKhz = freq;
-
-      uint32_t tuned = millis();
-      do
-      {
-        delay(10);
-        rx.getStatus(0, 0);
-      }
-      while(!rx.getTuneCompleteTriggered() && millis() - tuned < TUNE_TIMEOUT_MS);
-      if(isSSB()) applySSBBfoAt(freq, hz % 1000);
+      delay(10);
+      rx.getStatus(0, 0);
     }
-    else
-    {
-      // The same kHz again: only the BFO moves
-      applySSBBfoAt(freq, hz % 1000);
-      delay(BFO_SETTLE_MS);
-    }
+    while(!rx.getTuneCompleteTriggered() && millis() - tuned < TUNE_TIMEOUT_MS);
 
     rx.getCurrentReceivedSignalQuality();
     scanRssi[info.done] = rx.getCurrentRSSI();
@@ -231,12 +230,15 @@ static void scanSweep(bool &byButton)
   info.cancelled = info.done < info.count;
   info.ms = millis() - start;
 
-  rxSetFrequency(savedFreq);
-  if(isSSB())
+  if(ssb)
   {
-    setBandwidth();
+    // Back to SSB: patch, filter, AGC and the dial as they were
+    bands[bandIdx].currentFreq = savedDial;
+    selectBand(bandIdx, false);
+    currentBFO = savedBfo;
     applySSBBfo();
   }
+  else rxSetFrequency(savedFreq);
   muteOn(MUTE_TEMP, false);
   rx.setMaxDelaySetFrequency(TUNE_DELAY_DEFAULT);
 }
