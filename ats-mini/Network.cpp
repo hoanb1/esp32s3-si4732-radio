@@ -1401,6 +1401,11 @@ static void runControlAction(const ControlRequest &cr)
     } else if (action == "clear_traffic") {
       ft8ClearTraffic();
     } else if (action == "mute") {
+#if defined(BOARD_V3S)
+      // A mute set with the knob is released first
+      if (muteOn(MUTE_MAIN)) muteOn(MUTE_MAIN, false);
+      else
+#endif
       ft8ToggleSpeakerMute();
     } else if (action == "decode") {
       ft8RequestTestDecode();
@@ -1726,7 +1731,11 @@ static int buildStatusJson(char *json, size_t cap)
     clockAvailable() ? "true" : "false", ntpIsAvailable() ? "NTP" : "Manual",
     ft8GetCurrentSlotSecond(), ft8IsDecodingNow() ? "true" : "false",
     (unsigned long)ft8GetLastDurationMs(), ft8GetDigitalMode() != FT8_DIG_OFF ? ft8GetAdcVolume() : volume,
+#if defined(BOARD_V3S)
+    muteOn(MUTE_MAIN) || ft8IsSpeakerMuted() ? "true" : "false",
+#else
     ft8IsSpeakerMuted() ? "true" : "false",
+#endif
     ft8WebAudioActive() ? "true" : "false",
     ft8GetAdcAuto() ? "true" : "false", ssbPpmCal10 / 10.0f,
     ft8GetAudioLevel(), (unsigned int)heap_caps_get_free_size(MALLOC_CAP_8BIT),

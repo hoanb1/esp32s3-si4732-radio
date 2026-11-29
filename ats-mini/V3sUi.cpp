@@ -385,7 +385,7 @@ void v3sTabBar()
   if(knob)
   {
     // Say what the knob does now
-    spr.fillRect(0, 126, 320, 21, V3C_PANEL);
+    spr.fillRect(0, 124, 320, 23, V3C_PANEL); // The whole dial strip
     v3sText(160, 140, focus ? "Turn: choose - Push: open - Hold: back" : "Turn: choose - Push: edit - Hold: back",
       VF_115X, V3C_TEXT, V3_CENTER);
   }
