@@ -8,6 +8,7 @@
 #include <ft8_lib.h>
 #include "AutoCalMath.h"
 #include "AutoCal.h"
+#include <atomic>
 
 #ifdef BOARD_V3S
 #define CAL_BLOCKS     4       // ADC blocks per FFT frame (160 ms each)
@@ -27,7 +28,8 @@
 
 static_assert(CAL_FRAMES <= acal::MAX_FRAMES && CAL_SAMPLES <= CAL_NFFT, "Auto Cal frame setup");
 
-static volatile AutoCalState state = AUTOCAL_IDLE;
+static std::atomic<AutoCalState> state{AUTOCAL_IDLE};
+static std::atomic<bool> feeding{false};   // the decode task is inside autoCalFeed()
 static const char *error = "";
 static uint16_t refKhz = 0;
 static bool lcdOwned = false;
@@ -54,8 +56,11 @@ static int shownProgress;
 static int choice = 1;
 static bool saveSelected = true;
 
+// Called from loop() after the state has left AUTOCAL_RUNNING (or before it enters it)
 static void freeBuffers()
 {
+  // Let a feed that started while running finish with the buffers
+  while(feeding) delay(1);
   free(cfg);     cfg = NULL;
   free(timeBuf); timeBuf = NULL;
   free(spec);    spec = NULL;
@@ -157,7 +162,7 @@ void autoCalStart(uint16_t ref, bool lcd)
   tunedFreq = currentFrequency;
 }
 
-void autoCalFeed(const float *samples, int n, uint32_t block)
+static void feedFrame(const float *samples, int n, uint32_t block)
 {
   if(state != AUTOCAL_RUNNING || collector.total >= CAL_FRAMES) return;
   if(settle > 0) { settle--; return; }
@@ -173,6 +178,14 @@ void autoCalFeed(const float *samples, int n, uint32_t block)
   bool found = acal::analyzeFrame(cfg, timeBuf, CAL_SAMPLES, CAL_NFFT, spec, mag, &freq, &snr);
   collector.add(found, freq, snr);
   fill = 0;
+}
+
+void autoCalFeed(const float *samples, int n, uint32_t block)
+{
+  // Raised before the state check in feedFrame(), so freeBuffers() cannot miss this call
+  feeding = true;
+  feedFrame(samples, n, block);
+  feeding = false;
 }
 
 void autoCalSave()
