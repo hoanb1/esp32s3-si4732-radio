@@ -1,6 +1,6 @@
 # STATE (2026-11-29)
 
-ESP32 + SI4732 receiver (Amberwave firmware, based on ATS-Mini). Latest published release: [v2.35](https://github.com/hoanb1/amberwave/releases/tag/v2.35) (tag at `e8cf3a1`, binaries built by CI; web and V3S LCD redesign, `docs/design/v2.35/`).
+ESP32 + SI4732 receiver (Amberwave firmware, based on ATS-Mini). Latest published release: [v2.36](https://github.com/hoanb1/amberwave/releases/tag/v2.36) (tag at `7e2e81e`, binaries built by CI; V3S input model, tabs, themes, SSTV receive, `docs/design/`).
 
 Sessions: comms `local_45e5a0c4-745e-4885-b7aa-3a2a8658994b`, PM `local_4007313e-e324-4ec3-87f8-f24c11142071`.
 
@@ -17,12 +17,14 @@ Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3
 
 ## Board status
 - **V3S:** needs the wire SI4732 `LOUT` to `IO11` (`docs/source/mods.md`). 2.34 (local build of `3ad4d71`) was tested for Wi-Fi update, kept settings, bands, sleep/wake, an FT8 test recording, web audio and waterfall, and the remote listen-only guard. For 2.35, a local build of `ff0eaa7` was tested: it runs, and one web click opens the menu on the radio and FT8 screens. The published CI binary (`e8cf3a1`) was then installed over Wi-Fi from that 2.34-numbered build: confirmed in slot `app0`, the compared settings unchanged, web page served, no audio overruns after about 50 s.
-- **V3S, 2.36 pre-release:** local build of `acb6cf9` installed over Wi-Fi (slot `app0`, confirmed, no audio overruns). Through the web control API: turning moves only the focus and leaves the frequency alone, the focus returns to the last tab, Menu, Memory and Tune open, Tune tunes and returns after about 10 s. The first upload was cut off after 13 s (board stayed on 2.35); the retry without `Expect:` succeeded.
+- **V3S, 2.36:** local build of `7e2e81e` (the tagged commit) installed over Wi-Fi: slot `app1`, confirmed, no audio overruns. Through the web control API (simulated knob): tab bar with Back, turning moves only the focus, Back and Exit rows, hold goes back, Sleep from Menu > System and wake by a click, volume and mute, Memory preview with restore on leaving, theme change. The CI binaries of v2.36 were not flashed.
 - **Classic:** builds but 2.34 and 2.35 were not flashed or run on hardware, including transmit and the new web page. The board in use was left untouched.
 - **Web access:** no login by default. Requests with proxy or Cloudflare tunnel headers are listen-only; the public view still shows callsign and grid.
 
 ## Not verified
-- 2.36 hardware: physical knob gestures (focus-only rotation, Tune open and its 10 s return, tab focus 3 s return, volume in place with its 2 s return, click never leaving, 0.8 s hold back, Back and Exit rows, Sleep from Menu > System and wake by a push, Tune step selector, Memory Edit entries), the classic UI on hardware (including transmit), SSTV on air; web changes were not re-tested in a browser after the cleanup; volume auto-close countdown; Memory list LCD/web parity in detail.
+- 2.36 hardware: physical knob gestures (the above was simulated), LCD by eye, Tune step selector, Memory Edit entries, the volume and Tune idle returns after the final input model, the classic UI on hardware (including transmit), SSTV on air; web changes were not re-tested in a browser after the cleanup; OTA rollback on this build.
+- v2.36 release zips: not downloaded or checked; the release notes carry GitHub's asset digests.
+- 2.36 known minor issues: the Memory "Show" row footer overlaps the back icon; with sleep timer 0 and Sleep Behaviour "Unlocked", a click while asleep opens Volume instead of waking (a hold wakes).
 - v2.35 release zips were downloaded and checked (SHA-256 against GitHub digests, image checksums, merged offsets, partition tables). Only the V3S app image was flashed; the merged files and the classic build were not.
 - 2.35: physical encoder and the new tab bar, LCD screens by eye, serial click; classic UI on hardware.
 - 2.35 web page: per-digit tuning, seek, memory save, Calibration and Auto Cal, update from the new button, Wi-Fi editor, map with stations, web audio by ear. Remote blocking was tried only through a local proxy.
