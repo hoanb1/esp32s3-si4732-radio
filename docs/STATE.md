@@ -24,7 +24,7 @@ Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3
 ## Not verified
 - 2.36 hardware: physical knob gestures (the above was simulated), LCD by eye, Tune step selector, Memory Edit entries, the volume and Tune idle returns after the final input model, the classic UI on hardware (including transmit), SSTV on air; web changes were not re-tested in a browser after the cleanup; OTA rollback on this build.
 - v2.36 release zips were downloaded and checked (SHA-256 against GitHub digests and the release notes, app and bootloader image checksums, merged offsets, partition tables). The CI binaries were not flashed.
-- 2.36 known minor issues: the Memory "Show" row footer overlaps the back icon; with sleep timer 0 and Sleep Behaviour "Unlocked", a click while asleep opens Volume instead of waking (a hold wakes).
+- 2.36 known minor issues: with sleep timer 0 and Sleep Behaviour "Unlocked", a click while asleep opens Volume instead of waking (a hold wakes).
 - v2.35 release zips were downloaded and checked (SHA-256 against GitHub digests, image checksums, merged offsets, partition tables). Only the V3S app image was flashed; the merged files and the classic build were not.
 - 2.35: physical encoder and the new tab bar, LCD screens by eye, serial click; classic UI on hardware.
 - 2.35 web page: per-digit tuning, seek, memory save, Calibration and Auto Cal, update from the new button, Wi-Fi editor, map with stations, web audio by ear. Remote blocking was tried only through a local proxy.

@@ -232,6 +232,8 @@ static void defaultPreset(int idx, Preset *p)
   p->dig      = FT8_DIG_OFF;
   p->category = f.category;
   p->note     = f.note;
+  // The CW rows are USB with the narrowest filter, as the CW mode sets it
+  if(f.mode == USB && (f.category == PRESET_BEACON || strstr(f.name, " CW "))) p->bwIdx = 0;
   presetCopyName(p->name, sizeof(p->name), f.name);
 }
 

@@ -500,6 +500,7 @@ static const Bandwidth *bandwidths[4] =
 };
 
 static const uint8_t defaultBwIdx[4] = { 0, 4, 4, 4 };
+uint8_t getDefaultBwIdx(uint8_t mode) { return(defaultBwIdx[mode]); }
 
 static int getLastBandwidth(int mode)
 {

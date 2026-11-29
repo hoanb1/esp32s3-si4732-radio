@@ -154,7 +154,7 @@ static const struct
   V3S_PAGE("Calibration", VI_TARGET, PG_SYSTEM, v3sCalRows),
   V3S_PAGE("Memory", VI_MEMORY, PG_ROOT, v3sMemItems),
   V3S_PAGE("Preset", VI_MEMORY, PG_ROOT, v3sPresetItems),
-  V3S_PAGE("Show", VI_VIEW, PG_ROOT, v3sMemCatItems),
+  V3S_PAGE("Groups", VI_MEMORY, PG_ROOT, v3sMemCatItems),
   V3S_PAGE("Delete?", VI_CLEAR, PG_MEMACT, v3sDelItems),
   V3S_PAGE("Replace?", VI_SAVE12, PG_MEMACT, v3sRepItems),
   V3S_PAGE("Restore?", VI_BACK, PG_PREACT, v3sRstItems),

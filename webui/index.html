@@ -1433,7 +1433,9 @@ function listFreq(hz, isFm, bandId, band) {
   return `${khzText(khz)}${rest ? '.' + sub.replace(/0$/, '') : ''} kHz`;
 }
 const slotNo = slot => String(slot + 1).padStart(2, '0');
-const memText = it => `${it.freq} ${it.unit} · ${it.dig || it.mode}`;
+// CW is USB with the narrowest filter (bandwidth 0)
+const modeText = it => it.dig || (it.mode === 'USB' && it.bw === 0 ? 'CW' : it.mode);
+const memText = it => `${it.freq} ${it.unit} · ${modeText(it)}`;
 function memRow(it, key, tune) {
   const gone = it.deleted;
   const mark = gone ? `<span class="badge err">${icon('trash')}deleted</span>` : it.edited ? `<span class="badge warn">${icon('edit')}edited</span>` : '';
@@ -1444,7 +1446,7 @@ function memRow(it, key, tune) {
   return `<tr class="bm${gone ? ' gone' : ''}"${gone ? '' : ` title="Tune to ${esc(it.name)}" onclick="${tune}"`}>` +
     (it.builtin ? '' : `<td class="num mono">${slotNo(it.slot)}</td>`) +
     `<td class="nme"><span class="nm">${esc(it.name)}</span>${mark}${it.note ? `<small>${esc(it.note)}</small>` : ''}</td>` +
-    `<td class="frq mono">${esc(it.freq)} ${esc(it.unit)}<small>${esc(it.dig || it.mode)}</small></td><td class="act">${act}</td></tr>` +
+    `<td class="frq mono">${esc(it.freq)} ${esc(it.unit)}<small>${esc(modeText(it))}</small></td><td class="act">${act}</td></tr>` +
     (editKey === key && !gone ? editorRow(it) : '');
 }
 const emptyRow = slot => `<tr class="mt"><td class="num mono">${slotNo(slot)}</td><td class="nme">empty</td><td class="frq mono">- - -</td>` +

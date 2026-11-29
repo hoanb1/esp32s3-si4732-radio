@@ -1,7 +1,7 @@
 // V3S memory list: the memories and built-in presets of MemList.h, as the web page shows them.
 // Included by MenuV3s.inc.
 //
-// Rows: Back, the category filter, the entries, Exit. Turn previews a row, push recalls it.
+// Rows: Back, the group, the entries, Exit. Turn previews a row, push recalls it.
 
 static const char *const v3sMemCatName[PRESET_CATEGORIES] =
 {
@@ -36,6 +36,15 @@ static int v3sMemCount()
   return(v3sMemCat == PRESET_MEMORY ? getTotalMemories() : presetListCount(v3sMemCat));
 }
 
+// Stations in a group: the filled memories, or the presets of a category
+static int v3sMemGroupCount(uint8_t cat)
+{
+  if(cat != PRESET_MEMORY) return(presetListCount(cat));
+  int n = 0;
+  for(int i = 0 ; i < getTotalMemories() ; i++) n += memories[i].freq != 0;
+  return(n);
+}
+
 static int v3sMemSize() { return(v3sMemCount() + 3); }
 
 static int v3sMemSel()
@@ -57,7 +66,8 @@ static void v3sMemPreview()
 
   if(entry >= 0 && v3sMemCat == PRESET_MEMORY) tuned = tuneToMemory(&memories[memoryIdx]);
   else if(entry >= 0) tuned = presetPreview(presetListAt(v3sMemCat, entry));
-  if(!tuned) tuneToMemory(&newMemory);
+  // Back on the station the list was opened on, with its filter (a CW preset narrows it)
+  if(!tuned) tuneToMemory(&newMemory, -1, v3sSnap.bands[newMemory.band].bandwidthIdx);
 }
 
 static void v3sMemTurn(int enc)
@@ -251,13 +261,13 @@ static void v3sMemRename()
   v3sMemDone("Renamed", true);
 }
 
-static void v3sMemStation(V3sRow &r, uint32_t freqHz, uint8_t mode, uint8_t band, uint8_t dig, int slot)
+static void v3sMemStation(V3sRow &r, uint32_t freqHz, uint8_t mode, uint8_t band, uint8_t dig, int bwIdx, int slot)
 {
   char freq[16], number[4] = "";
   memListFreq(freq, sizeof(freq), freqHz, mode, band);
   if(slot >= 0) snprintf(number, sizeof(number), "%02d ", slot + 1);
   const char *what = dig == FT8_DIG_FT8 ? "FT8" : dig == FT8_DIG_FT4 ? "FT4" : dig == FT8_DIG_SSTV ? "SSTV" :
-                     mode < getTotalModes() ? bandModeDesc[mode] : "?";
+                     mode == USB && !bwIdx ? "CW" : mode < getTotalModes() ? bandModeDesc[mode] : "?";
   snprintf(r.name, sizeof(r.name), "%s%s %s %s", number, freq, memListUnit(freqHz, band), what);
 }
 
@@ -265,9 +275,10 @@ static void v3sMemRow(int pos, V3sRow &r)
 {
   if(!pos)
   {
-    r.icon = VI_VIEW;
-    strlcpy(r.name, "Show", sizeof(r.name));
-    strlcpy(r.value, v3sMemCatName[v3sMemCat], sizeof(r.value));
+    // The group listed below: a push opens the group list
+    r.icon = v3sMemCatItems[v3sMemCat].icon;
+    strlcpy(r.name, v3sMemCatName[v3sMemCat], sizeof(r.name));
+    snprintf(r.value, sizeof(r.value), "%d  >", v3sMemGroupCount(v3sMemCat));
     return;
   }
 
@@ -277,7 +288,8 @@ static void v3sMemRow(int pos, V3sRow &r)
     int slot = pos - 1;
     const Memory &m = memories[slot];
     if(!m.freq) { snprintf(r.name, sizeof(r.name), "%02d - - - empty", slot + 1); return; }
-    v3sMemStation(r, m.freq, m.mode, m.band, FT8_DIG_OFF, slot);
+    const MemoryExtra *x = memoryExtra(slot);
+    v3sMemStation(r, m.freq, m.mode, m.band, FT8_DIG_OFF, x ? x->bwIdx : -1, slot);
     memoryName(slot, r.value, sizeof(r.value));
     return;
   }
@@ -286,7 +298,7 @@ static void v3sMemRow(int pos, V3sRow &r)
   if(idx < 0) return;
   Preset p;
   builtinPreset(idx, &p);
-  v3sMemStation(r, p.freqHz, p.mode, p.band, p.dig, -1);
+  v3sMemStation(r, p.freqHz, p.mode, p.band, p.dig, p.bwIdx, -1);
   if(p.flags & PRESET_DELETED)
   {
     r.icon = VI_CLEAR;
@@ -305,7 +317,7 @@ const char *v3sMemStatus(char *right, size_t size)
   if(entry >= 0) snprintf(right, size, "%d/%d", entry + 1, v3sMemCount());
   if(v3sMemCursor == MEM_BACK) return("back");
   if(v3sMemCursor == MEM_EXIT) return("exit");
-  if(entry < 0) return("categories");
+  if(entry < 0) return("groups");
   return(v3sMemEdit ? "edit" : "recall");
 }
 
@@ -334,13 +346,7 @@ static void v3sMemItemValue(const V3sItem &it, V3sRow &r)
   else if(it.act == ACT_MEMEDIT) strlcpy(r.value, v3sMemEdit ? "On" : "Off", sizeof(r.value));
   else if(it.act == ACT_MEMCAT)
   {
-    int n = 0;
-    if(it.arg == PRESET_MEMORY)
-    {
-      for(int i = 0 ; i < getTotalMemories() ; i++) n += memories[i].freq != 0;
-    }
-    else n = presetListCount(it.arg);
-    snprintf(r.value, sizeof(r.value), "%d", n);
+    snprintf(r.value, sizeof(r.value), "%d", v3sMemGroupCount(it.arg));
     if(it.arg == v3sMemCat)
     {
       r.icon = VI_CHECK;

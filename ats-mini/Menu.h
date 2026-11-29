@@ -139,5 +139,6 @@ void changeMode(uint8_t mode, bool cw, bool drawLoadingSSB);   // FM, LSB, USB, 
 void changeDigitalMode(uint8_t dig);                           // FT8_DIG_*
 bool memoryDeletePending(uint8_t idx);   // second push deletes this slot
 bool tuneToMemory(const Memory *memory, int stepIdx = -1, int bwIdx = -1);
+uint8_t getDefaultBwIdx(uint8_t mode);
 
 #endif // MENU_H

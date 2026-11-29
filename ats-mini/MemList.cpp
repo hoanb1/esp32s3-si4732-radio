@@ -141,7 +141,11 @@ static bool presetRecall(int idx, bool digital)
   m.freq = p.freqHz;
   m.band = p.band;
   m.mode = p.mode;
-  return(tuneToMemory(&m, p.stepIdx, p.bwIdx));
+  int bwIdx = p.bwIdx;
+  // A voice preset does not keep the CW filter the band was left on
+  if(bwIdx < 0 && (p.mode == LSB || p.mode == USB) && !bands[p.band].bandwidthIdx)
+    bwIdx = getDefaultBwIdx(p.mode);
+  return(tuneToMemory(&m, p.stepIdx, bwIdx));
 }
 
 bool presetTune(int idx) { return(presetRecall(idx, true)); }
