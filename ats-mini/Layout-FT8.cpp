@@ -6,6 +6,7 @@
 #include "Utils.h"
 #include "Menu.h"
 #include "Draw.h"
+#include "V3sUi.h"
 #include "Storage.h"
 #include "Ft8Tx.h"
 #include "PskReporter.h"
@@ -230,7 +231,12 @@ static uint32_t abSlots[2] = {0, 0}, abDecodes[2] = {0, 0};   // [0] filter off,
 static volatile bool ft8IsDecoding = false;
 static uint32_t ft8LastDurationMs = 0;
 static int ft8LastDecodeCount = 0;
-static uint8_t ft8ViewMode = FT8_VIEW_LOG;   // FT8/FT4 open on the decoded message list
+#if defined(BOARD_V3S)
+#define FT8_VIEW_DEFAULT FT8_VIEW_SPLIT   // Waterfall beside the decoded messages
+#else
+#define FT8_VIEW_DEFAULT FT8_VIEW_LOG     // Decoded message list
+#endif
+static uint8_t ft8ViewMode = FT8_VIEW_DEFAULT;
 static uint8_t ft8DigitalMode = FT8_DIG_OFF;
 static bool ft8SpeakerMuted = false;  // Speaker amplifier off (SI4732 keeps feeding GPIO34); set automatically in FT8/FT4
 static uint8_t ft8AdcVolume = FT8_ADC_VOLUME;   // Speaker off by default in FT8/FT4 (the SI4732 runs loud for the ADC)
@@ -1521,7 +1527,7 @@ void ft8SetDigitalMode(uint8_t digMode) {
   ft8AbortDecode();
   // FT8/FT4 run the SI4732 loud for the ADC, so silence the speaker when entering them and restore it when leaving
   if (digMode != ft8DigitalMode) ft8SpeakerMuted = (digMode != FT8_DIG_OFF);
-  if (ft8DigitalMode == FT8_DIG_OFF && digMode != FT8_DIG_OFF) ft8ViewMode = FT8_VIEW_LOG;
+  if (ft8DigitalMode == FT8_DIG_OFF && digMode != FT8_DIG_OFF) ft8ViewMode = FT8_VIEW_DEFAULT;
   ft8DigitalMode = digMode;
   if (monInitialized) monitor_reset(&liveMon);
   slotDecoded = false;
@@ -1969,26 +1975,7 @@ void ft8PrintDiag() {
 }
 
 
-#if defined(BOARD_V3S)
-// FT8 screen colors come from the current theme, laid out like the main radio screen
-#define FT_BG       TH.bg
-#define FT_PANEL    TH.bg
-#define FT_STRIPE   panelColor()
-#define FT_GRID     TH.smeter_bar_empty
-#define FT_TEXT     TH.text
-#define FT_MUTED    TH.text_muted
-#define FT_DIM      TH.scan_grid
-#define FT_ACCENT   TH.smeter_bar
-#define FT_CQ       TH.rf_icon_conn
-#define FT_CQ_OLD   TH.scan_grid
-#define FT_CLOCK    TH.freq_hl_sel
-#define FT_SNR_LOW  TH.text_warn
-#define FT_DECODE   TH.freq_hl
-#define FT_WARN     TH.text_warn
-
-#define FT_TOP_H     38   // Header: S-meter, band & mode, indicators, frequency, clock
-#define FT_ROWS       7   // Message rows
-#else
+// Classic screen layout and palette
 // FT8 screen palette, on the sprite's RGB332 grid
 #define FT_BG       C332(0, 0, 0)
 #define FT_PANEL    C332(1, 1, 1)
@@ -2007,13 +1994,249 @@ void ft8PrintDiag() {
 
 #define FT_TOP_H     18   // Header bar
 #define FT_ROWS       8   // Message rows
-#endif
-
 #define FT_BODY_Y    (FT_TOP_H + 3)   // Body starts below the slot progress bar
 #define FT_BOT_Y    154   // Footer bar
 #define FT_WF_HZ0   200   // Waterfall spans 200..2900 Hz
 #define FT_WF_HZ1  2900
 #define FT_ROW_H     16
+
+#if defined(BOARD_V3S)
+
+//
+// V3S FT8/FT4 screen (docs/design/v2.35)
+//
+
+// Waterfall colours: dark green -> lime -> amber
+static uint16_t wfRamp[32];
+
+static void ft8InitRamp() {
+  static const uint8_t stops[5][3] = {
+    { 0x08, 0x14, 0x0C }, { 0x25, 0x50, 0x2C }, { 0x8B, 0xC5, 0x3F }, { 0xC6, 0xF4, 0x32 }, { 0xFF, 0xC2, 0x2E },
+  };
+  for (int i = 0; i < 32; i++) {
+    int pos = i * 4 * 256 / 31;
+    int s = pos >> 8, f = pos & 255;
+    if (s > 3) { s = 3; f = 256; }
+    uint8_t c[3];
+    for (int k = 0; k < 3; k++) c[k] = stops[s][k] + (stops[s + 1][k] - stops[s][k]) * f / 256;
+    wfRamp[i] = V3RGB(c[0], c[1], c[2]);
+  }
+}
+
+// webWf rows (newest first) scaled into the w x h box
+static void ft8DrawWaterfall(int x0, int y0, int w, int h) {
+  if (!wfRamp[31]) ft8InitRamp();
+  uint16_t *fb = (uint16_t *)spr.getPointer();
+  if (!fb) return;
+  uint8_t column[320];
+  for (int x = 0; x < w; x++) column[x] = (x * LCD_WF_COLS) / w;
+
+  for (int y = 0; y < h; y++) {
+    const uint8_t *row = &webWf[(y * LCD_WF_ROWS / h) * 120];
+    uint16_t *line = &fb[(y0 + y) * 320 + x0];
+    // Rounded corners
+    int inset = (y == 0 || y == h - 1) ? 3 : (y == 1 || y == h - 2) ? 1 : 0;
+    for (int x = inset; x < w - inset; x++) line[x] = __builtin_bswap16(wfRamp[row[column[x]] >> 3]);
+  }
+}
+
+// Newest waterfall row as bars, with markers for the stations of the latest slot
+static void ft8DrawSpectrum(int x0, int w, int yTop, int yBase) {
+  for (int c = 0; c < LCD_WF_COLS; c++) {
+    int barH = (webWf[c] * (yBase - yTop)) / 255;
+    int xa = x0 + (c * w) / LCD_WF_COLS;
+    int xb = x0 + ((c + 1) * w) / LCD_WF_COLS;
+    if (barH > 0) spr.fillRect(xa, yBase - barH, xb > xa ? xb - xa : 1, barH, V3C_LIME);
+  }
+  spr.drawFastHLine(x0, yBase, w, V3C_LINE);
+
+  for (int i = 0; i < ft8TrafficCount; i++) {
+    const FT8MessageEntry &e = ft8Traffic[i];
+    if (strcmp(e.timeStr, ft8Traffic[0].timeStr)) break;
+    if (e.freq < FT_WF_HZ0 || e.freq >= FT_WF_HZ1) continue;
+    int x = x0 + ((e.freq - FT_WF_HZ0) * w) / (FT_WF_HZ1 - FT_WF_HZ0);
+    spr.fillTriangle(x - 3, yTop, x + 3, yTop, x, yTop + 4, e.isCQ ? V3C_AMBER : V3C_TEXT);
+  }
+}
+
+// One decoded message; rows of older slots are dimmed
+static void ft8DrawMessageRow(const FT8MessageEntry &e, int baseline, bool withTime) {
+  bool fresh = !strcmp(e.timeStr, ft8Traffic[0].timeStr);
+  char buf[16];
+  int snrEnd = 108, hzEnd = 144, msgX = 154;
+  V3sFontId numFont = VF_115B;
+
+  if (withTime) {
+    unsigned int uh = 0, um = 0, us = 0;         // timeStr is UTC
+    sscanf(e.timeStr, "%u:%u:%u", &uh, &um, &us);
+    uint8_t lh = uh, lm = um;
+    clockToLocal(&lh, &lm);
+    snprintf(buf, sizeof(buf), "%02u:%02u:%02u", lh, lm, us);
+    v3sText(4, baseline, buf, VF_105B, V3C_MUTED);
+    snrEnd = 82; hzEnd = 118; msgX = 128;
+  }
+
+  snprintf(buf, sizeof(buf), "%+d", e.snr);
+  v3sText(snrEnd, baseline, buf, numFont, V3C_MUTED, V3_RIGHT);
+  snprintf(buf, sizeof(buf), "%u", e.freq);
+  v3sText(hzEnd, baseline, buf, numFont, V3C_MUTED, V3_RIGHT);
+
+  int maxW = 318 - msgX;
+  V3sFontId font = v3sTextWidth(e.msg, VF_12X) <= maxW ? VF_12X : VF_11B;
+  const char *msg = e.msg;
+  int x = msgX;
+  if (e.isCQ && !strncmp(msg, "CQ ", 3)) {
+    x += v3sText(x, baseline, "CQ ", font, fresh ? V3C_LIME : V3C_TICK);
+    msg += 3;
+  }
+  v3sText(x, baseline, msg, font, fresh ? V3C_TEXT : V3C_TICK, V3_LEFT, 318 - x);
+}
+
+// Message list under a column header; withTime: the full-width list view
+static void ft8DrawMessages(bool withTime) {
+  int left = withTime ? 4 : 86;
+  if (withTime) v3sText(4, 46, "Time", VF_10B, V3C_MUTED);
+  v3sText(withTime ? 82 : 108, 46, "SNR", VF_10B, V3C_MUTED, V3_RIGHT);
+  v3sText(withTime ? 118 : 144, 46, "Hz", VF_10B, V3C_MUTED, V3_RIGHT);
+  v3sText(withTime ? 128 : 154, 46, "Message", VF_10B, V3C_MUTED);
+  spr.drawFastHLine(left, 50, 318 - left, V3C_LINE);
+
+  int rows = withTime ? 6 : 5;
+  int first = withTime ? 62 : 64;
+  int pitch = withTime ? 14 : 17;
+  for (int i = 0; i < rows && i < ft8TrafficCount; i++)
+    ft8DrawMessageRow(ft8Traffic[i], first + i * pitch, withTime);
+}
+
+// Placeholder shown until the first message is decoded
+static void ft8DrawIdle(int cx) {
+  char buf[40];
+  v3sText(cx, 62, ft8GetDigitalMode() == FT8_DIG_FT4 ? "Listening for FT4" : "Listening for FT8", VF_13X, V3C_TEXT, V3_CENTER);
+  snprintf(buf, sizeof(buf), "Audio Vpp %d  RMS %.0f", lastAdcVpp, lastBlockRms);
+  v3sText(cx, 84, buf, VF_11B, V3C_MUTED, V3_CENTER);
+  snprintf(buf, sizeof(buf), "RSSI %u dBuV  SNR %u dB", rssi, snr);
+  v3sText(cx, 101, buf, VF_11B, V3C_MUTED, V3_CENTER);
+  if (ft8LastDurationMs) {
+    snprintf(buf, sizeof(buf), "Last slot: no decode (%lu ms)", (unsigned long)ft8LastDurationMs);
+    v3sText(cx, 124, buf, VF_10B, V3C_TICK, V3_CENTER);
+  }
+}
+
+static void ft8DrawHeader() {
+  char buf[32];
+  spr.fillRect(0, 0, 320, 22, V3C_PANEL);
+  spr.fillRoundRect(3, 3, 34, 16, 4, V3C_LIME);
+  v3sText(20, 15, ft8GetDisplayModeDesc(), VF_12X, V3C_BG, V3_CENTER);
+
+  uint32_t fHz = (uint32_t)currentFrequency * 1000UL + currentBFO;
+  snprintf(buf, sizeof(buf), "%lu.%03lu", (unsigned long)(fHz / 1000000UL), (unsigned long)((fHz / 1000UL) % 1000UL));
+  int x = 43 + v3sText(43, 17, buf, VF_17X, V3C_AMBER);
+  x += 4 + v3sText(x + 4, 16, "MHz", VF_10X, V3C_AMBER);
+  snprintf(buf, sizeof(buf), "%s %s", getCurrentBand()->bandName, bandModeDesc[currentMode]);
+  if (switchThemeEditor()) v3sText(x + 7, 15, TH.name, VF_10B, V3C_AMBER, V3_LEFT, 176 - x - 7);
+  else v3sText(x + 7, 15, buf, VF_10B, V3C_MUTED, V3_LEFT, 176 - x - 7);
+
+  uint8_t clockH = 0, clockM = 0, clockS = 0;
+  uint16_t utcMs = 0;
+  ft8GetCurrentUTC(&clockH, &clockM, &clockS, &utcMs);
+  clockToLocal(&clockH, &clockM);
+  bool saving = prefsAreWritten() || switchThemeEditor();
+  v3sIcon(saving ? VI_SAVE12 : VI_CLOCK12, 181, 5, saving ? V3C_AMBER : V3C_MUTED);
+  snprintf(buf, sizeof(buf), "%02u:%02u:%02u", clockH, clockM, clockS);
+  v3sText(196, 16, buf, VF_12X, V3C_TEXT);
+
+  int8_t wifi = getWiFiStatus();
+  if (wifi) v3sIcon(VI_WIFI14, 256, 4, wifi == 2 ? V3C_GOOD : wifi == 1 ? V3C_AMBER : V3C_OFF);
+  int percent = batteryPercent();
+  v3sBattery(274, 7, 13, 8, percent);
+  if (percent < 0) v3sIcon(VI_BOLT10, 296, 6, V3C_AMBER);
+  else {
+    snprintf(buf, sizeof(buf), "%d%%", percent);
+    v3sText(318, 15, buf, VF_10X, V3C_TEXT, V3_RIGHT);
+  }
+
+  // Slot progress, amber while the decoder runs
+  uint32_t slotLen = ft8GetDigitalMode() == FT8_DIG_FT4 ? 7500 : 15000;
+  uint32_t slotMs = (clockS * 1000UL + utcMs) % slotLen;
+  v3sIcon(VI_CLOCK11, 4, 24, V3C_LIME);
+  v3sText(19, 33, "Slot", VF_10B, V3C_MUTED);
+  spr.fillRoundRect(42, 26, 226, 7, 3, V3C_BAR_BG);
+  int fill = slotMs * 226 / slotLen;
+  if (fill >= 6) spr.fillRoundRect(42, 26, fill, 7, 3, ft8IsDecoding ? V3C_AMBER : V3C_LIME);
+  snprintf(buf, sizeof(buf), "%u/%s s", (unsigned)(slotMs / 1000), slotLen == 7500 ? "7.5" : "15");
+  v3sText(317, 33, buf, VF_11X, V3C_TEXT, V3_RIGHT);
+}
+
+static void ft8DrawFooter(const char *statusLine) {
+  char buf[32];
+  spr.drawFastHLine(0, 135, 320, V3C_LINE);
+  if (ft8ViewMode != FT8_VIEW_LOG) {
+    v3sText(3, 145, "200", VF_10B, V3C_MUTED);
+    v3sText(ft8ViewMode == FT8_VIEW_SPLIT ? 81 : 82, 145, ft8ViewMode == FT8_VIEW_SPLIT ? "2.9k Hz" : "- 2.9k Hz",
+            VF_10B, V3C_MUTED, ft8ViewMode == FT8_VIEW_SPLIT ? V3_RIGHT : V3_LEFT);
+  }
+
+  int left = ft8ViewMode == FT8_VIEW_WATERFALL ? 150 : 87;
+  if (statusLine && statusLine[0]) {
+    v3sText(left, 145, statusLine, VF_11X, V3C_TEXT, V3_LEFT, 318 - left);
+    return;
+  }
+
+  if (ft8ViewMode != FT8_VIEW_WATERFALL) {
+    if (ft8IsDecoding) v3sText(87, 145, "Decoding", VF_105X, V3C_AMBER);
+    else {
+      v3sIcon(VI_RX10, 87, 136, V3C_MUTED);
+      int x = 101 + v3sText(101, 145, "Rx ", VF_105B, V3C_MUTED);
+      snprintf(buf, sizeof(buf), "%d", ft8LastDecodeCount);
+      v3sText(x, 145, buf, VF_105X, V3C_TEXT);
+    }
+  }
+
+  // Audio level: ADC peak-to-peak, red when the waveform hits the ADC floor (clipping)
+  int afW = (lastAdcVpp * 28) / 1200;
+  if (afW > 28) afW = 28;
+  v3sText(150, 145, "AF", VF_10B, V3C_MUTED);
+  spr.fillRect(166, 139, 28, 6, V3C_BAR_BG);
+  spr.fillRect(166, 139, afW, 6, lastAdcMin < 16 ? V3C_RED : V3C_GOOD);
+  if (ft8SpeakerMuted) v3sText(199, 145, "Muted", VF_10B, V3C_AMBER);
+
+  if (pskrEnabled()) {
+    bool error = pskrHasError();
+    if (error) strcpy(buf, "PSK error");
+    else snprintf(buf, sizeof(buf), "PSK %lu sent", (unsigned long)pskrSentCount());
+    uint16_t color = error ? V3C_RED : V3C_GOOD;
+    int w = v3sText(317, 145, buf, VF_105B, color, V3_RIGHT);
+    v3sIcon(VI_UP10, 317 - w - 13, 136, color);
+  }
+}
+
+// FT8/FT4 decoder screen on the 320x170 sprite
+void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
+  spr.fillSprite(V3C_BG);
+  ft8DrawHeader();
+
+  if (ft8ViewMode == FT8_VIEW_SPLIT) {
+    ft8DrawWaterfall(3, 38, 78, 94);
+    if (ft8TrafficCount) ft8DrawMessages(false);
+    else ft8DrawIdle(202);
+  } else if (ft8ViewMode == FT8_VIEW_WATERFALL) {
+    ft8DrawSpectrum(3, 314, 38, 62);
+    ft8DrawWaterfall(3, 65, 314, 68);
+  } else {
+    if (ft8TrafficCount) ft8DrawMessages(true);
+    else ft8DrawIdle(160);
+  }
+
+  ft8DrawFooter(statusLine1);
+  v3sTabBar(V3_TAB_FT8);
+
+  // Menu/command side bar on top of everything
+  if (currentCmd != CMD_NONE && currentCmd != CMD_TABS) {
+    drawSideBar(currentCmd, MENU_OFFSET_X, MENU_OFFSET_Y, MENU_DELTA_X);
+  }
+}
+
+#else // Classic ESP32 screen
 
 // Waterfall heat map: 16 RGB332 steps, black -> blue -> cyan -> green -> yellow -> red -> white
 static const uint8_t wfLut[16] = {
@@ -2029,9 +2252,6 @@ static inline uint16_t wfColor(uint8_t v) {
 // Waterfall block: webWf rows (newest first) scaled into [x0, x0 + w) x [y0, y0 + rows * rowH)
 static void ft8DrawWaterfall(int x0, int w, int y0, int rows, int rowH) {
   uint8_t *fb = (spr.getColorDepth() == 8) ? (uint8_t *)spr.getPointer() : NULL;
-#if defined(BOARD_V3S)
-  spr.fillRect(x0, y0, w, rows * rowH, TFT_BLACK);   // The heat map needs black on light themes too
-#endif
   for (int r = 0; r < rows && r < LCD_WF_ROWS; r++) {
     const uint8_t *row = &webWf[r * 120];
     for (int c = 0; c < LCD_WF_COLS; c++) {
@@ -2170,28 +2390,6 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
   ft8GetCurrentUTC(&clockH, &clockM, &clockS, &utcMs);
   clockToLocal(&clockH, &clockM);
 
-#if defined(BOARD_V3S)
-  // Header as on the radio screen: S-meter, band & mode, preferences save, WiFi and battery
-  drawSaveIndicator(SAVE_OFFSET_X, SAVE_OFFSET_Y);
-  bool hasVoltage = drawBattery(BATT_OFFSET_X, BATT_OFFSET_Y);
-  drawWiFiIndicator(hasVoltage ? WIFI_OFFSET_X : BATT_OFFSET_X - 13, WIFI_OFFSET_Y);
-  spr.setFreeFont(&Orbitron_Light_24);
-  drawBandAndMode(getCurrentBand()->bandName, ft8GetDisplayModeDesc(), BAND_OFFSET_X, BAND_OFFSET_Y);
-  spr.setTextFont(1);
-  drawSMeter(getStrength(rssi), METER_OFFSET_X, METER_OFFSET_Y);
-
-  // Dial frequency and local clock
-  spr.setTextDatum(TL_DATUM);
-  spr.setTextColor(TH.freq_text);
-  int x = 2 + spr.drawString(buf, 2, 18, 4);
-  spr.setTextColor(TH.funit_text);
-  spr.drawString("MHz", x + 4, 20, 2);
-
-  snprintf(buf, sizeof(buf), "%02u:%02u:%02u", clockH, clockM, clockS);
-  spr.setTextDatum(TR_DATUM);
-  spr.setTextColor(FT_CLOCK);
-  spr.drawString(buf, 318, 20, 2);
-#else
   // Header: mode chip, band, dial frequency, local clock, WiFi, battery
   spr.fillRect(0, 0, 320, FT_TOP_H, FT_PANEL);
   int x = 2;
@@ -2212,7 +2410,6 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
 
   bool hasVoltage = drawBattery(BATT_OFFSET_X, 1);
   drawWiFiIndicator(hasVoltage ? WIFI_OFFSET_X : BATT_OFFSET_X - 13, 1, FT_PANEL);
-#endif
 
   // Slot progress (15 s), magenta while the decoder runs
   uint32_t slotMs = (clockS % 15) * 1000UL + utcMs;
@@ -2236,9 +2433,6 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
 
   // Footer: decode summary, audio level, speaker, IP (or a status message)
   spr.fillRect(0, FT_BOT_Y, 320, 170 - FT_BOT_Y, FT_PANEL);
-#if defined(BOARD_V3S)
-  spr.drawFastHLine(0, FT_BOT_Y, 320, FT_GRID);
-#endif
   spr.setTextDatum(ML_DATUM);
   if (statusLine1 && statusLine1[0]) {
     spr.setTextColor(FT_TEXT);
@@ -2295,6 +2489,8 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
     drawSideBar(currentCmd, MENU_OFFSET_X, MENU_OFFSET_Y, MENU_DELTA_X);
   }
 }
+
+#endif
 
 // Serial H: H<n> sets the spike threshold (0 = off), HA toggles the on/off A/B test, H prints the tally
 void ft8SpikeCommand(const char *args) {

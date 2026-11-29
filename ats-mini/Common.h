@@ -166,6 +166,7 @@ bool checkStopSeeking();
 // Battery.c
 float batteryMonitor();
 bool drawBattery(int x, int y);
+int batteryPercent();   // V3S, -1 while on external power
 
 // Scan.c
 void scanRun(uint16_t centerFreq, uint16_t step);

@@ -1,0 +1,358 @@
+#include "Common.h"
+#include "Themes.h"
+#include "Utils.h"
+#include "Menu.h"
+#include "Draw.h"
+#include "Storage.h"
+#include "V3sUi.h"
+
+#if defined(BOARD_V3S)
+
+#include <WiFi.h>
+#include "V3sAssets.h"
+
+uint8_t v3sTabFocus = V3_TAB_MENU;
+
+static const V3sFont *const fonts[] =
+{
+  &F10B, &F10X, &F105B, &F105X, &F11B, &F11X, &F115B, &F115X, &F12X, &F13X, &F15X, &F17X
+};
+
+static const V3sIcon *const icons[] =
+{
+  &I_CLOCK13, &I_WIFI15, &I_SAVE12, &I_STEP11, &I_BW11, &I_VOL11, &I_AGC11, &I_STEREO16, &I_TOWER13,
+  &I_TUNE14, &I_MODE14, &I_BARS14, &I_MENU14, &I_CLOCK12, &I_WIFI14, &I_CLOCK11, &I_RX10, &I_UP10, &I_BOLT10
+};
+
+// Blend a w x h block of 4-bit alpha pixels into the sprite
+static void blit(const uint8_t *bits, int x, int y, int w, int h, uint16_t color)
+{
+  uint16_t *fb = (uint16_t *)spr.getPointer();
+  if(!fb) return;
+
+  int i = 0;
+  for(int row = y ; row < y + h ; row++)
+    for(int col = x ; col < x + w ; col++, i++)
+    {
+      uint8_t a = (i & 1) ? bits[i >> 1] & 0x0F : bits[i >> 1] >> 4;
+      if(!a || col < 0 || col >= 320 || row < 0 || row >= SPR_BAND_H) continue;
+      uint16_t *p = &fb[row * 320 + col];   // The sprite stores pixels byte-swapped
+      uint16_t c = a == 15 ? color : spr.alphaBlend(a * 17, color, __builtin_bswap16(*p));
+      *p = __builtin_bswap16(c);
+    }
+}
+
+static const V3sGlyph &glyphOf(const V3sFont *f, char c)
+{
+  uint8_t u = (uint8_t)c;
+  return f->glyphs[(u < 32 || u > 126 ? '?' : u) - 32];
+}
+
+// UTF-8 continuation bytes draw nothing, so a non-ASCII letter shows as one '?'
+static inline bool skipByte(char c) { return ((uint8_t)c & 0xC0) == 0x80; }
+
+int v3sTextWidth(const char *text, V3sFontId font)
+{
+  int w4 = 0;
+  for(const char *p = text ; *p ; p++)
+    if(!skipByte(*p)) w4 += glyphOf(fonts[font], *p).adv4;
+  return (w4 + 2) >> 2;
+}
+
+int v3sText(int x, int y, const char *text, V3sFontId font, uint16_t color, V3sAlign align, int maxW)
+{
+  const V3sFont *f = fonts[font];
+  int width = v3sTextWidth(text, font);
+  bool cut = maxW > 0 && width > maxW;
+  int limit4 = 0;
+
+  if(cut)
+  {
+    int dots = v3sTextWidth("..", font);
+    int w4 = 0;
+    for(const char *p = text ; *p ; p++)
+    {
+      if(skipByte(*p)) continue;
+      int next = w4 + glyphOf(f, *p).adv4;
+      if(((next + 2) >> 2) + dots > maxW) break;
+      w4 = next;
+    }
+    limit4 = w4;
+    width = ((w4 + 2) >> 2) + dots;
+  }
+
+  if(align == V3_CENTER) x -= width / 2;
+  else if(align == V3_RIGHT) x -= width;
+
+  int x4 = x * 4;
+  auto put = [&](char c)
+  {
+    const V3sGlyph &g = glyphOf(f, c);
+    if(g.w) blit(f->bits + g.offset, ((x4 + 2) >> 2) + g.xoff, y + g.yoff, g.w, g.h, color);
+    x4 += g.adv4;
+  };
+
+  for(const char *p = text ; *p ; p++)
+  {
+    if(skipByte(*p)) continue;
+    if(cut && x4 - x * 4 >= limit4) break;
+    put(*p);
+  }
+  if(cut) { put('.'); put('.'); }
+  return width;
+}
+
+void v3sIcon(V3sIconId icon, int x, int y, uint16_t color)
+{
+  const V3sIcon *i = icons[icon];
+  blit(i->bits, x - 1, y - 1, i->side, i->side, color);   // 1 px padding in the bitmap
+}
+
+void v3sBattery(int x, int y, int w, int h, int percent)
+{
+  spr.drawRect(x, y, w, h, V3C_TEXT);
+  spr.fillRect(x + w, y + h / 2 - 2, 2, 4, V3C_TEXT);
+  int full = w - 4;
+  int fill = percent < 0 ? full : (full * percent + 50) / 100;
+  if(fill > 0) spr.fillRect(x + 2, y + 2, fill, h - 4, percent >= 0 && percent <= 15 ? V3C_RED : V3C_GOOD);
+}
+
+void v3sStatusBar()
+{
+  char buf[24];
+  spr.fillRect(0, 0, 320, 19, V3C_PANEL);
+
+  v3sIcon(VI_CLOCK13, 4, 3, V3C_MUTED);
+  const char *time = clockGet();
+  v3sText(20, 14, time ? time : "--:--", VF_13X, V3C_TEXT);
+
+  if(switchThemeEditor())
+    v3sText(62, 14, TH.name, VF_105B, V3C_AMBER, V3_LEFT, 120);
+  else
+    v3sText(62, 14, getWiFiIPAddress(), VF_105B, V3C_MUTED, V3_LEFT, 120);
+
+  if(prefsAreWritten() || switchThemeEditor()) v3sIcon(VI_SAVE12, 188, 3, V3C_AMBER);
+
+  int8_t wifi = getWiFiStatus();
+  if(wifi)
+  {
+    v3sIcon(VI_WIFI15, 214, 2, wifi == 2 ? V3C_GOOD : wifi == 1 ? V3C_AMBER : V3C_OFF);
+    if(wifi == 2 && WiFi.status() == WL_CONNECTED)
+    {
+      snprintf(buf, sizeof(buf), "%d", (int)WiFi.RSSI());
+      v3sText(231, 14, buf, VF_105B, V3C_TEXT);
+    }
+  }
+
+  int percent = batteryPercent();
+  v3sBattery(262, 5, 15, 9, percent);
+  if(percent < 0)
+    v3sIcon(VI_BOLT10, 288, 4, V3C_AMBER);
+  else
+  {
+    snprintf(buf, sizeof(buf), "%d%%", percent);
+    v3sText(317, 14, buf, VF_11X, V3C_TEXT, V3_RIGHT);
+  }
+}
+
+// Signal history, newest last
+#define SIG_POINTS 68
+static uint8_t sigHistory[SIG_POINTS];
+
+void v3sSignalSample(uint8_t level)
+{
+  memmove(sigHistory, sigHistory + 1, SIG_POINTS - 1);
+  sigHistory[SIG_POINTS - 1] = level;
+}
+
+static void infoRow(int row, V3sIconId icon, const char *label, const char *value)
+{
+  int y = 25 + row * 15;
+  v3sIcon(icon, 6, y, V3C_LIME);
+  int w = v3sText(20, y + 9, label, VF_10B, V3C_MUTED);
+  v3sText(76, y + 9, value, VF_115X, V3C_TEXT, V3_RIGHT, 76 - 22 - w);
+}
+
+void v3sInfoPanel()
+{
+  char buf[16];
+  spr.fillRoundRect(2, 22, 78, 100, 5, V3C_PANEL);
+  spr.drawRoundRect(2, 22, 78, 100, 5, V3C_LINE);
+
+  infoRow(0, VI_STEP11, "Step", getCurrentStep()->desc);
+  infoRow(1, VI_BW11, "BW", getCurrentBandwidth()->desc);
+
+  if(muteOn(MUTE_MAIN)) strcpy(buf, "Mute");
+  else if(muteOn(MUTE_SQUELCH)) snprintf(buf, sizeof(buf), "%d/sq", volume);
+  else snprintf(buf, sizeof(buf), "%d", volume);
+  infoRow(2, VI_VOL11, "Vol", buf);
+
+  if(!agcNdx && !agcIdx) strcpy(buf, "On");
+  else snprintf(buf, sizeof(buf), "Att %d", agcNdx);
+  infoRow(3, VI_AGC11, "AGC", buf);
+
+  spr.drawFastHLine(6, 85, 70, V3C_LINE);
+  v3sText(6, 96, "Signal", VF_10B, V3C_MUTED);
+  for(int i = 0 ; i < SIG_POINTS ; i++)
+  {
+    int h = sigHistory[i] * 20 / 64;
+    if(h > 20) h = 20;
+    if(h > 0) spr.drawFastVLine(8 + i, 119 - h, h, V3C_LIME);
+  }
+  spr.drawFastHLine(8, 119, SIG_POINTS, V3C_LINE);
+}
+
+// One seven-segment digit in a w x h cell with stroke t
+static void segDigit(int x, int y, int w, int h, int t, char c, uint16_t color)
+{
+  static const uint8_t segments[10] = { 0x3F, 0x06, 0x5B, 0x4F, 0x66, 0x6D, 0x7D, 0x07, 0x7F, 0x6F };
+  if(c < '0' || c > '9') return;
+  uint8_t s = segments[c - '0'];
+  int half = (h - t) / 2;
+  int upper = half + 1 - t, lower = h - t - (half + t - 1);
+
+  if(s & 0x01) spr.fillRect(x + t, y, w - 2 * t, t, color);
+  if(s & 0x02) spr.fillRect(x + w - t, y + t, t, upper, color);
+  if(s & 0x04) spr.fillRect(x + w - t, y + half + t - 1, t, lower, color);
+  if(s & 0x08) spr.fillRect(x + t, y + h - t, w - 2 * t, t, color);
+  if(s & 0x10) spr.fillRect(x, y + half + t - 1, t, lower, color);
+  if(s & 0x20) spr.fillRect(x, y + t, t, upper, color);
+  if(s & 0x40) spr.fillRect(x + t, y + half, w - 2 * t, t, color);
+}
+
+// hl: digit selected by the encoder (see getFreqInputPos), top bit: digit selector on, 100: none
+void v3sFrequency(uint8_t hl)
+{
+  const int left = 90, right = 250;
+  char text[16];
+  int decimals;
+
+  if(currentMode == FM)
+  {
+    snprintf(text, sizeof(text), "%u.%02u", currentFrequency / 100, currentFrequency % 100);
+    decimals = 2;
+  }
+  else
+  {
+    uint32_t hz = (uint32_t)currentFrequency * 1000 + (isSSB() ? currentBFO : 0);
+    snprintf(text, sizeof(text), "%lu.%03lu", (unsigned long)(hz / 1000), (unsigned long)(hz % 1000));
+    decimals = 3;
+  }
+
+  // Largest digit pitch that fits (37 px for four digits)
+  int n = strlen(text) - 1;
+  int pitch = 37, w, dotW, t, h, total;
+  for(;; pitch--)
+  {
+    w = pitch * 28 / 37;
+    dotW = pitch * 11 / 37;
+    total = (n - 1) * pitch + w + dotW;
+    if(total <= right - left || pitch <= 12) break;
+  }
+  t = (pitch * 6 + 18) / 37;
+  if(t < 3) t = 3;
+  h = w * 12 / 5;
+  if(h > 50) h = 50;
+  int y = 67 - h / 2;
+
+  // Digit places count from the right
+  auto digitX = [&](int place) { return right - w - place * pitch - (place >= decimals ? dotW : 0); };
+
+  for(int i = strlen(text) - 1, place = 0 ; i >= 0 ; i--)
+  {
+    if(text[i] == '.')
+    {
+      int dot = t < 4 ? 4 : t;
+      int gapL = digitX(decimals) + w, gapR = digitX(decimals - 1);
+      spr.fillRect((gapL + gapR - dot) / 2, y + h - dot, dot, dot, V3C_AMBER);
+    }
+    else
+    {
+      segDigit(digitX(place), y, w, h, t, text[i], V3C_AMBER);
+      place++;
+    }
+  }
+
+  v3sText(258, 91, currentMode == FM ? "MHz" : "kHz", VF_15X, V3C_AMBER);
+
+  // Underline of the selected digit; odd positions (steps of 5) cover two digits
+  bool selectOn = hl & 0x80;
+  hl &= 0x7F;
+  if(hl < (currentMode == FM ? 9 : 15))
+  {
+    int place = hl / 2;
+    int x0 = digitX(place + (hl & 1));
+    int x1 = digitX(place) + w;
+    if(x0 < 84) x0 = 84;
+    spr.fillRect(x0, y + h + 2, x1 - x0, 3, selectOn ? V3C_RED : V3C_LIME);
+  }
+}
+
+void v3sDial(uint32_t freq)
+{
+  spr.fillRect(0, 124, 320, 23, V3C_PANEL);
+
+  const Band *band = getCurrentBand();
+  uint32_t minUnit = band->minimumFreq / 10;
+  uint32_t maxUnit = band->maximumFreq / 10;
+
+  // 16 px per scale unit (10 dial steps), the tuned frequency in the middle
+  for(int32_t unit = (int32_t)(freq / 10) - 11 ; unit <= (int32_t)(freq / 10) + 11 ; unit++)
+  {
+    int x = 160 + (unit * 10 - (int32_t)freq) * 16 / 10;
+    if(unit < (int32_t)minUnit || unit > (int32_t)maxUnit || x < 0 || x >= 320) continue;
+
+    bool major = !(unit % 5);
+    spr.drawFastVLine(x, 125, major ? 7 : 4, major ? V3C_MUTED : V3C_TICK);
+    if(major)
+    {
+      char label[12];
+      if(currentMode == FM) snprintf(label, sizeof(label), "%ld.%ld", (long)(unit / 10), (long)(unit % 10));
+      else if(unit >= 100) snprintf(label, sizeof(label), "%ld.%02ld", (long)(unit / 100), (long)(unit % 100));
+      else snprintf(label, sizeof(label), "%ld", (long)(unit * 10));
+      bool centre = x > 152 && x < 168;
+      if(x > 12 && x < 308)
+        v3sText(x, 143, label, centre ? VF_105X : VF_105B, centre ? V3C_TEXT : V3C_MUTED, V3_CENTER);
+    }
+  }
+
+  spr.fillTriangle(154, 124, 166, 124, 160, 130, V3C_RED);
+  spr.fillRect(159, 128, 2, 6, V3C_RED);
+}
+
+void v3sTabBar(uint8_t active)
+{
+  static const struct { V3sIconId icon; int ix, tx; const char *label; } tabs[V3_TABS] =
+  {
+    { VI_TUNE14,  17,  36, "Tune" },
+    { VI_MODE14,  94, 112, "Mode" },
+    { VI_BARS14, 180, 198, "FT8"  },
+    { VI_MENU14, 255, 273, "Menu" },
+  };
+
+  spr.fillRect(0, 147, 320, 23, V3C_BG);
+  spr.drawFastHLine(0, 147, 320, V3C_LINE);
+
+  bool focus = currentCmd == CMD_TABS;
+  if(focus) active = v3sTabFocus;
+
+  for(int i = 0 ; i < V3_TABS ; i++)
+  {
+    bool on = i == active;
+    if(on)
+    {
+      // The encoder focus has a white ring around the pill
+      if(focus)
+      {
+        spr.fillRoundRect(2 + i * 80, 149, 76, 20, 10, V3C_TEXT);
+        spr.fillRoundRect(4 + i * 80, 151, 72, 16, 8, V3C_LIME);
+      }
+      else spr.fillRoundRect(2 + i * 80, 149, 76, 20, 10, V3C_LIME);
+    }
+    uint16_t color = on ? V3C_BG : V3C_TEXT;
+    v3sIcon(tabs[i].icon, tabs[i].ix, 152, color);
+    v3sText(tabs[i].tx, 163, tabs[i].label, VF_11X, color);
+  }
+}
+
+#endif // BOARD_V3S

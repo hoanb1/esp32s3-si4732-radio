@@ -61,6 +61,30 @@ float batteryMonitor()
   return(batteryVolts);
 }
 
+#if defined(BOARD_V3S)
+//
+// Battery charge in percent from its voltage, -1 while on external power
+//
+int batteryPercent()
+{
+  static const struct { float volts; int percent; } curve[] =
+  {
+    { 3.40, 0 }, { BATT_SOC_LEVEL1, 25 }, { BATT_SOC_LEVEL2, 50 }, { BATT_SOC_LEVEL3, 75 }, { 4.10, 100 }
+  };
+
+  batteryMonitor();
+  if(switchThemeEditor()) batteryVolts = 4.0;
+  if(batteryVolts > 4.3) return -1;
+
+  if(batteryVolts <= curve[0].volts) return 0;
+  for(int i = 1 ; i < 5 ; i++)
+    if(batteryVolts <= curve[i].volts)
+      return curve[i - 1].percent + (int)((batteryVolts - curve[i - 1].volts) * (curve[i].percent - curve[i - 1].percent)
+                                          / (curve[i].volts - curve[i - 1].volts) + 0.5);
+  return 100;
+}
+#endif
+
 //
 // Show last measured battery voltage and status at given screen
 // coordinates. Return true if voltage was drawn.

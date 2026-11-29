@@ -4,62 +4,106 @@
 #include "Menu.h"
 #include "Draw.h"
 #include "Layout-FT8.h"
+#include "V3sUi.h"
 
 #if defined(BOARD_V3S)
 
-// The upstream ATS-Mini default screen
+// First line of the RDS radio text, else the program info
+static const char *rdsLine()
+{
+  for(const char *rt = getRadioText() ; *rt ; rt += strlen(rt) + 1)
+    return rt;
+  return getProgramInfo();
+}
+
+static void drawSignalRow()
+{
+  char buf[16];
+  int strength = getStrength(rssi);   // 1..17: S0..S9, then +10..+60 dB
+
+  const char *name = getStationName();
+  if((uint8_t)*name == 0xFF) name++;
+  if(*name) v3sIcon(VI_TOWER13, 83, 94, V3C_TEXT);
+  int w = *name ? v3sText(99, 105, name, VF_13X, V3C_TEXT, V3_LEFT, 218) : 0;
+  const char *rds = rdsLine();
+  if(*rds && 317 - (99 + w + 8) > 30)
+    v3sText(317, 105, rds, VF_11B, V3C_MUTED, V3_RIGHT, 317 - (99 + w + (w ? 8 : 0)));
+
+  if(strength <= 10) snprintf(buf, sizeof(buf), "S%d", strength - 1);
+  else snprintf(buf, sizeof(buf), "+%d", (strength - 10) * 10);
+  v3sText(84, 119, buf, VF_11X, V3C_GOOD);
+
+  for(int i = 0 ; i < 12 ; i++)
+  {
+    bool on = i < strength * 12 / 17;
+    spr.fillRect(100 + i * 7, 110, 5, 10, !on ? V3C_OFF : i < 8 ? V3C_GOOD : V3C_AMBER);
+  }
+
+  int x = 188 + v3sText(188, 119, "RSSI ", VF_10B, V3C_MUTED);
+  snprintf(buf, sizeof(buf), "%u", rssi);
+  x += v3sText(x, 119, buf, VF_11X, V3C_TEXT);
+  v3sText(x, 119, " dBuV", VF_10B, V3C_MUTED);
+  snprintf(buf, sizeof(buf), "%u", snr);
+  w = v3sTextWidth(buf, VF_11X);
+  v3sText(317, 119, buf, VF_11X, V3C_TEXT, V3_RIGHT);
+  v3sText(317 - w, 119, "SNR ", VF_10B, V3C_MUTED, V3_RIGHT);
+}
+
+// Tab shown as active: the one that leads to the current command
+static uint8_t activeTab()
+{
+  if(currentCmd == CMD_MODE) return V3_TAB_MODE;
+  if(currentCmd == CMD_NONE || currentCmd == CMD_FREQ || currentCmd == CMD_SEEK) return V3_TAB_TUNE;
+  return V3_TAB_MENU;
+}
+
+// The V3S default screen (docs/design/v2.35)
 void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
 {
-  // Preferences save, battery and WiFi indicators
-  drawSaveIndicator(SAVE_OFFSET_X, SAVE_OFFSET_Y);
-  bool has_voltage = drawBattery(BATT_OFFSET_X, BATT_OFFSET_Y);
-  drawWiFiIndicator(has_voltage ? WIFI_OFFSET_X : BATT_OFFSET_X - 13, WIFI_OFFSET_Y);
+  spr.fillSprite(V3C_BG);
+  v3sStatusBar();
 
-  drawClockIp(18);
+  // Mode and band badges, FM stereo
+  const char *mode = ft8GetDisplayModeDesc();
+  spr.fillRoundRect(84, 22, 34, 16, 4, V3C_LIME);
+  v3sText(101, 34, mode, VF_12X, V3C_BG, V3_CENTER);
+  const char *bandName = getCurrentBand()->bandName;
+  int bw = v3sTextWidth(bandName, VF_11X) + 10;
+  if(bw < 40) bw = 40;
+  spr.drawRoundRect(122, 22, bw, 16, 4, V3C_LIME);
+  v3sText(122 + bw / 2, 34, bandName, VF_11X, V3C_LIME, V3_CENTER);
 
-  // Band and mode
-  spr.setFreeFont(&Orbitron_Light_24);
-  drawBandAndMode(getCurrentBand()->bandName, ft8GetDisplayModeDesc(), BAND_OFFSET_X, BAND_OFFSET_Y);
-
-  if(switchThemeEditor())
+  if(currentMode == FM && rx.getCurrentPilot())
   {
-    spr.setTextDatum(TR_DATUM);
-    spr.setTextColor(TH.text_warn);
-    spr.drawString(TH.name, 319, BATT_OFFSET_Y + 17, 2);
+    v3sIcon(VI_STEREO16, 250, 22, V3C_GOOD);
+    v3sText(317, 34, "Stereo", VF_11X, V3C_GOOD, V3_RIGHT);
   }
 
-  // Frequency, units, and optionally a highlighted digit
-  drawFrequency(
-    currentFrequency,
-    FREQ_OFFSET_X, FREQ_OFFSET_Y,
-    FUNIT_OFFSET_X, FUNIT_OFFSET_Y,
-    currentCmd == CMD_FREQ ? getFreqInputPos() + (pushAndRotate ? 0x80 : 0) : 100
-  );
+  v3sFrequency(currentCmd == CMD_FREQ ? getFreqInputPos() + (pushAndRotate ? 0x80 : 0) : 100);
+  drawSignalRow();
 
-  // Station or channel name, if present
-  if(*getStationName() == 0xFF)
-    drawLongStationName(getStationName() + 1, MENU_OFFSET_X + 1 + 76 + MENU_DELTA_X + 2, RDS_OFFSET_Y);
-  else if(*getStationName())
-    drawStationName(getStationName(), RDS_OFFSET_X, RDS_OFFSET_Y);
+  // Left column: radio settings, or the open menu on top of it
+  v3sInfoPanel();
+  if(currentCmd != CMD_NONE && currentCmd != CMD_FREQ && currentCmd != CMD_TABS)
+    drawSideBar(currentCmd, MENU_OFFSET_X, MENU_OFFSET_Y, MENU_DELTA_X);
 
-  // Left-side menu/info bar
-  drawSideBar(currentCmd, MENU_OFFSET_X, MENU_OFFSET_Y, MENU_DELTA_X);
+  uint32_t dialFreq = isSSB()? (currentFrequency + currentBFO/1000) : currentFrequency;
 
-  // S-meter and FM pilot
-  drawSMeter(getStrength(rssi), METER_OFFSET_X, METER_OFFSET_Y);
-  drawStereoIndicator(METER_OFFSET_X, METER_OFFSET_Y, (currentMode==FM) && rx.getCurrentPilot());
-
+  // Scan graph and status messages take the place of the scale and the tabs
   if(currentCmd == CMD_SCAN)
   {
-    drawScanGraphs(isSSB()? (currentFrequency + currentBFO/1000) : currentFrequency);
+    spr.fillRect(0, 124, 320, 46, V3C_BG);
+    drawScanGraphs(dialFreq);
   }
-  else if(!drawWiFiStatus(statusLine1, statusLine2, STATUS_OFFSET_X, STATUS_OFFSET_Y))
+  else if(statusLine1 || statusLine2)
   {
-    // Show radio text if present, else show frequency scale
-    if(*getRadioText() || *getProgramInfo())
-      drawRadioText(STATUS_OFFSET_Y, STATUS_OFFSET_Y + 25);
-    else
-      drawScale(isSSB()? (currentFrequency + currentBFO/1000) : currentFrequency);
+    spr.fillRect(0, 124, 320, 46, V3C_BG);
+    drawWiFiStatus(statusLine1, statusLine2, STATUS_OFFSET_X, STATUS_OFFSET_Y);
+  }
+  else
+  {
+    v3sDial(dialFreq);
+    v3sTabBar(activeTab());
   }
 }
 

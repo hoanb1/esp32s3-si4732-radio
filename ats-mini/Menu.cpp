@@ -9,6 +9,9 @@
 #include "PskReporter.h"
 #include "StationEdit.h"
 #include "AutoCal.h"
+#include "V3sUi.h"
+#include "Storage.h"
+#include "PerfMon.h"
 
 //
 // Bands Menu
@@ -1161,6 +1164,42 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
   return(true);
 }
 
+#if defined(BOARD_V3S)
+// Open the highlighted bottom tab; a short press just leaves the tabs
+static void clickTabs(uint8_t tab, bool shortPress)
+{
+  currentCmd = CMD_NONE;
+  if(shortPress) return;
+
+  switch(tab)
+  {
+    case V3_TAB_TUNE:
+      // Leaves FT8/FT4; on the radio screen the knob then picks the digit to tune
+      if(ft8GetDigitalMode() == FT8_DIG_OFF)
+        currentCmd = CMD_FREQ;
+      else
+      {
+        digitalOff();
+        prefsRequestSave(SAVE_ALL);
+      }
+      break;
+    case V3_TAB_MODE:
+      currentCmd = CMD_MODE;
+      break;
+    case V3_TAB_FT8:
+      if(ft8GetDigitalMode() == FT8_DIG_OFF)
+      {
+        changeDigitalMode(FT8_DIG_FT8);
+        prefsRequestSave(SAVE_ALL);
+      }
+      break;
+    case V3_TAB_MENU:
+      currentCmd = CMD_MENU;
+      break;
+  }
+}
+#endif
+
 bool clickHandler(uint16_t cmd, bool shortPress)
 {
   switch(cmd)
@@ -1179,6 +1218,9 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_SEEK:     clickSeek(shortPress);break;
     case CMD_SCAN:     clickScan(shortPress);break;
     case CMD_FREQ:     return(clickFreq(shortPress));
+#if defined(BOARD_V3S)
+    case CMD_TABS:     clickTabs(v3sTabFocus, shortPress);break;
+#endif
     default:           return(false);
   }
 
@@ -1201,6 +1243,7 @@ int findBandForKhz(uint16_t khz)
 
 void selectBand(uint8_t idx, bool drawLoadingSSB)
 {
+  uint32_t perfStart = micros();
   g_si4732Busy = true;
   // Silence click on some hardware versions
   // https://github.com/esp32-si4732/ats-mini/discussions/103
@@ -1234,6 +1277,7 @@ void selectBand(uint8_t idx, bool drawLoadingSSB)
   // Unmute the sound
   muteOn(MUTE_TEMP, false);
   g_si4732Busy = false;
+  perfAdd(PERF_BAND, micros() - perfStart);
 }
 
 //
