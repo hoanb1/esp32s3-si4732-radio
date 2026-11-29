@@ -1161,7 +1161,8 @@ static void runControlAction(const ControlRequest &cr)
       }
     } else if (action == "freq_unit") {
       String v = getParamStr("val");   // Display unit of the current band
-      if (v == "khz") freqUnitSet(bandIdx, FREQ_UNIT_KHZ);
+      if (v == "auto") freqUnitSet(bandIdx, FREQ_UNIT_AUTO);
+      else if (v == "khz") freqUnitSet(bandIdx, FREQ_UNIT_KHZ);
       else if (v == "mhz") freqUnitSet(bandIdx, FREQ_UNIT_MHZ);
       else if (v == "toggle") freqUnitToggle();
     } else if (action == "freq") {
