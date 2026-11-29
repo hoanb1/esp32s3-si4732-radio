@@ -29,7 +29,7 @@ static const V3sItem v3sRootItems[] =
   {"Band", VI_BAND, ACT_EDIT, CMD_BAND},
   {"Mode", VI_MODE, ACT_EDIT, CMD_MODE},
   {"Receiver", VI_BANDWIDTH, ACT_PAGE, PG_RECEIVER},
-  {"FT8", VI_RX10, ACT_PAGE, PG_FT8},
+  {"FT8", VI_DOWNLOAD, ACT_PAGE, PG_FT8},
   {"Display", VI_SUN, ACT_PAGE, PG_DISPLAY},
   {"Network and Time", VI_GLOBE, ACT_PAGE, PG_NETWORK},
   {"System", VI_GEAR, ACT_PAGE, PG_SYSTEM},
@@ -115,7 +115,7 @@ static const struct
 {
   V3S_PAGE("Menu", VI_MENU14, PG_ROOT, v3sRootItems),
   V3S_PAGE("Receiver", VI_BANDWIDTH, PG_ROOT, v3sReceiverItems),
-  V3S_PAGE("FT8", VI_RX10, PG_ROOT, v3sFt8Items),
+  V3S_PAGE("FT8", VI_DOWNLOAD, PG_ROOT, v3sFt8Items),
   V3S_PAGE("Display", VI_SUN, PG_ROOT, v3sDisplayItems),
   V3S_PAGE("Network and Time", VI_GLOBE, PG_ROOT, v3sNetworkItems),
   V3S_PAGE("System", VI_GEAR, PG_ROOT, v3sSystemItems),

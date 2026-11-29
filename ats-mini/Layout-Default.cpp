@@ -36,7 +36,8 @@ static void drawSignalRow()
   for(int i = 0 ; i < 12 ; i++)
   {
     bool on = i < strength * 12 / 17;
-    spr.fillRect(100 + i * 7, 110, 5, 10, !on ? V3C_OFF : i < 8 ? V3C_GOOD : V3C_AMBER);
+    // Starts clear of the widest label ("+60")
+    spr.fillRect(108 + i * 6, 110, 5, 10, !on ? V3C_OFF : i < 8 ? V3C_GOOD : V3C_AMBER);
   }
 
   int x = 188 + v3sText(188, 119, "RSSI ", VF_10B, V3C_MUTED);

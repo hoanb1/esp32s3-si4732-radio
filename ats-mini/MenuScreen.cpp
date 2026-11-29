@@ -12,7 +12,8 @@
 // Header strip: icon, title and a short state on the right
 static void header(V3sIconId icon, const char *title, const char *right = "", uint16_t color = V3C_MUTED)
 {
-  spr.fillScreen(V3C_BG);
+  // fillScreen() on a sprite only covers the panel's native 170 px width
+  spr.fillRect(0, 0, 320, 170, V3C_BG);
   spr.fillRect(0, 0, 320, 24, V3C_PANEL);
   v3sIcon(icon, 8, 4, color == V3C_RED ? V3C_RED : V3C_LIME);
   int w = v3sTextWidth(right, VF_115X);
