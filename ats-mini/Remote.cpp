@@ -602,10 +602,12 @@ int remoteDoCommand(char key)
     case 'z': // Manually sync FT8 slot to :00s
       ft8SyncSlotManual();
       break;
+#if !defined(BOARD_V3S)
     case 'u': // Cycle LCD layout (Default -> S-Meter -> FT8)
       uiLayoutIdx = (uiLayoutIdx + 1) % (UI_FT8 + 1);
       event |= REMOTE_PREFS;
       break;
+#endif
     case '1': case '2': case '3': case '4': case '5':
     case '6': case '7':
     {

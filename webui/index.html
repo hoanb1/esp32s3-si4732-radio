@@ -17,6 +17,7 @@
 :root[data-theme=mono] #stationMap{--text:#fff;--muted:#ccc;--card:#222;--border:#777;--btn:#222;--inset:#111;--accent:#fff;--on-accent:#000;color:var(--text)}
 :root[data-theme=mono] .legend-dot{outline:1px solid #000}
 *{box-sizing:border-box;margin:0;padding:0}
+.v3s .classic{display:none!important}
 html{-webkit-text-size-adjust:100%;scrollbar-color:var(--border) var(--bg)}
 body{font:14px/1.4 Manrope,system-ui,-apple-system,'Segoe UI',Roboto,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;overflow-x:hidden}
 .mono{font-family:ui-monospace,'Cascadia Mono',Consolas,'Courier New',monospace}
@@ -50,12 +51,12 @@ main>*,.colL>*,.colR>*{min-width:0;scroll-margin-top:110px}
 #secRx{order:1}#waRow{order:2}#secAud{order:3}#secMem{order:4}#secWf{order:5}#secFt8{order:6}#secSstv{order:6}#mapCard{order:10}#foot{order:11}
 body:not(.dig):not(.showft) #secFt8{display:none}
 body:not(.sstv):not(.showsstv) #secSstv{display:none}
-#sstvCanvas{width:100%;max-width:640px;height:auto;margin:0 auto;background:#000;border:1px solid var(--border);border-radius:10px;image-rendering:pixelated}
+#sstvCanvas{width:100%;max-width:640px;height:auto;margin:0 auto;background:var(--inset);border:1px solid var(--border);border-radius:10px;image-rendering:pixelated}
 .sstvbar{height:6px;border-radius:999px;background:var(--inset);overflow:hidden}.sstvbar i{display:block;height:100%;width:0;background:var(--accent)}
 .sstvinfo{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s1)}
 #sstvList{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:var(--s2)}
 #sstvList figure{margin:0;display:flex;flex-direction:column;gap:var(--s1)}
-#sstvList canvas{width:100%;height:auto;border-radius:8px;background:#000}
+#sstvList canvas{width:100%;height:auto;border-radius:8px;background:var(--inset)}
 #sstvList figcaption{display:flex;justify-content:space-between;align-items:center;gap:var(--s1);font-size:.72rem}
 @media(min-width:1100px){main{grid-template-columns:minmax(0,1fr) 370px}.colL,.colR{display:flex;flex-direction:column;gap:var(--s2);min-width:0}.colL{grid-column:1;order:1}.colR{grid-column:2;order:2}.colL>*,.colR>*{order:0}#mapCard,#foot{grid-column:1/-1}}
 #secFt8 .cols{grid-template-columns:minmax(0,1fr)}
@@ -163,6 +164,7 @@ input[type=range]{accent-color:var(--accent);cursor:pointer;flex:1;min-width:80p
 .freq .ar:hover{background:var(--btn);color:var(--red);opacity:1}
 .freq .dc:hover .ar,.freq .dc:focus-within .ar{opacity:1}
 .freq .dc.off .ar{visibility:hidden}
+.freq .blank{visibility:hidden}
 @media(hover:none),(pointer:coarse),(max-width:600px){.freq .dc{min-width:32px}.freq .ar{opacity:1;height:32px;line-height:32px;font-size:.75rem}.freq .dc.sm{min-width:24px}}
 @media(max-width:380px){.freq{--dh:48px;gap:4px}.freq .dc{min-width:28px}.freq .dc.sm{min-width:22px}#unitDisplay{font-size:1rem;padding:2px 3px}}
 #freqEdit{font-size:calc(var(--dh)*.7);font-weight:900;width:7.5ch;padding:0 6px;background:var(--inset);color:var(--freq);border:2px solid var(--freq);border-radius:8px;line-height:1.3}
@@ -212,17 +214,17 @@ td.act button:hover{background:var(--red);color:var(--on-accent)}
 #stationMap{position:relative;height:min(62vh,440px);border:1px solid var(--border);border-radius:10px;background:var(--inset);overflow:hidden;touch-action:none;cursor:grab;user-select:none}
 #stationMap.drag{cursor:grabbing}
 #mapSvg{width:100%;height:100%;display:block}
-#mapSvg .land{fill:#1b1b1b}
-#mapSvg .coast{fill:none;stroke:#808080;stroke-width:.8;vector-effect:non-scaling-stroke}
-#mapSvg .border{fill:none;stroke:#555;stroke-width:.6;vector-effect:non-scaling-stroke}
-#mapSvg .grid{fill:none;stroke:#333;stroke-width:.6;vector-effect:non-scaling-stroke}
-#mapSvg .glabel{fill:#555;font:600 7px ui-monospace,monospace}
+#mapSvg .land{fill:var(--card)}
+#mapSvg .coast{fill:none;stroke:var(--tick);stroke-width:.8;vector-effect:non-scaling-stroke}
+#mapSvg .border{fill:none;stroke:var(--border);stroke-width:.6;vector-effect:non-scaling-stroke}
+#mapSvg .grid{fill:none;stroke:var(--line);stroke-width:.6;vector-effect:non-scaling-stroke}
+#mapSvg .glabel{fill:var(--tick);font:600 7px ui-monospace,monospace}
 #mapSvg .path{fill:none;stroke-width:1.2;stroke-opacity:.45;stroke-linecap:round;vector-effect:non-scaling-stroke;pointer-events:none}
 #mapSvg .path.p2p{stroke-dasharray:5 3}
 #mapSvg .path.hi{stroke-width:2.2;stroke-opacity:1}
-#mapSvg .dot{stroke:#000;vector-effect:non-scaling-stroke;cursor:pointer}
-#mapSvg .dot:hover{stroke:#fff}
-#mapSvg .home{fill:var(--red);stroke:#fff;vector-effect:non-scaling-stroke}
+#mapSvg .dot{stroke:var(--bg);vector-effect:non-scaling-stroke;cursor:pointer}
+#mapSvg .dot:hover{stroke:var(--text)}
+#mapSvg .home{fill:var(--red);stroke:var(--text);vector-effect:non-scaling-stroke}
 .map-btns{position:absolute;top:8px;right:8px;display:flex;flex-direction:column;gap:var(--s1)}
 .map-btns button{width:28px;height:28px;padding:0;font-size:.9rem}
 .map-pop{position:absolute;z-index:2;background:var(--card);border:1px solid var(--border);border-radius:10px;padding:6px var(--s2);font-size:.76rem;pointer-events:none;max-width:280px;box-shadow:0 4px 14px rgba(0,0,0,.5)}
@@ -576,7 +578,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     </span>
   </div>
   <div id="stationMap"><svg id="mapSvg" xmlns="http://www.w3.org/2000/svg"><g id="mapWorld"></g><g id="mapGridG"></g><g id="mapLines"></g><g id="mapDots"></g><g id="mapHeard"></g></svg><div class="map-note" id="mapNote">Loading map…</div><div class="map-btns"><button onclick="mapZoom(1.6)" title="Zoom in">+</button><button onclick="mapZoom(1/1.6)" title="Zoom out">−</button><button onclick="mapFit()" title="Fit stations">⤢</button></div><div class="map-pop hidden" id="mapPop"></div></div>
-  <div class="note">SNR:<span class="legend-dot" style="background:#ffffff"></span>≥ 0 dB<span class="legend-dot" style="background:#00fc00"></span>-1…-12<span class="legend-dot" style="background:#2f9bff"></span>-13…-18<span class="legend-dot" style="background:#7a7a7a"></span>below -18<span class="txonly"><span class="legend-dot" style="background:none;border:2px solid #ff9800;width:7px;height:7px"></span>heard me (PSKReporter)</span></div>
+  <div class="note">SNR:<span class="legend-dot" style="background:var(--snr0)"></span>≥ 0 dB<span class="legend-dot" style="background:var(--snr1)"></span>-1…-12<span class="legend-dot" style="background:var(--snr2)"></span>-13…-18<span class="legend-dot" style="background:var(--snr3)"></span>below -18<span class="txonly"><span class="legend-dot" style="background:none;border:2px solid var(--amber);width:7px;height:7px"></span>heard me (PSKReporter)</span></div>
  </div>
 
 <div id="foot"><a id="srcLink" href="https://github.com/hoanb1/amberwave" target="_blank" rel="noopener" title="Source code on GitHub"><svg class="ic" aria-hidden="true"><use href="#i-link"/></svg>Source code</a><span id="footVer">Amberwave</span></div>
@@ -667,12 +669,12 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
   <summary><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><h2>Display</h2><b class="gv" id="sumTheme">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
 <div class="sec" id="secDisplay">
     <div class="ch"><h2>LCD</h2></div>
-    <div class="fr"><span class="lb">Layout</span><div class="seg f1">
+    <div class="fr classic"><span class="lb">Layout</span><div class="seg f1">
       <button id="lcdLay0" onclick="sendCtrl('lcd_layout',{val:0})">Default</button><button id="lcdLay1" onclick="sendCtrl('lcd_layout',{val:1})">S-Meter</button><button id="lcdLay2" onclick="sendCtrl('lcd_layout',{val:2})">FT8</button></div></div>
-    <div class="fr"><span class="lb" title="Used by the FT8 layout">LCD view</span><div class="seg f1">
+    <div class="fr"><span class="lb" title="Used by the FT8/FT4 screen">LCD view</span><div class="seg f1">
       <button id="lcdView0" onclick="sendCtrl('view',{mode:0})">Split</button><button id="lcdView1" onclick="sendCtrl('view',{mode:1})">Waterfall</button><button id="lcdView2" onclick="sendCtrl('view',{mode:2})">Messages</button><button id="lcdView3" onclick="sendCtrl('view',{mode:3})">Map</button></div></div>
     <div class="fr"><span class="lb">Theme</span><button onclick="sendCtrl('theme',{val:-1})" title="Next LCD color theme">Next: <span id="themeNameTxt">--</span></button>
-      <button onclick="sendCtrl('view_toggle')" title="Cycle the LCD layout">Cycle layout</button></div>
+      <button class="classic" onclick="sendCtrl('view_toggle')" title="Cycle the LCD layout">Cycle layout</button></div>
     <div class="fr"><span class="lb">Brightness</span><input type="range" id="brtSlider" min="15" max="255" step="5" oninput="T('brtValTxt',this.value)" onchange="sendCtrl('brt',{val:this.value})"><b class="v mono" id="brtValTxt">--</b></div>
     <div id="encBox">
     <div class="sub">Encoder remote</div>
@@ -1028,22 +1030,27 @@ function freqText(hz, modeId, mhz) {
   return big + (mhz ? ' ' : '.') + (hz % 10 ? sub : sub.slice(0, 2));
 }
 const unitName = mhz => mhz ? 'MHz' : 'kHz';
-// Digits are updated in place, so hover and keyboard focus survive a step
+// Digits are updated in place, so hover and keyboard focus survive a step.
+// The cells come from the band's widest value (Hz included outside FM) and unused ones stay
+// blank, so the number never changes size or moves while tuning
 function drawDigits(hz, modeId, mhz) {
-  const sig = `${hz}|${modeId}|${mhz}`;
+  const isFm = modeId === 0, ssb = modeId === 1 || modeId === 2;
+  const max = Number(curStatus.band_max || 0) * (isFm ? 1e4 : 1e3);
+  const sig = `${hz}|${modeId}|${mhz}|${max}`;
   if (sig === freqDigitsSig) return;
   freqDigitsSig = sig;
-  const isFm = modeId === 0, ssb = modeId === 1 || modeId === 2;
-  const txt = freqText(hz, modeId, mhz);
-  const lowest = isFm ? (mhz ? 1e4 : 1e3) : !ssb ? 1e3 : hz % 10 ? 1 : 10;   // value of the last digit
-  const box = $('freqDisplay'), shape = txt.replace(/\d/g, '0');
-  const tail = ssb ? shape.lastIndexOf(mhz ? ' ' : '.') : -1;   // the Hz, in smaller type
+  // Non-FM texts are laid out as SSB with all three Hz digits
+  const full = v => isFm ? freqText(v, 0, mhz)
+    : `${freqText(v, 3, mhz)}${mhz ? ' ' : '.'}${String(v % 1000).padStart(3, '0')}`;
+  const txt = full(hz), widest = full(Math.max(max, hz));
+  const box = $('freqDisplay'), shape = widest.replace(/\d/g, '0');
+  const tail = isFm ? shape.length : shape.length - 4;   // separator and the Hz, in smaller type
   const key = `${shape}|${tail}`;
   if (box.dataset.shape !== key) {
     box.dataset.shape = key;
     box.textContent = '';
     for (let i = 0; i < shape.length; i++) {
-      const small = tail >= 0 && i >= tail ? ' sm' : '';
+      const small = i >= tail ? ' sm' : '';
       if (shape[i] !== '0') { const p = document.createElement('span'); p.className = (shape[i] === ' ' ? 'fgap' : 'fdot') + small; p.textContent = shape[i]; box.append(p); continue; }
       const c = document.createElement('span');
       c.className = 'dc' + small;
@@ -1051,19 +1058,26 @@ function drawDigits(hz, modeId, mhz) {
       box.append(c);
     }
   }
+  // Right-align the value in the cells; AM has no Hz, so its three cells stay blank
+  const shown = txt.replace(/\D/g, '');
   const cells = box.querySelectorAll('.dc');
-  const digits = txt.replace(/\D/g, '');
-  for (let n = 0; n < digits.length; n++) {
-    const place = lowest * Math.pow(10, digits.length - 1 - n);
+  const pad = cells.length - shown.length;
+  const noHz = !isFm && !ssb;
+  for (const el of box.querySelectorAll('.sm')) el.classList.toggle('blank', noHz);
+  const base = isFm ? (mhz ? 1e4 : 1e3) : 1;   // value of the last cell
+  for (let n = 0; n < cells.length; n++) {
+    const place = base * Math.pow(10, cells.length - 1 - n);
     const c = cells[n], dg = c.children[1];
-    // FM tunes in 10 kHz, AM in 1 kHz, SSB/CW/FT8 down to 10 Hz
-    const off = (isFm && place < 10000) || (!isFm && !ssb && place < 1000);
+    const digit = n < pad || (noHz && place < 1000) ? '' : shown[n - pad];
+    c.classList.toggle('blank', !digit);
+    // FM tunes in 10 kHz, AM in 1 kHz, SSB/CW/FT8 down to 1 Hz
+    const off = !digit || (isFm && place < 10000);
     c.classList.toggle('off', off);
     c.dataset.hz = place;
-    setDigit(dg, digits[n]);
+    setDigit(dg, digit);
     dg.tabIndex = off ? -1 : 0;
     const name = place >= 1e6 ? `${place / 1e6} MHz` : place >= 1000 ? `${place / 1000} kHz` : `${place} Hz`;
-    dg.setAttribute('aria-label', `${digits[n]}, ${name} digit`);
+    dg.setAttribute('aria-label', `${digit}, ${name} digit`);
     c.children[0].setAttribute('aria-label', `Up ${name}`);
     c.children[2].setAttribute('aria-label', `Down ${name}`);
   }
@@ -1371,7 +1385,7 @@ function applyStatus(d) {
   for (let i = 0; i < 3; i++) {
     C('lcdLay' + i, d.lcd_layout === i ? 'on' : '');
   }
-  for (let i = 0; i < 4; i++) C('lcdView' + i, d.lcd_layout === 2 && d.lcd_view === i ? 'on' : '');
+  for (let i = 0; i < 4; i++) C('lcdView' + i, (isV3s || d.lcd_layout === 2) && d.lcd_view === i ? 'on' : '');
 
   const slotMax = isFt4 ? 8 : 15, slotCur = (d.slot || 0) % slotMax, lbl = isFt4 ? 'FT4' : 'FT8';
   T('digTitleMode', lbl);
@@ -1879,14 +1893,14 @@ function drawSlotOverlay() {
   for (let i = 0; i < WF_ROWS; i++) {
     if (hrBlk[i] !== 0) continue;
     const y = Math.round((i + 1) / WF_ROWS * H) - dpr;   // bottom edge of the first row of the slot
-    wfOvCtx.fillStyle = 'rgba(255,193,7,.85)';
+    wfOvCtx.fillStyle = css('--amber');
     wfOvCtx.fillRect(0, y, W, Math.max(1, dpr));
     const sec = hrSlot[i] * 15, mm = Math.floor(sec / 60);
     const hh = (mm > minNow + 5 ? hourNow + 23 : hourNow) % 24;   // slot from the previous hour
     const label = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:${String(sec % 60).padStart(2, '0')}`;
-    wfOvCtx.fillStyle = 'rgba(0,0,0,.75)';
+    wfOvCtx.fillStyle = css('--card');
     wfOvCtx.fillRect(2 * dpr, y - 14 * dpr, wfOvCtx.measureText(label).width + 6 * dpr, 13 * dpr);
-    wfOvCtx.fillStyle = '#ffc107';
+    wfOvCtx.fillStyle = css('--amber');
     wfOvCtx.fillText(label, 5 * dpr, y - 2 * dpr);
   }
 }
@@ -2199,7 +2213,7 @@ function clearMap() {
   saveStations(); renderMap();
 }
 function snrClass(s) { return s >= 0 ? 0 : s >= -12 ? 1 : s >= -18 ? 2 : 3; }
-function snrColor(s) { return ['#ffffff', '#00fc00', '#2f9bff', '#7a7a7a'][snrClass(s)]; }
+function snrColor(s) { return `var(--snr${snrClass(s)})`; }
 
 // Equirectangular map, 2 SVG units per degree (same projection as /map.svg); centered on the home longitude
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -2686,7 +2700,7 @@ function renderHeardMap() {
     const ll = gridToLatLon(h.grid);
     if (!ll) return;
     const [x, y] = toXY(ll);
-    const c = svgEl('circle', { cx: wrapX(x), cy: y, r: 8, fill: 'none', stroke: '#ff9800', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }, g);
+    const c = svgEl('circle', { cx: wrapX(x), cy: y, r: 8, fill: 'none', stroke: 'var(--amber)', 'stroke-width': 2, 'vector-effect': 'non-scaling-stroke' }, g);
     svgEl('title', {}, c).textContent = `${h.call} ${h.grid} · ${h.snr === null ? '' : h.snr + ' dB · '}${h.mhz.toFixed(3)} MHz`;
   });
 }
@@ -2934,6 +2948,7 @@ function autoCalStart() {
 }
 autoCalPoll();
 
+let isV3s = false;
 async function aboutFetch() {
   let d;
   try { d = await req('/api/about'); } catch (e) { return; }
@@ -2945,7 +2960,9 @@ async function aboutFetch() {
   T('footVer', d.name + ' v' + d.version);
   T('sumVer', 'v' + d.version);
   T('sumStation', [d.call, d.grid].filter(Boolean).join(' · ') || 'Not set');
-  T('hdrBoard', String(d.board).startsWith('V3S') ? 'V3S' : '');
+  isV3s = String(d.board).startsWith('V3S');
+  document.documentElement.classList.toggle('v3s', isV3s);   // hides the .classic controls
+  T('hdrBoard', isV3s ? 'V3S' : '');
   T('hdrIp', d.ip);
   $('abFeatures').innerHTML = d.features.map(f => `<span class="chip">${esc(f)}</span>`).join('');
 }

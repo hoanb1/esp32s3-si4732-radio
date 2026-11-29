@@ -10,6 +10,7 @@
 #include "MenuScreen.h"
 #include "FreqFont.h"
 #include "FreqUnit.h"
+#include "V3sUi.h"
 
 //
 // Move a color up (steps > 0) or down the RGB332 grid by whole levels
@@ -99,10 +100,15 @@ bool drawWiFiStatus(const char *statusLine1, const char *statusLine2, int x, int
   if(statusLine1 || statusLine2)
   {
     // Draw two lines of network status
+#if defined(BOARD_V3S)
+    if(statusLine1) v3sText(x, y+3, statusLine1, VF_13X, V3C_TEXT, V3_CENTER, 312);
+    if(statusLine2) v3sText(x, y+23, statusLine2, VF_11X, V3C_MUTED, V3_CENTER, 312);
+#else
     spr.setTextDatum(TC_DATUM);
     spr.setTextColor(TH.rds_text);
     if(statusLine1) spr.drawString(statusLine1, x, y, 2);
     if(statusLine2) spr.drawString(statusLine2, x, y+17, 2);
+#endif
     return(true);
   }
 
@@ -257,7 +263,11 @@ void drawMessage(const char *msg)
   drawBands([msg]() {
     spr.fillSprite(TH.bg);
     drawScreenContent(0, 0);
+#if defined(BOARD_V3S)
+    v3sMessage(msg);
+#else
     drawZoomedMenu(msg, true);
+#endif
   });
 }
 
@@ -440,10 +450,8 @@ void drawFrequency(uint32_t freq, int x, int y, int ux, int uy, uint8_t hl)
 
     if(isSSB())
     {
-      // Small Hz digits, the 1 Hz one only when it is in use
-      bool ones = hz % 10 || hl < 2;
-      if(ones) snprintf(text, sizeof(text), "%s%03lu", mhz ? "" : ".", (unsigned long)(hz % 1000));
-      else snprintf(text, sizeof(text), "%s%02lu", mhz ? "" : ".", (unsigned long)(hz % 1000 / 10));
+      // Small Hz digits, always three so nothing moves
+      snprintf(text, sizeof(text), "%s%03lu", mhz ? "" : ".", (unsigned long)(hz % 1000));
       spr.setTextDatum(ML_DATUM);
       spr.drawString(text, (mhz ? 8 : 4) + x, 17 + y, 4);
       // Without the dot the small digits start further left
@@ -724,8 +732,10 @@ static void drawScreenContent(const char *statusLine1, const char *statusLine2)
   // FT8/FT4 always get the decoder screen; listening modes use the chosen radio layout
   if(ft8GetDigitalMode() != FT8_DIG_OFF)
     drawLayoutFT8(statusLine1, statusLine2);
+#if !defined(BOARD_V3S)
   else if(uiLayoutIdx == UI_SMETER)
     drawLayoutSmeter(statusLine1, statusLine2);
+#endif
   else
     drawLayoutDefault(statusLine1, statusLine2);
 

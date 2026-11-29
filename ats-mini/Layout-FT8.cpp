@@ -2225,8 +2225,17 @@ static void ft8DrawHeader() {
 
   uint32_t fHz = (uint32_t)currentFrequency * 1000UL + currentBFO;
   bool mhz = freqUnitMhz();
+  // Fixed digit cells ending where the band's widest frequency ends: nothing moves
+  freqUnitFormat(buf, sizeof(buf), getCurrentBand()->maximumFreq * 1000UL, false, mhz);
+  int x = 43;
+  for (const char *c = buf; *c; c++) x += isdigit((unsigned char)*c) ? 10 : 5;
   freqUnitFormat(buf, sizeof(buf), fHz, false, mhz);
-  int x = 43 + v3sText(43, 17, buf, VF_17X, V3C_AMBER);
+  for (int i = strlen(buf) - 1, right = x; i >= 0; i--) {
+    char c[2] = { buf[i], 0 };
+    int cell = isdigit((unsigned char)buf[i]) ? 10 : 5;
+    right -= cell;
+    v3sText(right + cell / 2, 17, c, VF_17X, V3C_AMBER, V3_CENTER);
+  }
   x += 4 + v3sText(x + 4, 16, mhz ? "MHz" : "kHz", VF_10X, V3C_AMBER);
   snprintf(buf, sizeof(buf), "%s %s", getCurrentBand()->bandName, bandModeDesc[currentMode]);
   if (switchThemeEditor()) v3sText(x + 7, 15, TH.name, VF_10B, V3C_AMBER, V3_LEFT, 176 - x - 7);
@@ -2504,9 +2513,15 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
   x += drawChip(ft8GetDisplayModeDesc(), x, 1, FT_BG, ft4 ? C332(7, 4, 0) : FT_ACCENT, true) + 4;
   x += drawChip(getCurrentBand()->bandName, x, 1, FT_MUTED, FT_PANEL, false) + 6;
 
-  spr.setTextDatum(ML_DATUM);
   spr.setTextColor(FT_TEXT);
-  x += spr.drawString(buf, x, 9, 2);
+  // Right-aligned to the width of the band's widest frequency, so the unit stays put
+  char widest[16];
+  freqUnitFormat(widest, sizeof(widest), getCurrentBand()->maximumFreq * 1000UL, false, mhz);
+  for (char *c = widest; *c; c++) if (isdigit((unsigned char)*c)) *c = '0';
+  x += spr.textWidth(widest, 2);
+  spr.setTextDatum(MR_DATUM);
+  spr.drawString(buf, x, 9, 2);
+  spr.setTextDatum(ML_DATUM);
   spr.setTextColor(FT_MUTED);
   spr.drawString(mhz ? " MHz" : " kHz", x, 9, 2);
 

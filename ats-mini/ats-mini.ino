@@ -1038,7 +1038,7 @@ void loop()
         case CMD_TABS:
         {
           // Move the highlight along the bottom tabs, then the info tiles if the screen has them
-          int count = uiLayoutIdx != UI_SMETER && ft8GetDigitalMode() == FT8_DIG_OFF ? V3_TABS + 4 : V3_TABS;
+          int count = ft8GetDigitalMode() == FT8_DIG_OFF ? V3_TABS + 4 : V3_TABS;
           v3sTabFocus = (v3sTabFocus + count + (encCount > 0 ? 1 : -1)) % count;
           needRedraw = true;
           break;

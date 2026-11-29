@@ -57,7 +57,6 @@ static const V3sItem v3sDisplayItems[] =
 {
   {"Brightness", VI_SUN, ACT_EDIT, CMD_BRT},
   {"Theme", VI_PALETTE, ACT_EDIT, CMD_THEME},
-  {"UI Layout", VI_LAYOUT, ACT_EDIT, CMD_UI},
   {"Units", VI_VIEW, ACT_EDIT, CMD_FREQUNIT},
   {"Sleep", VI_MOON, ACT_PAGE, PG_SLEEP},
   {"Scroll Direction", VI_SCROLL, ACT_EDIT, CMD_SCROLL},
@@ -207,7 +206,7 @@ static bool v3sIsEditor(uint16_t cmd)
   {
     case CMD_MODE: case CMD_BAND: case CMD_AGC: case CMD_BANDWIDTH: case CMD_STEP:
     case CMD_SOFTMUTE: case CMD_AVC: case CMD_SQUELCH: case CMD_FT8VIEW: case CMD_BRT: case CMD_CAL:
-    case CMD_RDS: case CMD_UTCOFFSET: case CMD_FM_REGION: case CMD_THEME: case CMD_UI:
+    case CMD_RDS: case CMD_UTCOFFSET: case CMD_FM_REGION: case CMD_THEME:
     case CMD_SCROLL: case CMD_SLEEP: case CMD_SLEEPMODE: case CMD_PSKR: case CMD_WIFIMODE: case CMD_PPM:
     case CMD_MEMORY: case CMD_FREQUNIT:
       return(true);
@@ -241,7 +240,6 @@ static int32_t v3sEditGet(uint16_t cmd)
     case CMD_RDS:       return(rdsModeIdx);
     case CMD_UTCOFFSET: return(utcOffsetIdx);
     case CMD_THEME:     return(themeIdx);
-    case CMD_UI:        return(uiLayoutIdx);
     case CMD_ZOOM:      return(zoomMenu);
     case CMD_SCROLL:    return(scrollDirection);
     case CMD_SLEEP:     return(currentSleep);
@@ -309,7 +307,6 @@ static void v3sEditRestore(uint16_t cmd, int32_t v)
     case CMD_RDS:       rdsModeIdx = v; doRDSMode(0); break;
     case CMD_UTCOFFSET: utcOffsetIdx = v; doUTCOffset(0); break;
     case CMD_THEME:     themeIdx = v; break;
-    case CMD_UI:        uiLayoutIdx = v; break;
     case CMD_ZOOM:      zoomMenu = v; break;
     case CMD_SCROLL:    scrollDirection = v; break;
     case CMD_SLEEP:     currentSleep = v; break;
@@ -638,7 +635,6 @@ static int v3sChoiceCount(uint16_t cmd)
     case CMD_UTCOFFSET: return(getTotalUTCOffsets());
     case CMD_FM_REGION: return(ITEM_COUNT(fmRegions));
     case CMD_THEME:     return(getTotalThemes());
-    case CMD_UI:        return(ITEM_COUNT(uiLayoutDesc));
     case CMD_SLEEPMODE: return(ITEM_COUNT(sleepModeDesc));
     case CMD_WIFIMODE:  return(ITEM_COUNT(wifiModeDesc));
     case CMD_ZOOM: case CMD_SCROLL: case CMD_PSKR: return(2);
@@ -690,7 +686,6 @@ static void v3sChoiceName(uint16_t cmd, int i, V3sRow &r)
       return;
     case CMD_FM_REGION: name = fmRegions[i].desc; break;
     case CMD_THEME:     name = theme[i].name; break;
-    case CMD_UI:        name = uiLayoutDesc[i]; break;
     case CMD_SLEEPMODE: name = sleepModeDesc[i]; break;
     case CMD_WIFIMODE:  name = wifiModeDesc[i]; break;
     case CMD_ZOOM:      name = i ? "On" : "Off"; break;
@@ -758,9 +753,6 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
       else strlcpy(v, freqUnitName(), n);
       break;
     case CMD_THEME:     strlcpy(v, theme[themeIdx].name, n); break;
-    case CMD_UI:
-      strlcpy(v, uiLayoutIdx < ITEM_COUNT(uiLayoutDesc) ? uiLayoutDesc[uiLayoutIdx] : "FT8", n);
-      break;
     case CMD_SCROLL:    strlcpy(v, scrollDirection < 0 ? "Reverse" : "Normal", n); break;
     case CMD_SLEEP:
       if(currentSleep) snprintf(v, n, "%d s", currentSleep); else strlcpy(v, "Off", n);

@@ -1340,19 +1340,23 @@ static void runControlAction(const ControlRequest &cr)
         savePreset(idx, getParamStr("name"), getParamStr("hz"), getParamStr("mode"), getParamStr("tune"));
       else if (action == "preset_del") presetDelete(idx);
       else if (action == "preset_reset") presetOverrideReset(id);
+#if !defined(BOARD_V3S)
     } else if (action == "lcd_layout") {
       int lay = getParamStr("val").toInt();
       if (lay >= 0 && lay <= UI_FT8) {
         uiLayoutIdx = (uint8_t)lay;
         prefsRequestSave(SAVE_SETTINGS);
       }
+#endif
     } else if (action == "view") {
       uiLayoutIdx = UI_FT8;
       ft8SetViewMode((uint8_t)getParamStr("mode").toInt());
       prefsRequestSave(SAVE_SETTINGS);
+#if !defined(BOARD_V3S)
     } else if (action == "view_toggle") {
       uiLayoutIdx = (uiLayoutIdx + 1) % (UI_FT8 + 1);
       prefsRequestSave(SAVE_SETTINGS);
+#endif
     } else if (action == "clear_traffic") {
       ft8ClearTraffic();
     } else if (action == "mute") {

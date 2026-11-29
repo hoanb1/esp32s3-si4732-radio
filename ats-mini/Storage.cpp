@@ -418,7 +418,11 @@ bool prefsLoad(uint32_t items)
     }
     currentSquelch = prefs.getUChar("Squelch", currentSquelch); // Squelch
     FmRegionIdx    = prefs.getUChar("FmRegion", FmRegionIdx);   // FM region
+#if defined(BOARD_V3S)
+    uiLayoutIdx    = UI_DEFAULT; // One layout: any layout saved by older firmware maps to it
+#else
     uiLayoutIdx    = prefs.getUChar("UILayout", uiLayoutIdx);   // UI Layout
+#endif
     usbOffsetHz    = prefs.getShort("UsbOfs", usbOffsetHz);     // USB offset, Hz
     lsbOffsetHz    = prefs.getShort("LsbOfs", lsbOffsetHz);     // LSB offset, Hz
     freqUnits      = prefs.getULong64("FreqUnit", freqUnits);   // kHz/MHz choice per band

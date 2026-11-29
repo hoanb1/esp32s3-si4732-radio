@@ -70,6 +70,7 @@ void v3sInfoPanel();                                  // Step, BW, volume, AGC a
 void v3sFrequency(uint8_t hl);                        // Dial frequency
 void v3sDial(uint32_t freq);                          // Tuning scale
 void v3sTabBar();                       // Bottom tabs
+void v3sMessage(const char *msg);       // Busy message box
 void v3sSignalSample(uint8_t level);                  // One point of the signal history
 
 #endif // BOARD_V3S

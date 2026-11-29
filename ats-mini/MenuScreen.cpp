@@ -239,17 +239,28 @@ static void drawAutoCalScreen()
   }
 }
 
+// Rounded message box with an icon
+static void drawPill(const char *msg, V3sIconId icon, uint16_t color)
+{
+  spr.fillSmoothRoundRect(50, 104, 220, 32, 16, color);
+  spr.fillSmoothRoundRect(52, 106, 216, 28, 14, V3C_PANEL, color);
+  v3sIcon(icon, 62, 112, color);
+  v3sText(168, 125, msg, VF_13X, V3C_TEXT, V3_CENTER, 176);
+}
+
 static void drawToast()
 {
   bool saved;
   const char *msg = v3sToast(&saved);
   if(!msg) return;
 
-  uint16_t color = saved ? V3C_GOOD : V3C_AMBER;
-  spr.fillSmoothRoundRect(50, 104, 220, 32, 16, color);
-  spr.fillSmoothRoundRect(52, 106, 216, 28, 14, V3C_PANEL, color);
-  v3sIcon(saved ? VI_CHECK : VI_BACK, 62, 112, color);
-  v3sText(168, 125, msg, VF_13X, V3C_TEXT, V3_CENTER, 176);
+  drawPill(msg, saved ? VI_CHECK : VI_BACK, saved ? V3C_GOOD : V3C_AMBER);
+}
+
+// Busy message over whatever is on screen ("Loading SSB", "Scanning...")
+void v3sMessage(const char *msg)
+{
+  drawPill(msg, VI_CLOCK, V3C_AMBER);
 }
 
 // Over the main screen: the hint of seek, scan and tile editing, and the toast

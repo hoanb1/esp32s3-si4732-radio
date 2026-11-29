@@ -47,11 +47,11 @@ static void displayQRCode(esp_qrcode_handle_t qrcode)
   int x0 = 4, y0 = 24 + (125 - box) / 2;
 
   // Dark modules on white with a quiet zone: the easiest to scan
-  spr.fillRect(x0, y0, box, box, TFT_WHITE);
+  spr.fillRect(x0, y0, box, box, QR_LIGHT);
   for(int y = 0 ; y < size ; y++)
     for(int x = 0 ; x < size ; x++)
       if(esp_qrcode_get_module(qrcode, x, y))
-        spr.fillRect(x0 + 4 + x * scale, y0 + 4 + y * scale, scale, scale, TFT_BLACK);
+        spr.fillRect(x0 + 4 + x * scale, y0 + 4 + y * scale, scale, scale, QR_DARK);
 }
 
 static void drawQr(const char *url, uint8_t icon, const char *title, const char *line1, const char *line2)
@@ -105,7 +105,7 @@ static void drawAboutSystem()
   // Colour bars: a quick display test
   for(int i = 0 ; i < 8 ; i++)
   {
-    uint16_t rgb = (i&1? 0x001F:0) | (i&2? 0x07E0:0) | (i&4? 0xF800:0);
+    uint16_t rgb = (i&1? TEST_BLUE:0) | (i&2? TEST_GREEN:0) | (i&4? TEST_RED:0);
     spr.fillRect(i * 40, 140, 40, 9, rgb);
   }
 }
@@ -340,7 +340,7 @@ static void drawAboutSystem(uint8_t arrow)
 
   for(int i=0 ; i<8 ; i++)
   {
-    uint16_t rgb = (i&1? 0x001F:0) | (i&2? 0x07E0:0) | (i&4? 0xF800:0);
+    uint16_t rgb = (i&1? TEST_BLUE:0) | (i&2? TEST_GREEN:0) | (i&4? TEST_RED:0);
     spr.fillRect(i*40, 160, 40, 20, rgb);
   }
 }
