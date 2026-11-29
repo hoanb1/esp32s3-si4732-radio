@@ -970,12 +970,13 @@ void loop()
       // Reset timeouts
       elapsedSleep = elapsedCommand = currentTime;
     }
-    else if(pb1st.isLongPressed && (longPressUsed || currentCmd==CMD_STATION))
+    else if(pb1st.isLongPressed && (longPressUsed || currentCmd==CMD_STATION ||
+            (!sleepOn() && (currentCmd==CMD_CALMENU || currentCmd==CMD_PPM || currentCmd==CMD_CAL || currentCmd==CMD_AUTOCAL))))
     {
       if(!longPressUsed)
       {
-        // Save the station settings (stays open when they are invalid)
-        if(stationEditSave()) currentCmd = CMD_NONE;
+        // Calibration menus go one level up; the station editor saves (stays open when invalid)
+        if(!calibrationBack() && stationEditSave()) currentCmd = CMD_NONE;
         longPressUsed = true;
         needRedraw = true;
         elapsedSleep = elapsedCommand = currentTime = millis();
@@ -1053,7 +1054,7 @@ void loop()
     needRedraw = true;
   }
 
-  // One NVS write after leaving the Cal/PPM menu, not one per encoder detent
+  // One NVS write after leaving the PPM menu, not one per encoder detent
   if(ssbPpmDirty && currentCmd != CMD_PPM)
   {
     ssbPpmDirty = false;

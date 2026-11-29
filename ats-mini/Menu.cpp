@@ -141,22 +141,20 @@ static bool menuAvailable(int idx)
 
 #define MENU_BRIGHTNESS   0
 #define MENU_CALIBRATION  1
-#define MENU_PPM          2
-#define MENU_AUTOCAL      3
-#define MENU_RDS          4
-#define MENU_UTCOFFSET    5
-#define MENU_FM_REGION    6
-#define MENU_THEME        7
-#define MENU_UI           8
-#define MENU_ZOOM         9
-#define MENU_SCROLL       10
-#define MENU_SLEEP        11
-#define MENU_SLEEPMODE    12
-#define MENU_LOADEIBI     13
-#define MENU_WIFIMODE     14
-#define MENU_STATION      15
-#define MENU_PSKR         16
-#define MENU_ABOUT        17
+#define MENU_RDS          2
+#define MENU_UTCOFFSET    3
+#define MENU_FM_REGION    4
+#define MENU_THEME        5
+#define MENU_UI           6
+#define MENU_ZOOM         7
+#define MENU_SCROLL       8
+#define MENU_SLEEP        9
+#define MENU_SLEEPMODE    10
+#define MENU_LOADEIBI     11
+#define MENU_WIFIMODE     12
+#define MENU_STATION      13
+#define MENU_PSKR         14
+#define MENU_ABOUT        15
 
 
 int8_t settingsIdx = MENU_BRIGHTNESS;
@@ -165,8 +163,6 @@ static const char *settings[] =
 {
   "Brightness",
   "Calibration",
-  "Cal/PPM",
-  "Auto Cal",
   "RDS",
   "UTC Offset",
   "FM Region",
@@ -187,11 +183,24 @@ static bool settingsAvailable(int idx)
 {
   switch(idx)
   {
-    case MENU_CALIBRATION: return(isSSB());
     case MENU_FM_REGION:   return(currentMode == FM);
     default:               return(true);
   }
 }
+
+//
+// Calibration Submenu
+//
+
+#define CAL_PPM     0
+#define CAL_AUTO    1
+#define CAL_OFFSET  2   // per-band SSB fine-tune
+
+static int8_t calIdx = CAL_PPM;
+
+static const char *calItems[] = { "PPM", "Auto", "Band offset" };
+
+static bool calAvailable(int idx) { return(idx != CAL_OFFSET || isSSB()); }
 
 // For lists with nothing to hide, such as bands: changeBand() adjusts the mode
 static bool allAvailable(int idx) { return(true); }
@@ -1059,6 +1068,29 @@ static void doSettings(int16_t enc)
   settingsIdx = stepAvailable(settingsIdx, enc, ITEM_COUNT(settings), settingsAvailable);
 }
 
+static void clickCalibration()
+{
+  switch(stepAvailable(calIdx, 0, ITEM_COUNT(calItems), calAvailable))
+  {
+    case CAL_PPM:    currentCmd = CMD_PPM; break;
+    case CAL_AUTO:   currentCmd = CMD_AUTOCAL; autoCalMenuOpen(); break;
+    case CAL_OFFSET: currentCmd = CMD_CAL; break;
+  }
+}
+
+bool calibrationBack()
+{
+  switch(currentCmd)
+  {
+    case CMD_CALMENU: currentCmd = CMD_SETTINGS; break;
+    case CMD_AUTOCAL: autoCalCancel(); // fall through
+    case CMD_PPM:
+    case CMD_CAL:     currentCmd = CMD_CALMENU; break;
+    default:          return(false);
+  }
+  return(true);
+}
+
 static void clickSettings(int cmd, bool shortPress)
 {
   // No command yet
@@ -1067,11 +1099,7 @@ static void clickSettings(int cmd, bool shortPress)
   switch(stepAvailable(cmd, 0, ITEM_COUNT(settings), settingsAvailable))
   {
     case MENU_BRIGHTNESS: currentCmd = CMD_BRT; break;
-    case MENU_CALIBRATION:
-      if(isSSB()) currentCmd = CMD_CAL;
-      break;
-    case MENU_PPM:        currentCmd = CMD_PPM;       break;
-    case MENU_AUTOCAL:    currentCmd = CMD_AUTOCAL; autoCalMenuOpen(); break;
+    case MENU_CALIBRATION: currentCmd = CMD_CALMENU; calIdx = CAL_PPM; break;
     case MENU_THEME:      currentCmd = CMD_THEME;     break;
     case MENU_UI:         currentCmd = CMD_UI;        break;
     case MENU_RDS:        currentCmd = CMD_RDS;       break;
@@ -1115,6 +1143,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_FM_REGION: doFmRegion(scrollDirection * enc);break;
     case CMD_SETTINGS:  doSettings(scrollDirection * enc);break;
     case CMD_BRT:       doBrt(enca);break;
+    case CMD_CALMENU:   calIdx = stepAvailable(calIdx, scrollDirection * enc, ITEM_COUNT(calItems), calAvailable);break;
     case CMD_CAL:       doCal(enca);break;
     case CMD_PPM:       doPpm(enca);break;
     case CMD_AUTOCAL:   autoCalMenuRotate(scrollDirection * enc);break;
@@ -1150,6 +1179,9 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_WIFIMODE: clickWiFiMode(wifiModeIdx, shortPress);break;
     case CMD_STATION:  stationEditClick();break;
     case CMD_AUTOCAL:  autoCalMenuClick();break;
+    case CMD_CALMENU:  clickCalibration();break;
+    case CMD_PPM:
+    case CMD_CAL:      currentCmd = CMD_CALMENU;break;
     case CMD_VOLUME:   clickVolume(shortPress);break;
     case CMD_SQUELCH:  clickSquelch(shortPress);break;
     case CMD_SEEK:     clickSeek(shortPress);break;
@@ -1207,6 +1239,19 @@ void selectBand(uint8_t idx, bool drawLoadingSSB)
 // Draw functions
 //
 
+// Centered font 2 label; the Calibration entry gets a ruler icon in front of it
+static void drawLabel(const char *label, int cx, int cy, uint16_t color)
+{
+  if(label == settings[MENU_CALIBRATION])
+  {
+    cx += 6;
+    int x = cx - spr.textWidth(label, 2) / 2 - 13;
+    spr.drawRect(x, cy-4, 11, 8, color);
+    for(int i=2 ; i<10 ; i+=2) spr.drawFastVLine(x+i, cy-4, i==4 || i==8 ? 5 : 3, color);
+  }
+  spr.drawString(label, cx, cy, 2);
+}
+
 static void drawCommon(const char *title, int x, int y, int sx, bool cursor = false)
 {
   spr.setTextDatum(MC_DATUM);
@@ -1215,7 +1260,7 @@ static void drawCommon(const char *title, int x, int y, int sx, bool cursor = fa
   spr.fillSmoothRoundRect(1+x, 1+y, 76+sx, 110, 4, TH.menu_border);
   spr.fillSmoothRoundRect(2+x, 2+y, 74+sx, 108, 4, TH.menu_bg);
 
-  spr.drawString(title, 40+x+(sx/2), 12+y, 2);
+  drawLabel(title, 40+x+(sx/2), 12+y, TH.menu_hdr);
   spr.drawLine(1+x, 23+y, 76+sx, 23+y, TH.menu_border);
 
   spr.setTextFont(0);
@@ -1240,7 +1285,7 @@ static void drawList(const char *title, const char *(*name)(int), int idx, int c
       spr.setTextColor(TH.menu_item);
     }
     spr.setTextDatum(MC_DATUM);
-    spr.drawString(label, 40+x+(sx/2), 64+y+(i*16), 2);
+    drawLabel(label, 40+x+(sx/2), 64+y+(i*16), i ? TH.menu_item : TH.menu_hl_text);
   }
 }
 
@@ -1631,10 +1676,27 @@ static void drawSoftMuteMaxAtt(int x, int y, int sx)
   spr.drawString("dB", 40+x+(sx/2), 90+y, 4);
 }
 
+static void drawCalMenu(int x, int y, int sx)
+{
+  drawCommon(settings[MENU_CALIBRATION], x, y, sx);
+  int idx = stepAvailable(calIdx, 0, ITEM_COUNT(calItems), calAvailable);
+  drawZoomedMenu(calItems[idx]);
+  spr.setTextDatum(MC_DATUM);
+
+  for(int i=0, row=0 ; i<ITEM_COUNT(calItems) ; i++)
+  {
+    if(!calAvailable(i)) continue;
+    int cy = 44+y+(row++)*22;
+    if(i == idx) spr.fillRoundRect(6+x, cy-9, 66+sx, 18, 2, TH.menu_hl_bg);
+    spr.setTextColor(i == idx ? TH.menu_hl_text : TH.menu_item);
+    spr.drawString(calItems[i], 40+x+(sx/2), cy, 2);
+  }
+}
+
 static void drawPpm(int x, int y, int sx)
 {
-  drawCommon(settings[MENU_PPM], x, y, sx);
-  drawZoomedMenu(settings[MENU_PPM]);
+  drawCommon(calItems[CAL_PPM], x, y, sx);
+  drawZoomedMenu(calItems[CAL_PPM]);
   spr.setTextDatum(MC_DATUM);
 
   char value[12];
@@ -1650,11 +1712,11 @@ static void drawAutoCal(int x, int y, int sx)
   AutoCalInfo i = autoCalInfo();
   if(i.state == AUTOCAL_IDLE)
   {
-    drawList(settings[MENU_AUTOCAL], autoCalChoiceName, autoCalChoice(), AUTOCAL_CHOICES, allAvailable, x, y, sx);
+    drawList("Auto Cal", autoCalChoiceName, autoCalChoice(), AUTOCAL_CHOICES, allAvailable, x, y, sx);
     return;
   }
 
-  drawCommon(settings[MENU_AUTOCAL], x, y, sx);
+  drawCommon("Auto Cal", x, y, sx);
   spr.setTextDatum(MC_DATUM);
   spr.setTextColor(TH.menu_param);
   int cx = 40+x+(sx/2);
@@ -1694,8 +1756,8 @@ static void drawAutoCal(int x, int y, int sx)
 
 static void drawCal(int x, int y, int sx)
 {
-  drawCommon(settings[MENU_CALIBRATION], x, y, sx);
-  drawZoomedMenu(settings[MENU_CALIBRATION]);
+  drawCommon("Fine-tune", x, y, sx);
+  drawZoomedMenu("Band offset");
   spr.setTextDatum(MC_DATUM);
 
   spr.setTextColor(TH.menu_param);
@@ -1893,6 +1955,7 @@ void drawSideBar(uint16_t cmd, int x, int y, int sx)
     case CMD_VOLUME:    drawVolume(x, y, sx);    break;
     case CMD_AGC:       drawAgc(x, y, sx);       break;
     case CMD_SOFTMUTE:  drawSoftMuteMaxAtt(x, y, sx);break;
+    case CMD_CALMENU:   drawCalMenu(x, y, sx);   break;
     case CMD_CAL:       drawCal(x, y, sx);       break;
     case CMD_PPM:       drawPpm(x, y, sx);       break;
     case CMD_AUTOCAL:   drawAutoCal(x, y, sx);   break;

@@ -67,9 +67,12 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 ## Settings menu
 
 * **Brightness** - Display brightness level (10...255). The minimal one draws about 80mA of the battery power, the default one about 100mA, the max level about 120mA.
-* **Calibration** - SSB calibration offset (-2000...2000, per mode/band).
-* **Cal/PPM** - Receiver crystal error in 0.1 ppm steps (-1500...1500, + = receiver tunes high). Applied to AM and SSB tuning, so the dial frequency used for FT8/FT4 and PSK Reporter spots is corrected; FM is not changed. Also on the web page under Receiver.
-* **Auto Cal** - Sets **Cal/PPM** from a reference carrier. Choose 5, 10 or 15 MHz (time signal stations) or **Current** (the tuned AM or SSB frequency) and click. Click again to stop while it measures. When it finishes, choose **Save** or **Cancel**; the radio then returns to the previous frequency. It needs a clean carrier close to the dial frequency. Also on the web page.
+* **Calibration** (ruler icon) - Submenu. Rotate to select, click to open or confirm, long press to go back one level (while sleep is on, a long press keeps its usual function).
+  * **PPM** - Receiver crystal error in 0.1 ppm steps (-1500...1500, + = receiver tunes high). Applied to AM and SSB tuning, so the dial frequency used for FT8/FT4 and PSK Reporter spots is corrected; FM is not changed.
+  * **Auto** - Sets **PPM** from a reference carrier. Choose 5, 10 or 15 MHz (time signal stations) or **Current** (the tuned AM or SSB frequency) and click. Click again to stop while it measures. When it finishes, choose **Save** or **Cancel**; the radio then returns to the previous frequency. It needs a clean carrier close to the dial frequency.
+  * **Band offset** - Fine-tuning: SSB calibration offset in Hz (-2000...2000, per mode/band). Shown only in LSB and USB.
+
+  The web page has the same three controls in the **Calibration** card of the settings panel.
 * **RDS** - Radio Data System options: PS - radio station name, CT - time, RT - text, PTY - genre, ALL (EU/US) - everything. Note that the time can be transmitted either in UTC or in local timezone, as well as be completely bogus. The clock is synchronized only once, so you can pick the right time source (switch the receiver power off and on to resync it again).
 * **UTC Offset** - Affects the displayed time, whether it was received via RDS or NTP.
 * **FM Region** - FM de-emphasis time constant by region (50µs for EU/JP/AU and 70µs for the US).

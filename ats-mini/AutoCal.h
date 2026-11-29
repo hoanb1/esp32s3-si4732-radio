@@ -1,7 +1,7 @@
 #ifndef AUTOCAL_H
 #define AUTOCAL_H
 
-// Auto Cal: measures a reference carrier in USB and proposes a new Cal/PPM value, which is only
+// Auto Cal: measures a reference carrier in USB and proposes a new Calibration > PPM value, which is only
 // stored when the user confirms. All calls except autoCalStatusJson() belong to the main loop.
 
 #include <stddef.h>

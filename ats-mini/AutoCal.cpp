@@ -314,5 +314,5 @@ void autoCalMenuClick()
       autoCalCancel();
       break;
   }
-  currentCmd = CMD_NONE;
+  currentCmd = CMD_CALMENU;
 }
