@@ -8,7 +8,7 @@ Before proceeding, please check whether the receiver board has [BOOT & RESET but
 
 ## Firmware files
 
-The firmware releases are available on [GitHub](https://github.com/hoanb1/esp32s3-si4732-radio/releases). Download the archive for your board:
+The firmware releases are available on [GitHub](https://github.com/hoanb1/amberwave/releases). Download the archive for your board:
 
 | Archive suffix | Board | Chip | Bootloader address |
 |----------------|-------|------|--------------------|

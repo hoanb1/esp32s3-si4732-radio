@@ -117,9 +117,9 @@ jobs:
 
       - name: Prepare compiled artifact
         run: |
-          mkdir -p artifact/ats-mini-${{ steps.slug.outputs.slug }}-${{ matrix.board.artifact-suffix }}
-          mv ats-mini/build/${{ matrix.board.build-dir }}/*.ino.bin ats-mini/build/${{ matrix.board.build-dir }}/*.ino.*.bin artifact/ats-mini-${{ steps.slug.outputs.slug }}-${{ matrix.board.artifact-suffix }}/
-          cp CHANGELOG.md artifact/ats-mini-${{ steps.slug.outputs.slug }}-${{ matrix.board.artifact-suffix }}/
+          mkdir -p artifact/amberwave-${{ steps.slug.outputs.slug }}-${{ matrix.board.artifact-suffix }}
+          mv ats-mini/build/${{ matrix.board.build-dir }}/*.ino.bin ats-mini/build/${{ matrix.board.build-dir }}/*.ino.*.bin artifact/amberwave-${{ steps.slug.outputs.slug }}-${{ matrix.board.artifact-suffix }}/
+          cp CHANGELOG.md artifact/amberwave-${{ steps.slug.outputs.slug }}-${{ matrix.board.artifact-suffix }}/
 
       - name: Upload compiled artifact
         uses: actions/upload-artifact@v4
@@ -150,12 +150,12 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           SLUG: ${{ needs.build.outputs.slug }}
         run: >-
-          python -c 'import os,re; t=open(f"""artifact/ats-mini-{os.environ["SLUG"]}-classic/CHANGELOG.md""").read(); r=re.search(f"""(^## {os.environ["SLUG"][1:].replace(".", "\\.")} .*?)(?=^## \\d|\\Z)""", t, re.MULTILINE | re.DOTALL); print(r.group(0) if r else "")' |
+          python -c 'import os,re; t=open(f"""artifact/amberwave-{os.environ["SLUG"]}-classic/CHANGELOG.md""").read(); r=re.search(f"""(^## {os.environ["SLUG"][1:].replace(".", "\\.")} .*?)(?=^## \\d|\\Z)""", t, re.MULTILINE | re.DOTALL); print(r.group(0) if r else "")' |
           gh release create "$SLUG" --repo '${{ github.repository }}' --notes-file -
       - name: Upload release artifacts
         env:
           GITHUB_TOKEN: ${{ github.token }}
-          FILENAMES: ats-mini-${{ needs.build.outputs.slug }}-*.zip
+          FILENAMES: amberwave-${{ needs.build.outputs.slug }}-*.zip
           SLUG: ${{ needs.build.outputs.slug }}
         run: |
           # shellcheck disable=SC2086

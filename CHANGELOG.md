@@ -1,6 +1,6 @@
 # Changelog
 
-The user manual is [here](https://github.com/hoanb1/esp32s3-si4732-radio/blob/main/docs/source/manual.md). The firmware flashing instructions are [here](https://github.com/hoanb1/esp32s3-si4732-radio/blob/main/docs/source/flash.md).
+The user manual is [here](https://github.com/hoanb1/amberwave/blob/main/docs/source/manual.md). The firmware flashing instructions are [here](https://github.com/hoanb1/amberwave/blob/main/docs/source/flash.md).
 
 <!-- towncrier release notes start -->
 

@@ -120,7 +120,7 @@ void setup()
   Serial.begin(115200);
   webLogSetEnabled(true);   // optionsLoad() applies the saved choice later in setup
   delay(50);
-  Serial.println("\r\n[BOOT] Starting ATS-Mini ESP32 + SI4732 Receiver...");
+  Serial.println("\r\n[BOOT] Starting Amberwave ESP32 + SI4732 Receiver...");
   Serial.printf("[BOOT] reset reason %d\r\n", (int)esp_reset_reason());   // esp_reset_reason_t: 4 panic, 6/7 wdt, 9 brownout
 
   // Release unused Bluetooth controller DRAM (~36 KB) back to the heap

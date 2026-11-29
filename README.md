@@ -1,10 +1,12 @@
-# ATS Mini
+# Amberwave
 
-**v2.35** · Source: [github.com/hoanb1/esp32s3-si4732-radio](https://github.com/hoanb1/esp32s3-si4732-radio)
+**v2.35** · Source: [github.com/hoanb1/amberwave](https://github.com/hoanb1/amberwave)
 
 ![](docs/source/_static/esp32-si4732-ui-theme.jpg)
 
-A fork of the ATS Mini firmware for SI4732 receivers, with FT8/FT4 decoding and a built-in web UI.
+Amberwave is firmware for SI4732 receivers with FT8/FT4 decoding and a built-in web UI. It is based on [ATS-Mini](https://github.com/esp32-si4732/ats-mini) and keeps its [MIT licence](LICENSE).
+
+The sketch folder and firmware file names are still `ats-mini` / `ats-mini.ino.*`.
 
 | Build profile | Board | Notes |
 |---|---|---|
@@ -25,7 +27,7 @@ Based on the following sources:
 
 ## Releases
 
-Check out the [Releases](https://github.com/hoanb1/esp32s3-si4732-radio/releases) page.
+Check out the [Releases](https://github.com/hoanb1/amberwave/releases) page.
 
 ## Documentation
 

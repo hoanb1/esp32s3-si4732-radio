@@ -104,7 +104,7 @@ The Wi-Fi mode (2.4GHz only) can be used for the following purposes (for now):
 There are a couple of modes:
 
 * **Off** (default)
-* **AP Only** - Access Point mode. The receiver creates its own access point called `ATS-Mini` and starts the web server on <http://10.1.1.1>.
+* **AP Only** - Access Point mode. The receiver creates its own access point called `Amberwave-Radio` and starts the web server on <http://10.1.1.1>.
 * **AP+Connect** - Access Point mode + try to connect to one of the three configured access points. If the connection succeeds, the receiver will synchronize the time every 5 minutes and start the web server on both <http://10.1.1.1> and a dynamic IP address it got from the configured access point.
 * **Connect** - try to connect to one of the three configured access points, start the web server on a dynamic IP, then synchronize the time every 5 minutes.
 * **Sync Only** - same as Connect, but Wi-Fi will be disabled after a successful time synchronization.
@@ -112,13 +112,13 @@ There are a couple of modes:
 Initial configuration:
 
 * Enable the **AP Only** mode (the receiver will briefly display its 10.1.1.1 IP address).
-* Connect to the `ATS-Mini` access point from your phone or computer. There is no internet connection available on this access point. When connecting from a phone, it might be necessary to switch off the mobile data connection and any VPN/firewall software.
-* Open a browser and visit the following URL: <http://10.1.1.1>. The status web page should open. Alternatively, you can try the mDNS address <atsmini.local> in your browser.
+* Connect to the `Amberwave-Radio` access point from your phone or computer. There is no internet connection available on this access point. When connecting from a phone, it might be necessary to switch off the mobile data connection and any VPN/firewall software.
+* Open a browser and visit the following URL: <http://10.1.1.1>. The status web page should open.
 * Click the `Config` link. Here you can configure up to eight access points the receiver will try to connect to, add optional login and password to protect the settings page, and set a time zone and other settings. Clocks on the LCD and the web page use this time zone (**UTC Offset** in the menu, default UTC+7); FT8 timing and PSK Reporter stay in UTC. Saved passwords are never sent back to the browser: leave a password field blank to keep the stored one. To remove a saved Wi-Fi password, clear its SSID and save; to remove the login, clear the username.
 * After that, switch the Wi-Fi mode to **AP+Connect** or **Connect** (the receiver will briefly show its new dynamic IP address it got from a configured access point).
 * Now connect your phone/computer to the same access point and open the new URL to check whether the receiver connected to the internet.
 
-From now on you can switch the modes as you want and connect to your receiver either via the `ATS-Mini` internal access point (if enabled, mostly useful when there are no access points around), or via an external access point and a dynamic IP address. The receiver will always listen on the mDNS address <atsmini.local>.
+From now on you can switch the modes as you want and connect to your receiver either via the `Amberwave-Radio` internal access point (if enabled, mostly useful when there are no access points around), or via an external access point and a dynamic IP address. The receiver will always listen on the mDNS address <atsmini.local>.
 
 ```{hint}
 When on the go, you can set up a mobile Wi-Fi hotspot on your smartphone and use it to connect the receiver to the internet.

@@ -21,9 +21,9 @@
 #define PSKR_REPEAT_S    3600UL        // each call at most once per hour and band
 #define PSKR_MAX_DGRAM   1400
 #if defined(BOARD_V3S)
-#define PSKR_SOFTWARE    "ats-mini-v3s"
+#define PSKR_SOFTWARE    "amberwave-v3s"
 #else
-#define PSKR_SOFTWARE    "ats-mini"
+#define PSKR_SOFTWARE    "amberwave"
 #endif
 
 typedef struct __attribute__((packed)) {

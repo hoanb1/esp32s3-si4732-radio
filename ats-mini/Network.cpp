@@ -40,7 +40,7 @@ extern "C" {
 //
 // Access Point (AP) mode settings
 //
-static const char *apSSID    = "ATS-Mini-Radio";
+static const char *apSSID    = "Amberwave-Radio";
 static const int   apChannel = 6;       // WiFi channel number (1..13)
 static const bool  apHideMe  = false;   // TRUE: disable SSID broadcast
 static const int   apClients = 4;       // Maximum simultaneous connected clients
@@ -2222,7 +2222,7 @@ static const String webPage(const String &body)
 "<HEAD>"
   "<META CHARSET='UTF-8'>"
   "<META NAME='viewport' CONTENT='width=device-width, initial-scale=1.0'>"
-  "<TITLE>ATS-Mini Config</TITLE>"
+  "<TITLE>Amberwave Config</TITLE>"
   "<STYLE>" + webStyleSheet() + "</STYLE>"
 "</HEAD>"
 "<BODY STYLE='font-family: sans-serif;'>" + body +
@@ -2283,7 +2283,7 @@ static const String webRadioPage()
   }
 
   return webPage(
-"<H1>ATS-Mini Pocket Receiver</H1>"
+"<H1>Amberwave Pocket Receiver</H1>"
 "<P ALIGN='CENTER'>"
   "<A HREF='/'>FT8 WebSDR</A>&nbsp;|&nbsp;<A HREF='/memory'>Memory</A>&nbsp;|&nbsp;<A HREF='/config'>Config</A>"
 "</P>"
@@ -2321,7 +2321,7 @@ static const String webMemoryPage()
   }
 
   return webPage(
-"<H1>ATS-Mini Pocket Receiver Memory</H1>"
+"<H1>Amberwave Pocket Receiver Memory</H1>"
 "<P ALIGN='CENTER'>"
   "<A HREF='/'>FT8 WebSDR</A>&nbsp;|&nbsp;<A HREF='/config'>Config</A>"
 "</P>"
@@ -2347,7 +2347,7 @@ const String webConfigPage()
   nvs.end();
 
   return webPage(
-"<H1>ATS-Mini Multi-WiFi & System Config</H1>"
+"<H1>Amberwave Multi-WiFi & System Config</H1>"
 "<P ALIGN='CENTER'>"
   "<A HREF='/'>FT8 WebSDR</A>"
   "&nbsp;|&nbsp;<A HREF='/memory'>Memory</A>"

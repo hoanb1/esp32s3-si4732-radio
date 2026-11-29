@@ -1,6 +1,6 @@
 # STATE (2026-11-29)
 
-ESP32 + SI4732 receiver ("ATS-Mini" firmware fork). Latest published release: [v2.35](https://github.com/hoanb1/esp32s3-si4732-radio/releases/tag/v2.35) (tag at `e8cf3a1`, binaries built by CI; web and V3S LCD redesign, `docs/design/v2.35/`).
+ESP32 + SI4732 receiver (Amberwave firmware, based on ATS-Mini). Latest published release: [v2.35](https://github.com/hoanb1/amberwave/releases/tag/v2.35) (tag at `e8cf3a1`, binaries built by CI; web and V3S LCD redesign, `docs/design/v2.35/`).
 
 Sessions: comms `local_45e5a0c4-745e-4885-b7aa-3a2a8658994b`, PM `local_4007313e-e324-4ec3-87f8-f24c11142071`.
 

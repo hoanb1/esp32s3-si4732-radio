@@ -246,7 +246,7 @@ static void drawAboutSource(uint8_t arrow)
   drawIcon(ICON_LINK, 130, 60);
   spr.drawString("Source code", 152, 60, 2);
   spr.drawString("github.com/hoanb1/", 130, 90, 2);
-  spr.drawString("esp32s3-si4732-radio", 130, 106, 2);
+  spr.drawString("amberwave", 130, 106, 2);
   spr.drawString("Scan to open", 130, 138, 2);
 }
 
@@ -267,7 +267,7 @@ static void drawAboutCredits(uint8_t arrow)
 {
   drawAboutCommon(arrow);
   // URLs without "https://" to fit the screen
-  drawRow(46, ICON_LINK, "This fork: hoanb1 on GitHub");
+  drawRow(46, ICON_LINK, "Based on ATS-Mini:");
   drawRow(64, ICON_LINK, "github.com/esp32-si4732/ats-mini");
   drawRow(82, ICON_LINK, "FT8: ft8_lib by Karlis Goba");
   drawRow(102, ICON_USER, AUTHORS_LINE1);
