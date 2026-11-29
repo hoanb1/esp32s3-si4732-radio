@@ -7,6 +7,7 @@
 #include "Draw.h"
 #include "Layout-FT8.h"
 #include "DigitalFreqs.h"
+#include "Json.h"
 #include "Ft8Tx.h"
 #include "Si5351Ctl.h"
 #include "PskReporter.h"
@@ -76,12 +77,6 @@ String loginPassword = "";
 #define NET_ACCEPT_MIN_BLOCK   2048    // and largest free block (below HTTP_MIN_BLOCK)
 static volatile uint32_t netRefused = 0, netBusy = 0;   // since the last [NET] line
 static volatile int flashRespActive = 0;                // FlashResponse (page, map) sends running
-
-// Blanks the characters that would break a quoted JSON string
-static void jsonClean(char *s)
-{
-  for(; *s; s++) if(*s == '"' || *s == '\\' || (uint8_t)*s < 0x20) *s = ' ';
-}
 
 // lwIP TCP state for the [NET] line: connections by state and the bytes they still hold in
 // unsent/unacked segments (heap that only a peer's ACK or a reset gives back)
@@ -1137,7 +1132,7 @@ static void runControlAction(const ControlRequest &cr)
       }
       strncpy(memories[slot].name, name.c_str(), 9);
       memories[slot].name[9] = '\0';
-      jsonClean(memories[slot].name);
+      jsonBlank(memories[slot].name);
       prefsRequestSave(SAVE_MEMORIES, true);
     } else if (action == "bookmark_del") {
       int slot = getParamStr("slot").toInt();
@@ -1328,21 +1323,10 @@ static int buildStatusJson(char *json, size_t cap)
   const char *tStr = clockGet();
   if (!tStr) tStr = "--:--";
 
-  auto cleanJsonStr = [](char *dst, const char *src, size_t maxLen) {
-    size_t j = 0;
-    if (src) {
-      for (size_t i = 0; src[i] != '\0' && j + 1 < maxLen; i++) {
-        char c = src[i];
-        if (c >= 32 && c != '"' && c != '\\') dst[j++] = c;
-      }
-    }
-    dst[j] = '\0';
-  };
-
   char stName[40], rdsTxt[64], cleanSsid[40];
-  cleanJsonStr(stName, getStationName(), sizeof(stName));
-  cleanJsonStr(rdsTxt, getRadioText(), sizeof(rdsTxt));
-  cleanJsonStr(cleanSsid, ssid.c_str(), sizeof(cleanSsid));
+  jsonCopyClean(stName, getStationName(), sizeof(stName));
+  jsonCopyClean(rdsTxt, getRadioText(), sizeof(rdsTxt));
+  jsonCopyClean(cleanSsid, ssid.c_str(), sizeof(cleanSsid));
 
   uint32_t adcSlot, adcSlotRaw;
   uint16_t adcSlotTail;
@@ -1727,7 +1711,7 @@ static void webInit()
         uint8_t b = memories[i].band < getTotalBands() ? memories[i].band : 0;
         snprintf(nameBuf, sizeof(nameBuf), "%s #%d", bands[b].bandName, i + 1);
       }
-      jsonClean(nameBuf);
+      jsonBlank(nameBuf);
       uint8_t m = memories[i].mode <= 3 ? memories[i].mode : USB;
       uint8_t b = memories[i].band < getTotalBands() ? memories[i].band : 1;
       char item[160];
@@ -1759,9 +1743,9 @@ static void webInit()
       // The decoder rewrites entries from another task: work on a terminated copy
       FT8MessageEntry c = *e;
       c.timeStr[sizeof(c.timeStr) - 1] = c.call[sizeof(c.call) - 1] = c.msg[sizeof(c.msg) - 1] = '\0';
-      jsonClean(c.timeStr);
-      jsonClean(c.call);
-      jsonClean(c.msg);
+      jsonBlank(c.timeStr);
+      jsonBlank(c.call);
+      jsonBlank(c.msg);
       char item[192];
       snprintf(item, sizeof(item),
         "{\"time\":\"%s\",\"snr\":%d,\"dt\":%.1f,\"freq\":%u,\"call\":\"%s\",\"msg\":\"%s\"}",
