@@ -11,7 +11,7 @@
 * **Band name and modulation** (VHF & FM, top center). See the [Bands table](#bands-table) for more details.
 * **Info panel** (the box on the left side), also **Menu**. The parameters are explained in the [Menu](#menu) section.
 * **Frequency** (center of the screen).
-* **FM station name** (RDS PS) or **frequency name** (right below the frequency). A frequency name appears for some popular frequencies like FT8, SSTV, CB channels, or a shortwave [schedule](#schedule). Can also display current **menu option** using a bigger font when the Zoom Menu setting is enabled.
+* **FM station name** (RDS PS) or **frequency name** (right below the frequency). A frequency name appears for some popular frequencies like FT8, SSTV, CB channels, or a shortwave [schedule](#schedule). On the classic board it can also display the current **menu option** using a bigger font when the Zoom Menu setting is enabled.
 * **Tuning scale** (bottom of the screen). Can be replaced with additional RDS fields (RT, PTY) when extended RDS is enabled.
 
 ## Alternative UI
@@ -39,7 +39,7 @@ Controls are implemented through the encoder knob:
 | Long press (>2 sec)    | Sleep on/off.                                                         |
 | Press and rotate       | Direct frequency input mode, fine tuning in Seek mode.                |
 
-On the V3S radio and FT8/FT4 screens a click first selects the bottom tab bar (**Tune**, **Volume**, **Memory**, **Menu**, with Menu preselected): rotate to pick a tab and click to open it. A short press leaves the tab bar. A click sent from the web page or the serial port opens the menu directly. **Volume** changes the level and **Memory** opens the memory list (recall, save and delete); Mode, FT8/FT4 and everything else are in **Menu**. The web page has the same four tabs: Volume and Memory open a panel over the page, and Menu opens a drawer with the groups **Receiver**, **FT8**, **Display**, **Network and Time**, **Stations**, **System** and **About**. See [V3S menu](#v3s-menu).
+On the V3S radio and FT8/FT4 screens a push opens the selected bottom tab (**Tune**, **Volume**, **Memory**, **Menu**) and a short press opens the tab chooser: rotate to pick a tab and push to open it. The last used tab stays selected, also after a restart. A click sent from the web page or the serial port opens the menu directly. **Volume** changes the level on the main screen and **Memory** opens the memory list (recall, save, rename and delete); Mode, FT8/FT4/SSTV and everything else are in **Menu**. The web page has the same four tabs, and Menu opens a drawer with the groups **Receiver**, **FT8**, **Display**, **Network and Time**, **Stations**, **System** and **About**. See [V3S menu](#v3s-menu).
 
 ### Direct frequency input mode
 
@@ -79,9 +79,9 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 * **RDS** - Radio Data System options: PS - radio station name, CT - time, RT - text, PTY - genre, ALL (EU/US) - everything. Note that the time can be transmitted either in UTC or in local timezone, as well as be completely bogus. The clock is synchronized only once, so you can pick the right time source (switch the receiver power off and on to resync it again).
 * **UTC Offset** - Affects the displayed time, whether it was received via RDS or NTP.
 * **FM Region** - FM de-emphasis time constant by region (50µs for EU/JP/AU and 70µs for the US).
-* **Theme** - Color theme.
-* **UI Layout** - Alternative UI layouts. For now there is just one alternative UI with large S-meter and S/N-meter.
-* **Zoom Menu** - Display the currently selected menu item using a larger font (accessibility option).
+* **Theme** - Color theme. The V3S has five (Amber, Lime, Ocean, Night red, Mono), used by every screen and by the web page.
+* **UI Layout** (classic board) - Alternative UI layouts. For now there is just one alternative UI with large S-meter and S/N-meter.
+* **Zoom Menu** (classic board) - Display the currently selected menu item using a larger font (accessibility option).
 * **Scroll Dir.** - Menu scroll direction for clockwise encoder turn.
 * **Sleep** - Automatic sleep interval in seconds (0 - disabled).
 * **Sleep Mode** - Locked - lock the encoder rotation during sleep; Unlocked - allow tuning the frequency in sleep mode; CPU Sleep - the maximum power saving mode. With the display being on, default brightness, and Wi-Fi the power consumption is about 170mA, without Wi-Fi 100mA, Locked/Unlocked modes draw about 70mA, CPU sleep mode draws about 40mA.
@@ -99,7 +99,7 @@ The LCD **Menu** starts with **Band** and **Mode**, then five groups (two levels
 |---|---|
 | Receiver | Step, Bandwidth, AGC/ATT, Squelch, Audio DSP (AVC, Soft Mute), Seek, Scan |
 | FT8 | View, Clear Log, My Station, PSK Report |
-| Display | Brightness, Theme, UI Layout, Sleep (timer, behaviour), Scroll Direction |
+| Display | Brightness, Theme, Units (kHz or MHz), Sleep (timer, behaviour), Scroll Direction |
 | Network and Time | Wi-Fi, UTC Offset, Load EiBi |
 | System | Calibration, FM (Region, RDS), About |
 

@@ -1,1 +1,0 @@
-The firmware is now called Amberwave (based on ATS-Mini). New name on the LCD About screen and web page, access point `Amberwave-Radio`, release archives `amberwave-v<version>-<board>.zip`, source at <https://github.com/hoanb1/amberwave>. Saved settings are unchanged; devices that remember the old access point must join the new one.

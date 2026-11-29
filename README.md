@@ -1,6 +1,6 @@
 # Amberwave
 
-**v2.35** · Source: [github.com/hoanb1/amberwave](https://github.com/hoanb1/amberwave)
+**v2.36** · Source: [github.com/hoanb1/amberwave](https://github.com/hoanb1/amberwave)
 
 ![](docs/source/_static/esp32-si4732-ui-theme.jpg)
 
@@ -15,7 +15,7 @@ The sketch folder and firmware file names are still `ats-mini` / `ats-mini.ino.*
 
 Wiring is defined in [`ats-mini/Board.h`](ats-mini/Board.h). Build with `arduino-cli compile --profile <profile> ats-mini`; for `v3s` use `PROFILE=v3s make -C ats-mini build`, which also selects the partition table needed for updates over Wi-Fi.
 
-Release 2.35 is dated 2026-11-29 (see the [changelog](CHANGELOG.md)). The About screen shows the build date; Makefile and CI builds add the git commit (`+` marks uncommitted changes). With plain `arduino-cli` pass `--build-property "compiler.cpp.extra_flags=-DGIT_HASH=$(git rev-parse --short=7 HEAD)"` to get it too.
+Release 2.36 is dated 2026-11-29 (see the [changelog](CHANGELOG.md)). The About screen shows the build date; Makefile and CI builds add the git commit (`+` marks uncommitted changes). With plain `arduino-cli` pass `--build-property "compiler.cpp.extra_flags=-DGIT_HASH=$(git rev-parse --short=7 HEAD)"` to get it too.
 
 Based on the following sources:
 

@@ -1,1 +1,0 @@
-The Memory list on the LCD and on the web is the same list: slot numbers, order, names, frequency units, categories and the edited marker. A change on one shows on the other. Save, replace, delete and rename work on both, with a question first.

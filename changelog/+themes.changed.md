@@ -1,1 +1,0 @@
-V3S: five colour themes made for the new screens (Amber, Lime for outdoors, Ocean, Night red, Mono black-on-white) replace the old nine; every screen, including menus, FT8 and SSTV, follows the chosen theme and the web page takes the same colours. A previously saved theme is moved to the nearest new one. The classic ESP32 build keeps its theme list.

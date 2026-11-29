@@ -21,6 +21,7 @@ Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3
 - **Web access:** no login by default. Requests with proxy or Cloudflare tunnel headers are listen-only; the public view still shows callsign and grid.
 
 ## Not verified
+- 2.36 hardware: physical knob gestures (tabs, volume in place, holding), the classic UI on hardware (including transmit), SSTV on air; web changes were not re-tested in a browser after the cleanup; volume auto-close countdown; Memory list LCD/web parity in detail.
 - v2.35 release zips were downloaded and checked (SHA-256 against GitHub digests, image checksums, merged offsets, partition tables). Only the V3S app image was flashed; the merged files and the classic build were not.
 - 2.35: physical encoder and the new tab bar, LCD screens by eye, serial click; classic UI on hardware.
 - 2.35 web page: per-digit tuning, seek, memory save, Calibration and Auto Cal, update from the new button, Wi-Fi editor, map with stations, web audio by ear. Remote blocking was tried only through a local proxy.
@@ -32,6 +33,7 @@ Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3
 - Transmit hardware (PA, LPF, relay) and enclosure dimensions, see `docs/enclosure-wiring.md`.
 
 ## Backlog
+- kHz unit shows MHz in the Memory list and the classic S-Meter dial; classic menu has no Units row; the web preset editor ignores the unit; the FT8 serial status prints `RECEIVER_NAME` as the access point name instead of `Amberwave-Radio`; `lcd_view` is not saved.
 - LCD updates over DMA.
 - CW, RTTY and PSK31.
 - A 12 kHz listening stream.

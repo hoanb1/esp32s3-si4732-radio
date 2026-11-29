@@ -4,6 +4,35 @@ The user manual is [here](https://github.com/hoanb1/amberwave/blob/main/docs/sou
 
 <!-- towncrier release notes start -->
 
+## 2.36 (2026-11-29)
+
+### Removed
+
+- The old `/status` and `/memory` web pages (the main page shows both; `/config` stays), the unused Zoom menu option on the V3S, and unused code including the NTPClient library.
+
+### Added
+
+- FT8 LCD map: each decoded station appears at its Maidenhead grid, with SNR colour, fading and distance (FT8 view: Map)
+- V3S: SSTV receive (Martin M1, Scottie S1 and Robot36) on an LCD screen and a web tab, which keeps the last four images for download. Not yet tried with signals on air.
+- Frequencies can be shown in kHz or MHz, chosen per band and remembered (default: FM and shortwave/ham in MHz, long and medium wave in kHz). Shortwave shows 7.906 with the last Hz digits in smaller type; in kHz the thousands are set apart (7 906.01). Click the unit next to the number on the web page to switch, or use Menu → Display → Units on the V3S; frequency entry accepts 7.074, 7074k and 7.074M.
+
+### Changed
+
+- The firmware is now called Amberwave (based on ATS-Mini). New name on the LCD About screen and web page, access point `Amberwave-Radio`, release archives `amberwave-v<version>-<board>.zip`, source at <https://github.com/hoanb1/amberwave>. Saved settings are unchanged; devices that remember the old access point must join the new one.
+- V3S menus: holding the encoder now goes back one level without saving, every list has a Back row, every row shows its value and its own icon, rows that do not apply are greyed out, and the main menu is Band, Mode, Receiver, FT8, Display, Network and Time and System (Calibration, FM and About are in System; Zoom Menu is gone). Editors preview while you turn, save on push and cancel on hold; the step list is a grid in order. The bottom tabs are now Tune, Volume, Memory and Menu (LCD and web) and show focus when the knob is on them; Step, BW, Vol and AGC tiles are edited in place and holding the knob on Tune seeks. On the web page the menu drawer has the same groups (Receiver, FT8, Display, Network and Time, Stations, System, About), Calibration and firmware update moved into System, and deleting a memory or preset asks first in the page's own dialog. The classic LCD menu is unchanged.
+- New frequency digits (Barlow Condensed) on the V3S LCD and the web page, with fixed size and positions so the number no longer moves while tuning. The V3S has a single screen layout (the UI Layout option remains on the classic board).
+- Built-in presets cover time standards, ham calling frequencies, Vietnamese FM and MW/SW, international shortwave, VOLMET, NCDXF beacons and coast radio; every preset and memory can be edited or deleted and presets reset to default. "Load EiBi" reads the B26 season file.
+- V3S: on the radio screen a push opens the selected bottom tab and a short press the tab chooser. The last used tab stays selected, also after a restart. The volume closes by itself after 2 s.
+- V3S: five colour themes made for the new screens (Amber, Lime for outdoors, Ocean, Night red, Mono black-on-white) replace the old nine; every screen, including menus, FT8 and SSTV, follows the chosen theme and the web page takes the same colours. A previously saved theme is moved to the nearest new one. The classic ESP32 build keeps its theme list.
+- V3S: the volume is set on the main screen (knob changes the level, click mutes) instead of on a separate Volume screen.
+
+### Fixed
+
+- The Memory list on the LCD and on the web is the same list: slot numbers, order, names, frequency units, categories and the edited marker. A change on one shows on the other. Save, replace, delete and rename work on both, with a question first.
+- V3S: an update that hangs or cannot be reached now rolls back by itself, and the fallback hotspot retries the saved Wi-Fi networks.
+- An out-of-range frequency no longer wraps into another band, a web memory save without a slot no longer overwrites memory 1, and muting with the knob shows on the web page.
+- Web page: actions show a spinner and a done or error message, and loading shows a placeholder. Entering a frequency or choosing a band no longer turns the FT8/FT4 decoder on (and mutes the speaker) by itself; a preset that does so says it and offers to turn it off. Memories ask before delete or a duplicate save, never overwrite when full and get short names. Clearer seek, speaker, browser audio and calibration labels, time zone under Station, larger touch targets on phones.
+
 ## 2.35 (2026-11-29)
 
 ### Added
