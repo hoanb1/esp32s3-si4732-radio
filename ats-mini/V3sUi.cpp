@@ -16,6 +16,9 @@
 #include "V3sAssets.h"
 
 uint8_t v3sTabFocus = V3_TAB_MENU;
+uint8_t v3sTabSel = V3_TAB_MENU;
+bool    v3sTabHinted = false;
+uint8_t v3sVolumeLeft = 0;
 
 static const V3sFont *const fonts[] =
 {
@@ -351,8 +354,8 @@ void v3sDial(uint32_t freq)
   spr.fillRect(159, 128, 2, 6, V3C_NEEDLE);
 }
 
-// Tab shown as active: the one that leads to the current command.
-// None on the FT8 screen, where "Tune" means leaving it.
+// Tab shown as active: the one that leads to the current command, the selected one when idle.
+// Never "Tune" on the FT8 screen, where it means leaving it.
 static uint8_t activeTab()
 {
   if(v3sTileEditing()) return V3_TAB_TUNE;
@@ -361,6 +364,7 @@ static uint8_t activeTab()
     case CMD_VOLUME: return V3_TAB_VOLUME;
     case CMD_MEMORY: return V3_TAB_MEMORY;
     case CMD_NONE:
+      return v3sTabSel == V3_TAB_TUNE && ft8GetDigitalMode() != FT8_DIG_OFF ? V3_TABS : v3sTabSel;
     case CMD_FREQ:
     case CMD_SEEK:   return ft8GetDigitalMode() == FT8_DIG_OFF ? V3_TAB_TUNE : V3_TABS;
     default:         return V3_TAB_MENU;
@@ -424,6 +428,8 @@ void v3sTabBar()
     v3sText(tabs[i].tx, 163, text, VF_11X, color);
     if(setting)
     {
+      // Countdown to the auto exit
+      spr.fillRect(88, 148, 64 * v3sVolumeLeft / 10, 2, V3C_AMBER);
       int lo = digital ? 36 : 0;
       int w = constrain(level - lo, 0, 63 - lo) * 64 / (63 - lo);
       spr.fillRect(88, 166, 64, 4, V3C_BAR_BG);

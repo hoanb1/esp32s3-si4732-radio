@@ -473,6 +473,14 @@ static void v3sNote(const char *msg, bool good)
   v3sToastOn = true;
 }
 
+void v3sTabHint()
+{
+  if(v3sTabHinted) return;
+  v3sTabHinted = true;
+  v3sNote(V3S_TAB_HINT, true);
+  prefsRequestSave(SAVE_SETTINGS);
+}
+
 static void v3sActivate()
 {
   uint8_t page = v3sPageOf(currentCmd);

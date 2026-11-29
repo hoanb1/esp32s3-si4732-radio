@@ -40,6 +40,9 @@ SET_LOOP_TASK_STACK_SIZE(6144);
 #define NTP_CHECK_TIME       60000  // NTP time refresh period (ms)
 #define SCHEDULE_CHECK_TIME   2000  // How often to identify the same frequency (ms)
 #define BACKGROUND_REFRESH_TIME 5000    // Background screen refresh time. Covers the situation where there are no other events causing a refresh
+#if defined(BOARD_V3S)
+#define V3S_VOLUME_TIMEOUT   2000  // Idle time before the volume gives the knob back to tuning (ms)
+#endif
 
 // =================================
 // CONSTANTS AND VARIABLES
@@ -1136,6 +1139,14 @@ void loop()
         currentCmd = CMD_NONE;
         needRedraw = true;
       }
+#if defined(BOARD_V3S)
+      else if(!remoteClick)
+      {
+        // Idle: a push opens the selected tab, a short press the tab chooser
+        v3sIdlePush(pb1st.wasShortPressed);
+        needRedraw = true;
+      }
+#endif
       else if(pb1st.wasShortPressed)
       {
         // Volume shortcut (only active in VFO mode)
@@ -1146,15 +1157,6 @@ void loop()
       {
         // Activate menu
         currentCmd = CMD_MENU;
-#if defined(BOARD_V3S)
-        // The V3S screens have bottom tabs: the knob picks one first, "Menu" preselected.
-        // A remote click opens the menu directly.
-        if(!remoteClick)
-        {
-          v3sTabFocus = V3_TAB_MENU;
-          currentCmd = CMD_TABS;
-        }
-#endif
         needRedraw = true;
       }
     }
@@ -1170,6 +1172,28 @@ void loop()
 #if defined(BOARD_V3S)
   v3sEditSync();
   if(v3sToastExpired()) needRedraw = true;
+  if(currentCmd == CMD_NONE && !sleepOn() && !v3sTabHinted)
+  {
+    v3sTabHint();
+    needRedraw = true;
+  }
+
+  // The volume closes by itself, counting down on its tab; the tab stays selected
+  if(currentCmd == CMD_VOLUME)
+  {
+    long idle = max((long)(currentTime - elapsedCommand), 0L);
+    if(idle >= V3S_VOLUME_TIMEOUT)
+    {
+      currentCmd = CMD_NONE;
+      needRedraw = true;
+    }
+    else
+    {
+      uint8_t left = 10 - idle * 10 / V3S_VOLUME_TIMEOUT;
+      needRedraw |= left != v3sVolumeLeft;
+      v3sVolumeLeft = left;
+    }
+  }
 #endif
 
   // One NVS write after leaving the PPM menu, not one per encoder detent
@@ -1185,7 +1209,7 @@ void loop()
     // if(getCpuFrequencyMhz()!=80) setCpuFrequencyMhz(80);
 #if defined(BOARD_V3S)
     // An editor with an unsaved value stays open until pushed or held;
-    // the Volume tab keeps the knob until another tab is picked
+    // the volume has its own, shorter timeout above
     if(currentCmd != CMD_VOLUME && !v3sEditDirty() && !(currentCmd == CMD_STATION && stationEditDirty()))
 #endif
     if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_STATION && currentCmd != CMD_RENAME && currentCmd != CMD_AUTOCAL)
@@ -1258,9 +1282,6 @@ void loop()
   if(needRedraw) background_timer = currentTime;
   if((currentTime - background_timer) > BACKGROUND_REFRESH_TIME)
   {
-#if defined(BOARD_V3S)
-    if(currentCmd == CMD_VOLUME) needRedraw = true;
-#endif
     if(currentCmd == CMD_NONE || currentCmd == CMD_TABS) needRedraw = true;
     background_timer = currentTime;
   }

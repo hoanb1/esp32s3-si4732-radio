@@ -1258,6 +1258,12 @@ static void clickTabs(uint8_t tab, bool shortPress)
   currentCmd = CMD_NONE;
   if(shortPress) return;
 
+  if(tab < V3_TABS && tab != v3sTabSel)
+  {
+    v3sTabSel = tab;
+    prefsRequestSave(SAVE_SETTINGS);
+  }
+
   // Past the tabs the focus goes over the info tiles, edited where they are
   switch(tab)
   {
@@ -1285,6 +1291,18 @@ static void clickTabs(uint8_t tab, bool shortPress)
       currentCmd = CMD_MENU;
       break;
   }
+}
+
+void v3sIdlePush(bool shortPress)
+{
+  // On the decoder screens "Tune" leaves the decoder: offer the tabs instead
+  bool leaves = v3sTabSel == V3_TAB_TUNE && ft8GetDigitalMode() != FT8_DIG_OFF;
+  if(shortPress || leaves)
+  {
+    v3sTabFocus = leaves ? V3_TAB_MENU : v3sTabSel;
+    currentCmd = CMD_TABS;
+  }
+  else clickTabs(v3sTabSel, false);
 }
 #endif
 

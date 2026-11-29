@@ -254,7 +254,8 @@ static void drawToast()
   const char *msg = v3sToast(&saved);
   if(!msg) return;
 
-  drawPill(msg, saved ? VI_CHECK : VI_BACK, saved ? V3C_GOOD : V3C_AMBER);
+  V3sIconId icon = !strcmp(msg, V3S_TAB_HINT) ? VI_PUSH : saved ? VI_CHECK : VI_BACK;
+  drawPill(msg, icon, saved ? V3C_GOOD : V3C_AMBER);
 }
 
 // Busy message over whatever is on screen ("Loading SSB", "Scanning...")
