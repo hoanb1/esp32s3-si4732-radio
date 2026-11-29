@@ -7,11 +7,8 @@
 #if defined(BOARD_V3S)
 #include <ESPAsyncWebServer.h>
 
-// True for a request that came through the public address (Network.cpp)
-bool webIsRemote(AsyncWebServerRequest *request);
-
-// Adds /api/ota. A non-empty user name and password protect the upload.
-void otaRegisterRoutes(AsyncWebServer &server, const String &user, const String &password);
+// Adds /api/ota (the upload needs webAdminAllowed())
+void otaRegisterRoutes(AsyncWebServer &server);
 // Call from loop(): restarts after an update and confirms a newly installed firmware
 void otaTickTime();
 #else

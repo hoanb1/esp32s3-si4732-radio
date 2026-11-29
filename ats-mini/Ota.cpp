@@ -21,8 +21,6 @@
 #define OTA_DESC_MAGIC    0xABCD5432u // application descriptor at byte 32 (bootloaders have none)
 #define OTA_HEADER_LEN    36
 
-static const String *otaUser = NULL;
-static const String *otaPassword = NULL;
 static AsyncWebServerRequest *otaOwner = NULL;  // the upload being written
 static AsyncWebServerRequest *otaDone = NULL;   // the upload that succeeded
 static volatile uint32_t otaRestartAt = 0;
@@ -44,12 +42,6 @@ static const esp_partition_t *otaTarget()
   const esp_partition_t *next = esp_ota_get_next_update_partition(NULL);
   const esp_partition_t *running = esp_ota_get_running_partition();
   return next && running && next->address != running->address ? next : NULL;
-}
-
-static bool otaAllowed(AsyncWebServerRequest *request)
-{
-  if (*otaUser == "" || *otaPassword == "") return true;
-  return request->authenticate(otaUser->c_str(), otaPassword->c_str());
 }
 
 // Why the upload starting with these bytes must be refused, NULL if it may be written
@@ -84,7 +76,7 @@ static void otaFail(AsyncWebServerRequest *request, const char *why)
 static void otaUpload(AsyncWebServerRequest *request, const String &filename, size_t index,
                       uint8_t *data, size_t len, bool final)
 {
-  if (request->_tempObject || webIsRemote(request) || !otaAllowed(request)) return;
+  if (request->_tempObject || webIsRemote(request) || !webAdminAllowed(request)) return;
 
   if (index == 0) {
     const char *why = otaCheck(request, data, len);
@@ -113,15 +105,13 @@ static void otaUpload(AsyncWebServerRequest *request, const String &filename, si
   }
 }
 
-void otaRegisterRoutes(AsyncWebServer &server, const String &user, const String &password)
+void otaRegisterRoutes(AsyncWebServer &server)
 {
-  otaUser = &user;
-  otaPassword = &password;
   otaWebUp = true;
 
   server.on("/api/ota", HTTP_GET, [] (AsyncWebServerRequest *request) {
     // ?auth=1 makes the browser ask for the password before it starts a long upload
-    if (request->hasParam("auth") && !otaAllowed(request)) return request->requestAuthentication();
+    if (request->hasParam("auth") && !webAdminAllowed(request)) return webAdminRefuse(request);
 
     const esp_partition_t *target = otaTarget();
     char json[200];
@@ -133,7 +123,7 @@ void otaRegisterRoutes(AsyncWebServer &server, const String &user, const String 
   });
 
   server.on("/api/ota", HTTP_POST, [] (AsyncWebServerRequest *request) {
-    if (!otaAllowed(request)) return request->requestAuthentication();
+    if (!webAdminAllowed(request)) return webAdminRefuse(request);
     if (otaDone == request) {
       otaDone = NULL;
       request->send(200, "application/json", "{\"ok\":true}");

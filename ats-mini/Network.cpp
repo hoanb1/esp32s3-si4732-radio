@@ -193,6 +193,36 @@ static bool remoteRequestAllowed(AsyncWebServerRequest *request)
   return false;
 }
 
+//
+// Wi-Fi, login and firmware changes: behind the login when one is set. Without one they are
+// refused while the open hotspot is up, where anybody in radio range could make them
+//
+static bool webLoginSet()
+{
+  return loginUsername != "" && loginPassword != "";
+}
+
+bool webAdminAllowed(AsyncWebServerRequest *request)
+{
+  if (webLoginSet()) return request->authenticate(loginUsername.c_str(), loginPassword.c_str());
+  return !(WiFi.getMode() & WIFI_MODE_AP);
+}
+
+// The reply to a request webAdminAllowed() turned down
+void webAdminRefuse(AsyncWebServerRequest *request)
+{
+  if (webLoginSet()) return request->requestAuthentication();
+  request->send(403, "application/json", "{\"ok\":false,\"error\":\"set a login password first (not on the open hotspot)\"}");
+}
+
+static void loginLoad()
+{
+  prefs.begin("network", true, STORAGE_PARTITION);
+  loginUsername = prefs.getString("loginusername", "");
+  loginPassword = prefs.getString("loginpassword", "");
+  prefs.end();
+}
+
 // AsyncWebServer object on port 80
 GuardedWebServer server(80);
 
@@ -597,6 +627,7 @@ void netStop()
 void netInit(uint8_t netMode, bool showStatus)
 {
   netStop();
+  loginLoad();   // the hotspot-only mode serves the web pages too
 
   switch(netMode)
   {
@@ -719,8 +750,6 @@ static bool wifiConnect()
 {
 
   prefs.begin("network", true, STORAGE_PARTITION);
-  loginUsername = prefs.getString("loginusername", "");
-  loginPassword = prefs.getString("loginpassword", "");
 
   String savedSsid[MAX_WIFI_SLOTS];
   String savedPass[MAX_WIFI_SLOTS];
@@ -1957,6 +1986,7 @@ static void webInit()
 
   // /api/wifi/save - Save up to 8 WiFi networks and optionally reconnect immediately
   server.on("/api/wifi/save", HTTP_POST, [] (AsyncWebServerRequest *request) {
+    if (!webAdminAllowed(request)) return webAdminRefuse(request);
     prefs.begin("network", false, STORAGE_PARTITION);
     String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
     readWifiSlots(ssids, passes);
@@ -1988,7 +2018,7 @@ static void webInit()
   aboutRegisterWeb(server);
 
 #ifdef BOARD_V3S
-  otaRegisterRoutes(server, loginUsername, loginPassword);
+  otaRegisterRoutes(server);
 #endif
 
   server.onNotFound([] (AsyncWebServerRequest *request) {
@@ -2012,6 +2042,8 @@ static void webInit()
 void webSetConfig(AsyncWebServerRequest *request)
 {
   uint32_t prefsSave = 0;
+
+  if(!webAdminAllowed(request)) return webAdminRefuse(request);
 
   prefs.begin("network", false, STORAGE_PARTITION);
 

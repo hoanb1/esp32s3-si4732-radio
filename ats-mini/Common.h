@@ -204,6 +204,10 @@ bool ntpSyncTime();
 
 void netRequestConnect();
 void netTickTime();
+class AsyncWebServerRequest;
+bool webIsRemote(AsyncWebServerRequest *request);      // came through the public address
+bool webAdminAllowed(AsyncWebServerRequest *request);  // may change Wi-Fi, login or firmware
+void webAdminRefuse(AsyncWebServerRequest *request);
 
 
 // Remote.c
