@@ -21,7 +21,7 @@ Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3
 - **Web access:** no login by default. Requests with proxy or Cloudflare tunnel headers are listen-only; the public view still shows callsign and grid.
 
 ## Not verified
-- v2.34 release zips: URLs answer 200 with the published sizes (SHA-256 listed in the release notes), but they were not downloaded, re-hashed or unpacked.
+- v2.34 release zips were downloaded and checked (SHA-256, image checksums, merged offsets, partition tables), but not flashed. Their `CHANGELOG.md` has an extra "Unreleased" section built from `changelog/` fragments.
 - FT8/FT4 on air, FT4 test recording on 2.34, live PSK Reporter upload.
 - Access point and Wi-Fi setup flows, login-protected paths, Auto Cal save, EiBi load, audio by ear, physical screen and encoder.
 - Update rollback: on an earlier build one clean rollback and one unexplained hang (recovered by USB reset).
