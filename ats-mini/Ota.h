@@ -9,9 +9,12 @@
 
 // Adds /api/ota (the upload needs webAdminAllowed())
 void otaRegisterRoutes(AsyncWebServer &server);
-// Call from loop(): restarts after an update and confirms a newly installed firmware
+// Call early in setup(): watches a newly installed firmware until it is confirmed
+void otaBootGuard();
+// Call from loop(): restarts after an update, confirms or rolls back a newly installed firmware
 void otaTickTime();
 #else
+inline void otaBootGuard() {}
 inline void otaTickTime() {}
 #endif
 
