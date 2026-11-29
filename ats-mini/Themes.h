@@ -87,6 +87,14 @@ typedef struct __attribute__ ((packed))
 #endif
 } ColorTheme;
 
+// Fixed colours that must not follow the theme
+#define LCD_BLANK   0x0000 // Panel cleared before the display sleeps
+#define QR_LIGHT    0xFFFF // QR codes scan best as black on white
+#define QR_DARK     0x0000
+#define TEST_RED    0xF800 // Channels of the About screen colour bars
+#define TEST_GREEN  0x07E0
+#define TEST_BLUE   0x001F
+
 extern uint8_t themeIdx;
 int getTotalThemes();
 
