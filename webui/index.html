@@ -165,7 +165,7 @@ details.help>summary::-webkit-details-marker{display:none}
 body.notx .cols.eq{grid-template-columns:minmax(0,1fr)}
 /* Phones: dial, waterfall and decode list first */
 @media(max-width:600px){
-#bar{gap:var(--s1);padding:5px var(--s2);flex-wrap:nowrap}
+#bar{gap:var(--s1);padding:5px var(--s2)}
 #bar h1,#hdrSum,#heapBadge,#boxUtcWrap{display:none}
 #bar .badge{padding:2px 5px;font-size:.66rem;white-space:nowrap}
 #setBtn{margin-left:auto;padding:4px 6px}
@@ -178,6 +178,7 @@ main{padding:6px;gap:6px}
 #secFt8 th,#secFt8 td{padding:3px 4px;font-size:.74rem}
 #secFt8 th:nth-child(5),#secFt8 td:nth-child(5){display:none}
 }
+@media(max-width:420px){#bar{gap:3px;padding:5px 4px}#bar .badge{padding:2px 3px;gap:2px}}
 /* Settings */
 .fr{display:flex;align-items:center;gap:var(--s2);flex-wrap:wrap;min-height:30px}
 .fr>.lb{flex:0 0 6.5rem;color:var(--muted);font-size:.78rem}
