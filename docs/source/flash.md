@@ -40,8 +40,8 @@ So, you need to flash your receiver using **just one** of the following two ways
 ```
 
 ```{note}
-**V3S:** an update over Wi-Fi can leave the receiver booting from the second firmware slot, which the three separate files do not change. If you flash the three files afterwards, also erase the boot selection, or the old firmware may keep running:
-`uvx --from esptool esptool.py --chip esp32s3 --port SERIAL_PORT erase-region 0xe000 0x2000`. The merged file does not need this.
+**V3S:** an update over Wi-Fi can leave the receiver booting from the second firmware slot (`app1`). The boot selection (`otadata`) is stored separately from the firmware, so writing `ats-mini.ino.bin` at `0x10000`, alone or as one of the three files, does not change it and **the old firmware keeps running**. When flashing over USB, either use the **merged** file, or also erase the boot selection:
+`uvx --from esptool esptool.py --chip esp32s3 --port SERIAL_PORT erase-region 0xe000 0x2000`
 ```
 
 ## Updating over Wi-Fi (V3S)
@@ -115,4 +115,5 @@ Works on: Windows, macOS, Linux
 
    uvx --from esptool esptool.py --chip esp32s3 --port SERIAL_PORT --baud 921600 --before default-reset --after hard-reset write-flash -z --flash-mode keep --flash-freq keep --flash-size keep 0x0 ats-mini.ino.merged.bin
    ```
+   On a V3S that has ever been updated over Wi-Fi, the first command (or writing only `0x10000`) also needs the boot selection erased, see the note under [Firmware files](#firmware-files).
 4. Check out the firmware version in Menu -> Settings -> About on the receiver.
