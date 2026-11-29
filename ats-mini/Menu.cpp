@@ -885,7 +885,7 @@ static void setBandMode(int idx, uint8_t mode)
   bands[idx].bandwidthIdx = defaultBwIdx[mode];
 }
 
-void changeBand(int idx, bool drawLoadingSSB)
+void changeBand(int idx, bool drawLoadingSSB, bool autoDigital)
 {
   if (idx < 0 || idx >= getTotalBands()) return;
 
@@ -910,7 +910,8 @@ void changeBand(int idx, bool drawLoadingSSB)
   }
 
   selectBand(idx, drawLoadingSSB);
-  ft8CheckFrequencyDigitalMode(currentFrequency, currentMode);
+  if (autoDigital) ft8CheckFrequencyDigitalMode(currentFrequency, currentMode);
+  else ft8SetDigitalMode(FT8_DIG_OFF);
 }
 
 void changeMode(uint8_t mode, bool cw, bool drawLoadingSSB)

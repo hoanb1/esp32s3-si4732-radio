@@ -862,10 +862,15 @@ static ControlRequest controlQueue[CONTROL_QUEUE_SIZE];
 static uint8_t controlHead = 0;
 static uint8_t controlTail = 0;
 static SemaphoreHandle_t controlMutex = NULL;
+// The page waits for an action to be carried out: queued actions are numbered, the status
+// reports the number of the last one done (both start again at 0 after a restart)
+static uint32_t controlQueued = 0;
+static volatile uint32_t controlDone = 0;
 
-static bool queueControlRequest(AsyncWebServerRequest *request)
+// Returns the number of the queued action, 0 when it could not be queued
+static uint32_t queueControlRequest(AsyncWebServerRequest *request)
 {
-  if (!controlMutex) return false;
+  if (!controlMutex) return 0;
   xSemaphoreTake(controlMutex, portMAX_DELAY);
   uint8_t next = (controlHead + 1) % CONTROL_QUEUE_SIZE;
   bool ok = next != controlTail;
@@ -881,8 +886,17 @@ static bool queueControlRequest(AsyncWebServerRequest *request)
     }
     controlHead = next;
   }
+  uint32_t seq = ok ? ++controlQueued : 0;
   xSemaphoreGive(controlMutex);
-  return ok;
+  return seq;
+}
+
+// Web tuning keeps FT8/FT4 following the dial frequencies while it is on, but never turns it on:
+// that would change the mode and mute the speaker without being asked
+static void webKeepDigital(bool wasDigital)
+{
+  if (wasDigital) ft8CheckFrequencyDigitalMode(currentFrequency, currentMode);
+  else ft8SetDigitalMode(FT8_DIG_OFF);
 }
 
 static void runControlAction(const ControlRequest &cr)
@@ -981,6 +995,7 @@ static void runControlAction(const ControlRequest &cr)
       String u = getParamStr("unit");
       u.toLowerCase();
       if (f > 0) {
+        bool wasDigital = ft8GetDigitalMode() != FT8_DIG_OFF;
         // Normalize frequency according to unit or smart range detection
         double khzVal = 0.0;
         if (u == "mhz") {
@@ -1025,24 +1040,18 @@ static void runControlAction(const ControlRequest &cr)
           uint32_t hz = (uint32_t)round(khzVal * 1000.0);
           uint16_t khz = (uint16_t)(hz / 1000UL);
           int16_t remBfo = (int16_t)(hz % 1000UL);
-          uint8_t keepMode = (currentMode == FM) ? AM : currentMode;
-          // keep=1 (digit stepping) tunes like the step buttons: no forced switch to USB on a digital dial frequency
-          bool isDigFreq = getParamStr("keep") != "1" && isDigitalDial(khz);
-          if (isDigFreq) keepMode = USB;
-
-          if (bandIdx == 0 || !isFreqInBand(getCurrentBand(), khz) || (isDigFreq && currentMode != USB)) {
+          if (bandIdx == 0 || !isFreqInBand(getCurrentBand(), khz)) {
+            uint8_t mode = currentMode;
             bandIdx = findBandForKhz(khz);
             bands[bandIdx].currentFreq = khz;
-            if (currentMode != FM || isDigFreq) {
-              bands[bandIdx].bandMode = keepMode;
-            }
+            if (mode != FM) bands[bandIdx].bandMode = mode;
             selectBand(bandIdx, false);
           }
           updateFrequency(khz, false);
           if (isSSB()) updateBFO(remBfo, false);
           clearStationInfo();
           identifyFrequency(currentFrequency + currentBFO / 1000);
-          ft8CheckFrequencyDigitalMode(currentFrequency, currentMode);
+          webKeepDigital(wasDigital);
           prefsRequestSave(SAVE_ALL);
         }
       }
@@ -1064,6 +1073,7 @@ static void runControlAction(const ControlRequest &cr)
         if (newKhz > HF_MAX_KHZ) newKhz = HF_MAX_KHZ;
         int16_t savedBfo = currentBFO;
         uint8_t keepMode = currentMode;
+        bool wasDigital = ft8GetDigitalMode() != FT8_DIG_OFF;
         if (!isFreqInBand(getCurrentBand(), (uint16_t)newKhz)) {
           bandIdx = findBandForKhz((uint16_t)newKhz);
           bands[bandIdx].currentFreq = (uint16_t)newKhz;
@@ -1074,8 +1084,8 @@ static void runControlAction(const ControlRequest &cr)
         if (isSSB() && savedBfo != 0) updateBFO(savedBfo, false);
         clearStationInfo();
         identifyFrequency(currentFrequency + currentBFO / 1000);
-        // FT8/FT4 only on their dial frequencies: leaving one turns the decoder off, landing on one turns it on
-        if (isSSB()) ft8CheckFrequencyDigitalMode(currentFrequency, currentMode);
+        // FT8/FT4 only on their dial frequencies: leaving one turns the decoder off
+        if (isSSB()) webKeepDigital(wasDigital);
       }
       prefsRequestSave(SAVE_CUR_BAND);
     } else if (action == "bfo_step") {
@@ -1205,13 +1215,17 @@ static void runControlAction(const ControlRequest &cr)
         for (int i = 0; i < WEB_BOOKMARK_SLOTS; i++) {
           if (!memories[i].freq) { slot = i; break; }
         }
-        if (slot < 0) slot = WEB_BOOKMARK_SLOTS - 1;
+        if (slot < 0) return;   // full: never overwrite a memory the user did not choose
       }
       memories[slot].freq = freqToHz(currentFrequency, currentMode) + currentBFO;
       memories[slot].band = bandIdx;
       memories[slot].mode = currentMode;
       if (name.length() == 0) {
-        name = String(getCurrentBand()->bandName) + " " + String(currentFrequency);
+        // Fits the 9 characters of a memory name: "100.0 FM", "14074 USB", "7074 FT8"
+        uint8_t dig = ft8GetDigitalMode();
+        const char *mode = dig == FT8_DIG_OFF ? bandModeDesc[currentMode] : dig == FT8_DIG_FT4 ? "FT4" : "FT8";
+        if (currentMode == FM) name = String(currentFrequency / 100) + "." + String(currentFrequency % 100 / 10) + " FM";
+        else name = String(currentFrequency) + " " + mode;
       }
       strncpy(memories[slot].name, name.c_str(), 9);
       memories[slot].name[9] = '\0';
@@ -1248,7 +1262,7 @@ static void runControlAction(const ControlRequest &cr)
     } else if (action == "band") {
       int bId = getParamStr("id").toInt();
       if (bId >= 0 && bId < getTotalBands()) {
-        changeBand(bId, false);
+        changeBand(bId, false, false);
         prefsRequestSave(SAVE_ALL);
       }
     }
@@ -1268,6 +1282,7 @@ static void processControlQueue()
     xSemaphoreGive(controlMutex);
     if (!have) break;
     runControlAction(cr);
+    controlDone++;
     ft8RequestRedraw();
   }
 }
@@ -1440,7 +1455,7 @@ static int buildStatusJson(char *json, size_t cap)
     "\"synced\":%s,\"sync_src\":\"%s\",\"slot\":%u,\"decoding\":%s,"
     "\"last_duration_ms\":%lu,\"volume\":%u,\"mute\":%s,\"web_audio\":%s,"
     "\"adc_auto\":%s,\"rx_ppm\":%.1f,\"audio_level\":%u,\"heap_free\":%u,\"heap_largest\":%u,\"heap_min\":%u,\"msg_count\":%lu,"
-    "\"adc_slot\":%lu,\"adc_slot_raw\":%lu,\"adc_slot_tail\":%u,\"dig_want\":%s,\"dig_run\":%s,\"dig_frames\":%lu,\"dig_peak\":%d,\"adc_samples\":%lu,\"adc_bad\":%lu,\"adc_spikes\":%lu,\"adc_raw\":[%d,%d,%d],\"tx\":%s,\"adc_pin\":%d,\"dig_ok\":%s,\"wa_pause\":%s,\"sleep\":%s}",
+    "\"adc_slot\":%lu,\"adc_slot_raw\":%lu,\"adc_slot_tail\":%u,\"dig_want\":%s,\"dig_run\":%s,\"dig_frames\":%lu,\"dig_peak\":%d,\"adc_samples\":%lu,\"adc_bad\":%lu,\"adc_spikes\":%lu,\"adc_raw\":[%d,%d,%d],\"tx\":%s,\"adc_pin\":%d,\"dig_ok\":%s,\"wa_pause\":%s,\"sleep\":%s,\"seek_sched\":%s,\"ctl_done\":%lu}",
     freqStr, (unsigned int)currentFrequency, unit, getCurrentBand()->bandName, bandIdx,
     (unsigned int)getCurrentBand()->minimumFreq, (unsigned int)getCurrentBand()->maximumFreq,
     ft8GetDisplayModeDesc(), (unsigned int)currentMode, (unsigned int)ft8GetDigitalMode(), (int)currentBFO, cal, (int)usbOffsetHz, (int)lsbOffsetHz,
@@ -1464,7 +1479,8 @@ static int buildStatusJson(char *json, size_t cap)
     (unsigned long)audioDigitalFrames(), audioDigitalPeak(true),
     (unsigned long)adcSamples, (unsigned long)adcBad, (unsigned long)adcSpikes, adcMean, adcMin, adcMax,
     HAS_TX ? "true" : "false", (int)FT8_ADC_PIN, DIG_PIN_BCK >= 0 ? "true" : "false",
-    FT8_WEB_AUDIO_BORROWS ? "true" : "false", sleepOn() ? "true" : "false"
+    FT8_WEB_AUDIO_BORROWS ? "true" : "false", sleepOn() ? "true" : "false",
+    seekMode(false) == SEEK_SCHEDULE ? "true" : "false", (unsigned long)controlDone
   );
   if (len < 0) len = 0;
   if (len >= (int)cap) len = cap - 1;
@@ -1931,11 +1947,14 @@ static void webInit()
   // /api/control - Radio & FT8 control actions
   server.on("/api/control", HTTP_ANY, [] (AsyncWebServerRequest *request) {
     // Runs in the AsyncTCP task: only copy the parameters, the radio is driven from loop()
-    if (!queueControlRequest(request)) {
+    uint32_t seq = queueControlRequest(request);
+    if (!seq) {
       request->send(503, "application/json", "{\"ok\":false,\"error\":\"control queue full\"}");
       return;
     }
-    request->send(200, "application/json", "{\"ok\":true}");
+    char json[40];
+    snprintf(json, sizeof(json), "{\"ok\":true,\"seq\":%lu}", (unsigned long)seq);
+    request->send(200, "application/json", json);
   });
 
   // /api/screenshot.bmp - Stream 320x170 16-bit RGB565 BMP from the (half-height 8-bit) sprite, one band at a time

@@ -247,9 +247,44 @@ main{padding:6px;gap:6px}
 .wslots div{display:flex;gap:var(--s1);align-items:center}
 .wslots input{flex:1;padding:5px}
 .wslots input[type=password]{flex:0 1 110px}
+/* pending state, toast, loading skeleton */
+[data-busy]{position:relative;pointer-events:none}
+[data-busy]::after,.spin{content:'';width:13px;height:13px;border:2px solid var(--muted);border-top-color:var(--accent);border-radius:50%;animation:spin .8s linear infinite;box-sizing:border-box}
+[data-busy]::after{position:absolute;top:3px;right:3px}
+tr[data-busy]::after{position:static;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}
+#toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:40;display:flex;align-items:center;gap:8px;max-width:calc(100vw - 24px);width:max-content;padding:8px 12px;border-radius:12px;background:var(--card);border:1px solid var(--border);box-shadow:0 6px 24px #0008;font-size:.82rem}
+#toast.hidden{display:none}
+#toast .tic{width:16px;text-align:center;font-weight:700;flex:none}
+#toast.ok{border-color:var(--green)}#toast.ok .tic{color:var(--green)}
+#toast.err{border-color:var(--red)}#toast.err .tic{color:var(--red)}
+#toast.info{border-color:var(--amber)}#toast.info .tic{color:var(--amber)}
+#toast.busy .tic{width:13px;height:13px}
+#loadBar{display:none;align-items:center;justify-content:center;gap:8px;padding:8px;font-size:.82rem;color:var(--muted)}
+body.loading #loadBar{display:flex}
+body.loading .card{position:relative;min-height:64px}
+body.loading .card>*{visibility:hidden}
+body.loading .card::after{content:'';position:absolute;inset:10px;border-radius:9px;background:linear-gradient(90deg,var(--inset) 25%,var(--btn) 50%,var(--inset) 75%);background-size:200% 100%;animation:shim 1.2s linear infinite}
+@keyframes shim{to{background-position:-200% 0}}
+button.chip{cursor:pointer}
+#stationDisplay.tap{cursor:pointer;color:var(--amber);text-decoration:underline dotted}
+td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:center;justify-content:center}
+@media(max-width:600px),(pointer:coarse){
+  button,select,summary,input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=hidden]){min-height:32px}
+  button{min-width:32px}
+  input[type=range]{height:32px}
+  summary{line-height:32px}
+  #foot a,#aboutCard a{display:inline-block;padding:8px 4px}
+  tr.bm td{padding-top:9px;padding-bottom:9px}
+  input[type=checkbox]{width:20px;height:20px}
+  label:has(>input[type=checkbox]){min-height:32px;display:inline-flex;align-items:center;gap:6px}
+  #toast{bottom:76px}
+}
 </style>
 </head>
-<body class="notx">
+<body class="notx loading">
+<div id="loadBar" role="status"><span class="spin"></span>Loading radio…</div>
+<div id="toast" class="hidden" role="status" aria-live="polite"><span class="tic"></span><span id="toastMsg"></span><button class="s hidden" id="toastBtn"></button></div>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-step" viewBox="0 0 24 24"><path d="M3 18h5v-6h5V6h8"/></symbol><symbol id="i-bw" viewBox="0 0 24 24"><path d="M3 19c5 0 4-13 9-13s4 13 9 13"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 15 4-5"/></symbol><symbol id="i-squelch" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol><symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 11v10M8 21h8M8.5 14a5 5 0 0 1 0-8M15.5 6a5 5 0 0 1 0 8M5.5 17a9 9 0 0 1 0-14M18.5 3a9 9 0 0 1 0 14"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol><symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 13a10 10 0 0 1 13 0M9 17a5 5 0 0 1 6 0"/><path d="M12 20.5v.1"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 11v2M10 11v2"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5 9 12l10 7zM5 5v14"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol><symbol id="i-phones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2l2-7 4 14 3-10 2 5 2-2h3"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.1M4 12h.1M4 18h.1"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8z"/></symbol><symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="m6 9 11-6"/><circle cx="15.5" cy="14.5" r="2.5"/><path d="M7 13h3M7 16h3"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></symbol><symbol id="i-ruler" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v4M10 8v3M14 8v4M18 8v3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 0 0-14 0c0 4.900 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol><symbol id="i-code" viewBox="0 0 24 24"><path d="m8 7-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol></svg>
 <div id="top">
   <div id="bar">
@@ -296,7 +331,7 @@ main{padding:6px;gap:6px}
           <b id="freqDisplay">---</b><input id="freqEdit" class="mono hidden" inputmode="decimal" autocomplete="off" spellcheck="false" placeholder="7074"><span id="unitDisplay">kHz</span>
         </div>
         <div class="stline"><svg class="ic" aria-hidden="true"><use href="#i-antenna"/></svg><b id="stationDisplay">---</b> <span id="rdsTextDisplay" class="muted sm"></span>
-          <span class="chip mono">BFO <b id="bfoChip">0 Hz</b></span><span class="chip mono">Cal <b id="calChip">0 Hz</b></span></div>
+          <span class="chip mono">BFO <b id="bfoChip">0 Hz</b></span><button class="chip mono" id="calBtn" onclick="openCalHelp()" title="What is this?"><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg>Offset <b id="calChip">0 Hz</b></button></div>
     <div class="seg" id="modeSeg">
       <button id="mBtnFM" onclick="selectRadioMode('FM')">FM</button>
       <button id="mBtnAM" onclick="selectRadioMode('AM')">AM</button>
@@ -314,10 +349,10 @@ main{padding:6px;gap:6px}
       </div>
     </div>
     <div class="acts">
-      <button onclick="sendCtrl('seek',{dir:-1})"><svg class="ic" aria-hidden="true"><use href="#i-prev"/></svg><span>Seek down</span></button>
-      <button onclick="sendCtrl('seek',{dir:1})"><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg><span>Seek up</span></button>
-      <button id="muteBtn" onclick="sendCtrl('mute')"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg><span id="muteTxt">Speaker on</span></button>
-      <button id="webAudioBtn" onclick="toggleWebAudio()" title="Listen in this browser"><svg class="ic" aria-hidden="true"><use href="#i-phones"/></svg><span id="webAudioTxt">Web audio off</span></button>
+      <button onclick="sendCtrl('seek',{dir:-1})"><svg class="ic" aria-hidden="true"><use href="#i-prev"/></svg><span id="seekDnTxt">Seek down</span></button>
+      <button onclick="sendCtrl('seek',{dir:1})"><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg><span id="seekUpTxt">Seek up</span></button>
+      <button id="muteBtn" onclick="sendCtrl('mute')"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg><span id="muteTxt">Radio speaker on</span></button>
+      <button id="webAudioBtn" onclick="toggleWebAudio()" title="Plays on this phone or computer"><svg class="ic" aria-hidden="true"><use href="#i-phones"/></svg><span id="webAudioTxt">Browser audio off</span></button>
       <button onclick="saveCurrentBookmark()" title="Save this frequency to Memories"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><span id="saveTxt">Save</span></button>
     </div>
     <canvas id="scaleCanvas" width="640" height="56" title="Click the scale to jump to that frequency"></canvas>
@@ -448,8 +483,8 @@ main{padding:6px;gap:6px}
 <div class="colR">
    <div class="card" id="secCal">
     <div class="ch"><h2><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>Calibration</h2></div>
-    <div class="fr"><span class="lb" title="Receiver crystal correction for AM and SSB, + = receiver tunes high">PPM</span><input type="number" id="rxPpm" step="0.1" min="-1500" max="1500"> ppm <button onclick="sendCtrl('rx_ppm',{val:$('rxPpm').value})">Set</button></div>
-    <div class="fr"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg>Auto</span>
+    <div class="fr"><span class="lb" title="Receiver crystal correction for AM and SSB, + = receiver tunes high">Crystal PPM</span><input type="number" id="rxPpm" step="0.1" min="-1500" max="1500"> ppm <button onclick="sendCtrl('rx_ppm',{val:$('rxPpm').value})">Set</button></div>
+    <div class="fr"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-target"/></svg>Auto PPM</span>
       <select id="acRef" class="f1" aria-label="Reference carrier" onchange="$('acKhz').classList.toggle('hidden',this.value!=='custom')"><option value="5000">BPM / WWV 5 MHz</option><option value="10000">BPM / WWV 10 MHz</option><option value="15000">BPM / WWV 15 MHz</option><option value="current">Current AM station</option><option value="custom">Custom kHz</option></select>
       <input type="number" id="acKhz" class="hidden" min="151" max="30000" step="1" placeholder="kHz" aria-label="Reference frequency in kHz">
       <button id="acStart" onclick="autoCalStart()">Start</button>
@@ -459,6 +494,7 @@ main{padding:6px;gap:6px}
       <button id="acCancel" onclick="autoCalOp('cancel')">Cancel</button></div>
     <div class="fr"><span class="lb" title="Added to the BFO in USB, all bands"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>USB offset</span><input type="number" id="usbOfs" step="10" min="-2000" max="2000" aria-label="USB offset in Hz"> Hz <button onclick="sendCtrl('cal_offset',{sb:'usb',val:$('usbOfs').value})">Set</button></div>
     <div class="fr"><span class="lb" title="Added to the BFO in LSB, all bands"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg>LSB offset</span><input type="number" id="lsbOfs" step="10" min="-2000" max="2000" aria-label="LSB offset in Hz"> Hz <button onclick="sendCtrl('cal_offset',{sb:'lsb',val:$('lsbOfs').value})">Set</button></div>
+    <details class="help" id="calHelp"><summary><svg class="ic" aria-hidden="true"><use href="#i-info"/></svg> PPM or Hz offset?</summary><div class="note"><b>Crystal PPM</b> corrects the radio's clock error. It is a ratio, so the shift in Hz grows with the frequency. Auto PPM measures it.<br><b>USB / LSB offset</b> is a fixed number of Hz added in that sideband. The Offset chip under the frequency shows the one in use.</div></details>
    </div>
 
    <div class="card hidden" id="fwCard">
@@ -473,7 +509,7 @@ main{padding:6px;gap:6px}
 <div class="card">
     <div class="ch"><span><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><h2>Memories</h2></span><span class="note" id="bmCountTxt">Saved: 0</span></div>
     <div class="row" title="Saved to the same list as the LCD Memory menu">
-      <input type="text" id="bmNameInput" class="f1" maxlength="9" placeholder="Name for current frequency (9 chars)" onkeydown="if(event.key==='Enter')saveCurrentBookmark()">
+      <input type="text" id="bmNameInput" class="f1" maxlength="9" placeholder="Name (optional, max 9)" aria-label="Memory name" onkeydown="if(event.key==='Enter')saveCurrentBookmark()">
       <button class="pri" onclick="saveCurrentBookmark()">+ Save</button>
     </div>
     <div class="tbl" style="max-height:240px"><table>
@@ -541,6 +577,7 @@ main{padding:6px;gap:6px}
 
    <div class="card" id="secStation">
     <div class="ch"><h2><span class="txonly">FT8 transmit station</span><span class="rxonly">Station</span></h2><span class="note" id="txSaveMsg"></span></div>
+    <div class="fr"><span class="lb" title="Used for the clocks and decode times; FT8 timing stays on UTC">Time zone</span><select id="tzSel" class="f1" onchange="sendCtrl('utc_off',{val:this.value})"></select></div>
     <div class="fr"><span class="lb">Callsign</span><input type="text" id="txCall" maxlength="10" placeholder="your call" style="width:110px;text-transform:uppercase">
       <span class="lb" style="flex-basis:auto">Grid</span><input type="text" id="txGrid" maxlength="4" placeholder="AA00" style="width:70px;text-transform:uppercase"></div>
     <div class="fr"><span class="lb">Antenna</span><input type="text" id="txAnt" maxlength="40" placeholder="optional, e.g. EFHW 10 M" class="f1" style="text-transform:uppercase"></div>
@@ -581,7 +618,6 @@ main{padding:6px;gap:6px}
       <button id="lcdView0" onclick="sendCtrl('view',{mode:0})">Split</button><button id="lcdView1" onclick="sendCtrl('view',{mode:1})">Waterfall</button><button id="lcdView2" onclick="sendCtrl('view',{mode:2})">Messages</button></div></div>
     <div class="fr"><span class="lb">Theme</span><button onclick="sendCtrl('theme',{val:-1})" title="Next LCD color theme">Next: <span id="themeNameTxt">--</span></button>
       <button onclick="sendCtrl('view_toggle')" title="Cycle the LCD layout">Cycle layout</button></div>
-    <div class="fr"><span class="lb" title="Used for the clocks and decode times; FT8 timing stays on UTC">Time zone</span><select id="tzSel" class="f1" onchange="sendCtrl('utc_off',{val:this.value})"></select></div>
     <div class="fr"><span class="lb">Brightness</span><input type="range" id="brtSlider" min="15" max="255" step="5" oninput="T('brtValTxt',this.value)" onchange="sendCtrl('brt',{val:this.value})"><b class="v mono" id="brtValTxt">--</b></div>
     <div id="encBox">
     <div class="sub">Encoder remote</div>
@@ -741,7 +777,7 @@ function req(url, opts = {}, as = 'json', ms = 3000) {
     const t = setTimeout(() => ctrl.abort(), ms);
     try {
       const r = await fetch(url, { cache: 'no-store', ...opts, signal: ctrl.signal });
-      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (!r.ok) throw Object.assign(new Error('HTTP ' + r.status), { status: r.status });
       return as === 'json' ? await r.json() : as === 'buf' ? await r.arrayBuffer() : as === 'text' ? await r.text() : null;
     } finally { clearTimeout(t); }
   };
@@ -749,15 +785,74 @@ function req(url, opts = {}, as = 'json', ms = 3000) {
   chain = p.catch(() => {});
   return p;
 }
+// Toast: kind is busy, ok, err or info; busy stays until replaced
+let toastTimer = 0;
+function toast(kind, msg, ms = 2200, btn = null) {
+  clearTimeout(toastTimer);
+  C('toast', kind);
+  $('toast').querySelector('.tic').className = kind === 'busy' ? 'tic spin' : 'tic';
+  $('toast').querySelector('.tic').textContent = { ok: '✓', err: '✕', info: '!' }[kind] || '';
+  T('toastMsg', msg);
+  const b = $('toastBtn');
+  b.classList.toggle('hidden', !btn);
+  if (btn) { b.textContent = btn[0]; b.onclick = () => { C('toast', 'hidden'); btn[1](); }; }
+  if (kind !== 'busy') toastTimer = setTimeout(() => C('toast', 'hidden'), ms);
+}
+// The control that was just used, so it can show a spinner while the radio works
+let usedEl = null;
+for (const type of ['click', 'change']) document.addEventListener(type, e => {
+  usedEl = e.target.closest('button,select,tr.bm,#stationDisplay');
+  setTimeout(() => { usedEl = null; }, 0);
+}, true);
+// Actions without an entry stay quiet unless they fail (tuning steps, sliders)
+const ACTION_LABEL = { band: 'Band', mode: 'Mode', dig_mode: 'Decoder', freq: 'Frequency', seek: 'Seek', mute: 'Radio speaker',
+  bookmark_save: 'Save memory', bookmark_del: 'Delete memory', bookmark_tune: 'Memory', rx_ppm: 'Crystal PPM', cal_offset: 'Offset',
+  utc_off: 'Time zone', bw_set: 'Bandwidth', bw: 'Bandwidth', step: 'Step', bfo_reset: 'BFO', view: 'LCD view', lcd_layout: 'LCD layout', theme: 'Theme', clear_traffic: 'Clear list' };
+// Waits until /api/status reports the queued request as done
+const ctlWait = [];
+let userTuneAt = 0, waiting = 0;
+function ctlApplied(seq) {
+  if (!seq) return Promise.resolve(true);
+  return new Promise(res => {
+    const w = { seq, res };
+    ctlWait.push(w);
+    setTimeout(() => { const i = ctlWait.indexOf(w); if (i >= 0) { ctlWait.splice(i, 1); res(false); } }, 8000);
+    kick(150);
+  });
+}
+function ctlSettle(done) {
+  for (let i = ctlWait.length - 1; i >= 0; i--) if (done >= ctlWait[i].seq) ctlWait.splice(i, 1)[0].res(true);
+}
+// Resolves once the radio has accepted the request; .applied resolves true when it has been carried out
 async function sendCtrl(action, params = {}) {
+  const label = params.keep ? null : ACTION_LABEL[action];
+  const el = label ? usedEl : null;
+  if (['mode', 'dig_mode', 'freq', 'band', 'tune', 'bookmark_tune'].includes(action)) userTuneAt = Date.now();
+  if (el) el.setAttribute('data-busy', '');
+  if (label) { waiting++; toast('busy', label + '…'); }
+  const finish = (ok, msg) => {
+    if (el) el.removeAttribute('data-busy');
+    if (label) waiting--;
+    if (!ok) toast('err', msg, 5000);
+    // a notice shown while this request ran (decoder on) is not replaced
+    else if (label && $('toast').className === 'busy') waiting ? toast('busy', 'Working…') : toast('ok', label + ' done');
+  };
   try {
-    await req('/api/control', {
+    const r = await req('/api/control', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({ action, ...params }).toString()
-    }, 'none');
-  } catch (e) {}
-  kick(120);
+    });
+    const applied = ctlApplied(label && r ? r.seq : 0);
+    applied.then(ok => finish(ok, (label || action) + ': no answer from the radio'));
+    kick(120);
+    return { ok: true, applied };
+  } catch (e) {
+    const why = e.status === 403 ? 'not allowed for remote listeners' : e.status === 503 ? 'radio busy, try again' : e.status ? 'error ' + e.status : 'radio not reachable';
+    finish(false, `${label || action}: ${why}`);
+    kick(120);
+    return { ok: false, applied: Promise.resolve(false) };
+  }
 }
 async function selectRadioMode(m) {
   const c = MODE_CMD[m];
@@ -994,8 +1089,15 @@ let hasTx = false;
 let isRemote = false;   // set by /api/status only; the /ws push does not carry it, so it stays
 function applyStatus(d) {
   setOnline(true);
+  document.body.classList.remove('loading');
+  if (d.ctl_done !== undefined) ctlSettle(d.ctl_done);
   if (d.remote) { isRemote = true; $('fwCard').classList.add('hidden'); $('encBox').classList.add('hidden'); }
+  const wasDecoding = curStatus.dig_mode !== undefined && curStatus.dig_mode !== 2;
+  const firstStatus = curStatus.dig_mode === undefined;
   curStatus = d;
+  // the decoder takes over the radio speaker: say so when the user's own action switched it on
+  if (!firstStatus && !wasDecoding && d.dig_mode !== undefined && d.dig_mode !== 2 && Date.now() - userTuneAt < 10000)
+    toast('info', `${d.dig_mode === 1 ? 'FT4' : 'FT8'} decoder on${d.mute ? ', radio speaker off' : ''}`, 8000, ['Turn off', () => sendCtrl('dig_mode', { val: 2 })]);
   const mode = d.mode || 'FM';
   const isFt4 = mode === 'FT4', dig = mode === 'FT8' || isFt4;
   const wsprView = mode === 'USB' && parseFloat(d.freq_khz) >= 14095 && parseFloat(d.freq_khz) <= 14097;   // WSPR 20 m: keep the transmit section
@@ -1019,7 +1121,10 @@ function applyStatus(d) {
   for (const m in MODE_CMD) C('mBtn' + m, m === activeMode ? 'on' : '');
   T('modeBadge', activeMode);
 
-  T('stationDisplay', d.station || (mode === 'FT8' ? 'FT8 15 s' : isFt4 ? 'FT4 7.5 s' : '---'));
+  const ftHint = !dig && d.station === 'FT8';
+  T('stationDisplay', ftHint ? 'FT8 frequency · decoder off, tap to start' : d.station || (mode === 'FT8' ? 'FT8 15 s' : isFt4 ? 'FT4 7.5 s' : '---'));
+  C('stationDisplay', ftHint ? 'tap' : '');
+  $('stationDisplay').onclick = ftHint ? () => selectRadioMode('FT8') : null;
   T('rdsTextDisplay', d.rds_text ? '— ' + d.rds_text : '');
   if (d.mode_id === 0) { T('stereoPill', d.stereo ? 'STEREO' : 'MONO'); C('stereoPill', d.stereo ? 'pill on' : 'pill'); }
   else { T('stereoPill', 'BW ' + d.bw); C('stereoPill', 'pill'); }
@@ -1033,6 +1138,10 @@ function applyStatus(d) {
   T('bfoChip', d.bfo + ' Hz'); T('bfoVal', d.bfo + ' Hz');
   const ssb = d.mode_id === 1 || d.mode_id === 2;
   $('fineRow').classList.toggle('hidden', !ssb);
+  $('calBtn').classList.toggle('hidden', !ssb);
+  // SSB and the decoders have no station search: one press moves one step
+  const sk = d.seek_sched ? ['Prev station', 'Next station'] : ssb ? ['Step down', 'Step up'] : ['Seek down', 'Seek up'];
+  T('seekDnTxt', sk[0]); T('seekUpTxt', sk[1]);
   T('calChip', d.cal + ' Hz');
   if ($('rxPpm') !== document.activeElement) V('rxPpm', d.rx_ppm);
   V('usbOfs', d.usb_offset); V('lsbOfs', d.lsb_offset);
@@ -1057,14 +1166,14 @@ function applyStatus(d) {
   T('volLbl', dig ? 'Decoder level (GPIO' + adcPin + ')' : 'Volume');
   T('volNote', dig && d.web_audio && d.wa_pause !== false ? 'decoding paused (web audio) ·' : !dig && d.web_audio && d.mute ? 'web audio uses its own level ·' : '');
   if (d.adc_raw && (d.adc_raw[1] <= 45 || d.adc_raw[2] >= 4050)) waClipAt = Date.now();
-  $('webAudioBtn').title = 'Listen in this browser' + (d.wa_pause !== false ? ' (pauses FT8 decoding)' : '');
+  $('webAudioBtn').title = 'Plays on this phone or computer' + (d.wa_pause !== false ? ' (pauses FT8 decoding)' : '');
   V('volSlider', d.volume);
   if ($('volSlider') !== document.activeElement) T('volText', d.volume);
   window.adcAutoOn = !!d.adc_auto;
   T('adcAutoBtn', d.adc_auto ? 'Auto: on' : 'Auto: off');
   C('adcAutoBtn', d.adc_auto ? 's on' : 's');
   C('adcManBtn', d.adc_auto ? '' : 'on'); C('adcAutoBtn2', d.adc_auto ? 'on' : '');
-  T('muteTxt', d.mute ? 'Muted' : 'Speaker on');
+  T('muteTxt', d.mute ? 'Radio speaker off' : 'Radio speaker on');
   C('muteBtn', d.mute ? '' : 'on');
   const vu = Math.min(100, d.audio_level || 0);
   S('vuFill', 'width', vu + '%'); T('vuText', vu + '%');
@@ -1094,6 +1203,8 @@ function applyStatus(d) {
   if (d.last_duration_ms > 0) T('lastDurText', `last ${d.last_duration_ms} ms`);
 }
 
+function openCalHelp() { $('calHelp').open = true; goTo('calHelp'); }
+
 // Memories
 async function loadBookmarks() {
   try { bookmarksCache = await req('/api/bookmarks'); } catch (e) {}
@@ -1105,7 +1216,7 @@ function renderBookmarks() {
     const f = bm.mode === 'FM' ? (bm.freq_hz / 1e6).toFixed(2) + ' M' : (bm.freq_hz / 1e3).toFixed(1) + ' k';
     return `<tr class="bm" title="Tune to memory slot #${bm.slot + 1}" onclick="sendCtrl('bookmark_tune',{slot:${bm.slot}})">` +
       `<td>⭐ ${esc(bm.name)}</td><td class="mono">${f}</td><td>${esc(bm.mode)}</td><td class="mono">${esc(bm.band)}</td>` +
-      `<td class="act"><button onclick="event.stopPropagation();deleteBookmark(${bm.slot})" title="Delete memory">×</button></td></tr>`;
+      `<td class="act"><button onclick="event.stopPropagation();deleteBookmark(${bm.slot})" title="Delete memory" aria-label="Delete memory"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg></button></td></tr>`;
   }).join('') || `<tr><td colspan="5" class="empty">No saved memories — type a name above and press Save</td></tr>`;
   const presets = PRESETS.map((p, i) => ({ p, i, hz: parseFloat(p[1]) * (p[2] === 'mhz' ? 1e6 : 1e3) }))
     .sort((a, b) => a.hz - b.hz)
@@ -1124,16 +1235,22 @@ async function tunePreset(i) {
 }
 
 async function saveCurrentBookmark() {
-  const inp = $('bmNameInput');
-  const name = inp.value.trim() || `${curStatus.band} ${curStatus.freq_khz}`;
-  await sendCtrl('bookmark_save', { name: name.substring(0, 9), slot: -1 });
-  inp.value = '';
-  setTimeout(loadBookmarks, 200);
+  const inp = $('bmNameInput'), d = curStatus;
+  await loadBookmarks();
+  if (bookmarksCache.length >= 24) return toast('err', 'Memory full (24). Delete one first.', 5000);
+  const hz = d.mode_id === 0 ? d.raw_freq * 10000 : d.raw_freq * 1000 + (d.bfo || 0);
+  const dup = bookmarksCache.find(b => b.freq_hz === hz && b.mode_id === d.mode_id);
+  if (dup && !confirm(`"${dup.name}" already holds this frequency. Save another copy?`)) return;
+  // an empty name is filled in by the radio ("14074 USB", "99.9 FM")
+  const r = await sendCtrl('bookmark_save', { name: inp.value.trim().substring(0, 9), slot: -1 });
+  if (r.ok && await r.applied) { inp.value = ''; loadBookmarks(); }
 }
 
 async function deleteBookmark(slot) {
-  await sendCtrl('bookmark_del', { slot });
-  setTimeout(loadBookmarks, 200);
+  const b = bookmarksCache.find(x => x.slot === slot);
+  if (!confirm(`Delete memory "${b ? b.name : '#' + (slot + 1)}"?`)) return;
+  const r = await sendCtrl('bookmark_del', { slot });
+  if (r.ok && await r.applied) loadBookmarks();
 }
 // Waterfall: the radio sends new 120-px rows (one per 160 ms block); the page keeps WF_ROWS of history
 // (~32 s) and draws the buffer 1:1, letting CSS scale it (pixelated)
@@ -1497,7 +1614,7 @@ function waMeter(x) {
 
 function toggleWebAudio() {
   webAudioOn = !webAudioOn;
-  T('webAudioTxt', webAudioOn ? 'Web audio on' : 'Web audio off');
+  T('webAudioTxt', webAudioOn ? 'Browser audio on' : 'Browser audio off');
   C('webAudioBtn', webAudioOn ? 'on' : '');
   $('waRow').classList.toggle('hidden', !webAudioOn);
   C('waNrBtn', waNr ? 's on' : 's');
@@ -2257,10 +2374,10 @@ document.querySelectorAll('#drawer .card').forEach(c => {
 });
 
 renderBookmarks();
+kick(0);   // first status before the other requests: they queue behind each other
 syncBrowserTime();
 loadBookmarks();
 optFetch();
-kick(0);
 wsConnect();
 
 // URL parameters (page is public: only these receive controls, never TX): band, mode, freq (kHz), bw, vol, audio=1
