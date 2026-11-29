@@ -229,6 +229,8 @@ static void scanSweep(bool &byButton)
       level = max(level, rx.getCurrentRSSI());
       quality = max(quality, rx.getCurrentSNR());
     }
+    // On HF a weak signal often reads RSSI 0 here while its SNR does not
+    if(ssb) level = max(level, quality);
     scanRssi[info.done] = level;
     scanSnr[info.done] = quality;
     info.done++;
