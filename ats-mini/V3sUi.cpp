@@ -231,8 +231,8 @@ void v3sInfoPanel()
 // hl: digit selected by the encoder (see getFreqInputPos), top bit: digit selector on, 100: none
 void v3sFrequency(uint8_t hl)
 {
-  const int right = 250, left = 84, sp = 11;  // sp: pitch of the small digits
-  char text[16], tail[8] = "";
+  const int right = 272, left = 82, sp = 11;  // sp: pitch of the small digits
+  char text[16], widest[16], tail[8] = "";
   bool fm = currentMode == FM, mhz = freqUnitMhz();
   bool selectOn = hl & 0x80;
   hl &= 0x7F;
@@ -241,63 +241,66 @@ void v3sFrequency(uint8_t hl)
   uint32_t hz = fm ? currentFrequency * 10000UL
     : (uint32_t)currentFrequency * 1000 + (isSSB() ? currentBFO : 0);
   freqUnitFormat(text, sizeof(text), hz, fm, mhz);
-  if(!fm && isSSB())
-  {
-    // The 1 Hz digit only when it is in use
-    if(hz % 10 || hl < 2) snprintf(tail, sizeof(tail), "%03lu", (unsigned long)(hz % 1000));
-    else snprintf(tail, sizeof(tail), "%02lu", (unsigned long)(hz % 1000 / 10));
-  }
+  if(!fm && isSSB()) snprintf(tail, sizeof(tail), "%03lu", (unsigned long)(hz % 1000));
   int small = strlen(tail);
-  // Space before the small digits, wider in kHz where it holds the decimal dot
-  int tailW = small ? small * sp + (mhz ? 5 : 8) : 0;
+  // Space before the small digits, wider in kHz where it holds the decimal dot.
+  // Reserved outside FM even when empty (AM), so the number stays where it is
+  int tailGap = mhz ? 3 : 6;
+  int tailW = fm ? 0 : 3 * sp + tailGap;
 
-  // The largest digits that fit between the info panel and the unit
+  // One layout per band and unit: cells and digit size come from the band's widest
+  // value, never from the value shown
+  freqUnitFormat(widest, sizeof(widest), getCurrentBand()->maximumFreq * (fm ? 10000UL : 1000UL), fm, mhz);
   static const FreqDigits *const sizes[] = { &freqDigits37, &freqDigits31, &freqDigits25, &freqDigits21, &freqDigits19 };
   const FreqDigits *set = sizes[0];
   for(int i = 0 ; i < ITEM_COUNT(sizes) ; i++)
   {
     set = sizes[i];
     int width = tailW;
-    for(const char *c = text ; *c ; c++)
+    for(const char *c = widest ; *c ; c++)
       width += *c == '.' ? (set->w + 2) * 7 / 20 : *c == ' ' ? set->h / 7 : set->w + 2;
     if(width <= right - left) break;
   }
   int w = set->w, h = set->h, pitch = w + 2, dotW = pitch * 7 / 20, gapW = h / 7;
   int y = 67 - h / 2;
 
-  // Left edge and width of every digit shown, from the right
+  // Left edge and width of every digit cell, from the right
   int px[16], pw[16], count = 0;
-  for(int i = small - 1 ; i >= 0 ; i--, count++)
+  for(int i = 2 ; i >= 3 - small ; i--, count++)
   {
-    px[count] = right - (count + 1) * sp;
+    px[count] = right - (3 - i) * sp;
     pw[count] = sp - 1;
     char c[2] = { tail[i], 0 };
     v3sText(px[count] + sp / 2, y + h, c, VF_17X, V3C_AMBER, V3_CENTER);
   }
   if(small && !mhz)
-    spr.fillRoundRect(right - small * sp - 6, y + h - 4, 4, 4, 1, V3C_AMBER);
+    spr.fillRoundRect(right - 3 * sp - 5, y + h - 4, 4, 4, 1, V3C_AMBER);
 
+  // Walk the widest value from the right; cells the shown value does not reach stay blank
   int edge = right - tailW;  // Right edge of the next big digit
-  for(int i = strlen(text) - 1 ; i >= 0 ; i--)
+  int next = strlen(text) - 1;
+  for(int i = strlen(widest) - 1 ; i >= 0 && count < ITEM_COUNT(px) ; i--)
   {
-    if(text[i] == '.')
+    if(widest[i] == '.')
     {
       int dot = h / 8 + 1;
       spr.fillRoundRect(edge + 1 - (dotW + 2 + dot) / 2, y + h - dot, dot, dot, 1, V3C_AMBER);
       edge -= dotW;
     }
-    else if(text[i] == ' ')
+    else if(widest[i] == ' ')
       edge -= gapW;
     else
     {
+      while(next >= 0 && !isdigit((unsigned char)text[next])) next--;
       px[count] = edge - w;
       pw[count] = w;
-      drawFreqDigit(px[count++], y, *set, text[i], V3C_AMBER);
+      if(next >= 0) drawFreqDigit(px[count], y, *set, text[next--], V3C_AMBER);
+      count++;
       edge -= pitch;
     }
   }
 
-  v3sText(258, 91, mhz ? "MHz" : "kHz", VF_15X, V3C_AMBER);
+  v3sText(278, 91, mhz ? "MHz" : "kHz", VF_15X, V3C_AMBER);
 
   // Underline of the selected digit; odd positions (steps of 5) cover two digits
   if(hl < (fm ? 9 : 15))
