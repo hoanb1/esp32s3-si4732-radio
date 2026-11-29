@@ -58,6 +58,7 @@ extern uint8_t v3sTabFocus;   // Tab under the encoder while currentCmd is CMD_T
 extern uint8_t v3sTabSel;     // Last used tab, focused first by a push on the idle screen. Saved
 extern uint8_t v3sVolumeLeft; // Tenths left before the volume gives the knob back
 extern bool v3sTabHint;       // The tab hint is shown over the dial, the frequency dimmed
+extern bool v3sDigitSel;      // Tune: the knob picks the digit instead of tuning
 
 void v3sTabsFocus();          // The knob moves to the bottom tabs, on the last used one
 

@@ -1,7 +1,8 @@
 // V3S memory list: the memories and built-in presets of MemList.h, as the web page shows them.
 // Included by MenuV3s.inc.
 //
-// Row 0 picks the category. Turn previews a row, push recalls it, hold opens its actions.
+// Row 0 picks the category. Turn previews a row, push recalls it (or opens its actions
+// while "Edit entries" is on), hold leaves.
 
 static const char *const v3sMemCatName[PRESET_CATEGORIES] =
 {
@@ -180,6 +181,10 @@ static void v3sMemAction(const V3sItem &it)
       openMemory();
       break;
     case ACT_MEMLEAVE: currentCmd = CMD_NONE; break;
+    case ACT_MEMEDIT:
+      v3sMemEdit = !v3sMemEdit;
+      openMemory();
+      break;
   }
 }
 
@@ -193,6 +198,13 @@ static void v3sMemClick()
     v3sEditCancel();
     v3sOpenPage(PG_MEMCAT);
     v3sIdx[PG_MEMCAT] = v3sMemCat;
+    return;
+  }
+
+  if(v3sMemEdit)
+  {
+    v3sEditCancel();
+    v3sMemOpenActions();
     return;
   }
 
@@ -211,17 +223,12 @@ static void v3sMemClick()
   }
 }
 
-// Hold in the list: the actions of the row, or leave from the category row
+// Hold in the list: back, leaving the memory
 static void v3sMemHold()
 {
-  int sel = v3sMemSel();
   v3sEditCancel();
-  if(sel) v3sMemOpenActions();
-  else
-  {
-    v3sMemOnFilter = false;
-    currentCmd = CMD_NONE;
-  }
+  v3sMemOnFilter = false;
+  currentCmd = CMD_NONE;
 }
 
 static void v3sMemRename()
@@ -310,6 +317,7 @@ static bool v3sMemTitle(uint8_t page, char *title, size_t size)
 static void v3sMemItemValue(const V3sItem &it, V3sRow &r)
 {
   if(it.act == ACT_MEMCONFIRM) v3sMemTargetName(r.value, sizeof(r.value));
+  else if(it.act == ACT_MEMEDIT) strlcpy(r.value, v3sMemEdit ? "On" : "Off", sizeof(r.value));
   else if(it.act == ACT_MEMCAT)
   {
     int n = 0;

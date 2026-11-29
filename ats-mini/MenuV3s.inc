@@ -16,7 +16,7 @@ enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, 
        PG_DELOK, PG_REPOK, PG_RSTOK, PG_COUNT };
 
 enum { ACT_PAGE, ACT_EDIT, ACT_SEEK, ACT_SCAN, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
-       ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMLEAVE, ACT_MEMCONFIRM, ACT_MEMCAT };
+       ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMLEAVE, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT };
 
 struct V3sItem
 {
@@ -126,8 +126,9 @@ static const V3sItem v3sMemCatItems[] =
   {"VOLMET", VI_INFO, ACT_MEMCAT, PRESET_VOLMET},
   {"NCDXF beacon", VI_SEND, ACT_MEMCAT, PRESET_BEACON},
   {"Coast/Maritime", VI_SCAN, ACT_MEMCAT, PRESET_COAST},
+  {"Edit entries", VI_PENCIL, ACT_MEMEDIT, 0},
 };
-static_assert(ITEM_COUNT(v3sMemCatItems) == PRESET_CATEGORIES, "one row per category");
+static_assert(ITEM_COUNT(v3sMemCatItems) == PRESET_CATEGORIES + 1, "one row per category and the edit switch");
 static const V3sItem v3sDelItems[] = { {"Delete", VI_CLEAR, ACT_MEMCONFIRM, ACT_MEMDEL} };
 static const V3sItem v3sRepItems[] = { {"Replace", VI_SAVE12, ACT_MEMCONFIRM, ACT_MEMSAVE} };
 static const V3sItem v3sRstItems[] = { {"Restore", VI_BACK, ACT_MEMCONFIRM, ACT_MEMRST} };
@@ -193,6 +194,7 @@ static struct
 static V3sSnapshot v3sSnap;
 static_assert(ITEM_COUNT(bands) <= ITEM_COUNT(V3sSnapshot::bands), "snapshot holds every band");
 static uint16_t v3sLastCmd = CMD_NONE;
+static bool v3sMemEdit;       // A push on a memory row opens its actions instead of tuning to it
 static bool v3sPskrPreview;
 static char v3sToastMsg[40];
 static bool v3sToastGood;
@@ -360,6 +362,8 @@ void v3sEditSync()
     v3sIdx[PG_ROOT] = 0;
   if(currentCmd != CMD_STEP && currentCmd != CMD_BANDWIDTH && currentCmd != CMD_AGC) v3sTile = false;
 
+  if(currentCmd == CMD_NONE || currentCmd == CMD_TABS) v3sMemEdit = false;
+
   v3sLastCmd = currentCmd;
 }
 
@@ -506,10 +510,15 @@ static void v3sActivate()
 //
 // Push in an editor or a page
 //
-static bool v3sEditClick(uint16_t cmd, bool shortPress)
+static bool v3sEditClick(uint16_t cmd)
 {
   if(v3sIsNav(cmd)) { v3sActivate(); return(true); }
-  if(cmd == CMD_ABOUT) { v3sShowPage(PG_SYSTEM); return(true); }
+  if(cmd == CMD_ABOUT) return(true);
+
+  // Tune: a push opens the digit (step) selector and confirms it
+  if(cmd == CMD_FREQ) { v3sDigitSel = !v3sDigitSel; return(true); }
+  if(cmd == CMD_SEEK) { clickSeek(true); return(true); }
+  if(cmd == CMD_SCAN) { clickScan(true); return(true); }
 
   // The volume applies at once; a push switches the sound off and on
   if(cmd == CMD_VOLUME)
@@ -528,14 +537,6 @@ static bool v3sEditClick(uint16_t cmd, bool shortPress)
   if(!v3sIsEditor(cmd)) return(false);
 
   if(cmd == CMD_MEMORY) { v3sMemClick(); return(true); }
-
-  // A short press switches the squelch off
-  if(shortPress && cmd == CMD_SQUELCH)
-  {
-    clickSquelch(true);
-    v3sEditTurned();
-    return(true);
-  }
 
   uint16_t parent = (v3sEdit.cmd == cmd) ? v3sEdit.parent : CMD_NONE;
   if(cmd == CMD_PSKR && v3sPskrPreview != pskrEnabled()) pskrSetEnabled(v3sPskrPreview);
@@ -576,6 +577,10 @@ void v3sBack()
   switch(cmd)
   {
     case CMD_ABOUT:    v3sShowPage(PG_SYSTEM); break;
+    case CMD_FREQ:
+      if(v3sDigitSel) v3sDigitSel = false;
+      else currentCmd = CMD_NONE;
+      break;
     case CMD_RENAME:   v3sShowPage(v3sMemActPage()); break;
     case CMD_VOLUME:
       // The volume is set in place: hold hands the knob back to the tabs
@@ -593,6 +598,7 @@ void v3sBack()
   }
 }
 
+bool v3sMemEditing()        { return(v3sMemEdit); }
 bool v3sTileEditing()       { return(v3sTile && currentCmd != CMD_NONE); }
 void v3sTileOpen(uint16_t cmd) { currentCmd = cmd; v3sTile = true; }
 
@@ -715,7 +721,7 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
     }
     else if(it.arg != PG_CLEAR) strlcpy(v, ">", n);
   }
-  else if(it.act == ACT_MEMCONFIRM || it.act == ACT_MEMCAT) v3sMemItemValue(it, r);
+  else if(it.act == ACT_MEMCONFIRM || it.act == ACT_MEMCAT || it.act == ACT_MEMEDIT) v3sMemItemValue(it, r);
   else if(it.act == ACT_EDIT) switch(it.arg)
   {
     case CMD_MODE:      strlcpy(v, modeMenuDesc[getModeMenuIdx()], n); break;

@@ -219,7 +219,7 @@ static void drawField(const V3sField &f, uint8_t icon)
 
   v3sText(160, 142, "square = end of text", VF_105B, V3C_MUTED, V3_CENTER);
   bool more = f.text[f.pos] && f.text[f.pos] != END_CH && f.pos + 1 < f.max;
-  v3sFooter("letter", more ? "next" : f.name[0] == 'R' ? "save" : "done", f.name[0] == 'R' ? "cancel" : "back");
+  v3sFooter("letter", more ? "next" : f.name[0] == 'R' ? "save" : "done", "back");
 }
 
 void drawStationEdit()

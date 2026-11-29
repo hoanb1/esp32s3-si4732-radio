@@ -112,10 +112,10 @@ static void drawList(uint16_t cmd)
   }
 
   if(nav) v3sFooter("move", "select", "back");
-  else if(station) v3sFooter("move", "select", "cancel");
-  else if(memory && onFilter) v3sFooter("choose", "categories", "cancel");
-  else if(memory) v3sFooter("choose", "recall", "actions");
-  else v3sFooter(cmd == CMD_PSKR || cmd == CMD_WIFIMODE ? "move" : "preview", "OK", "cancel");
+  else if(station) v3sFooter("move", "select", "back");
+  else if(memory && onFilter) v3sFooter("choose", "categories", "back");
+  else if(memory) v3sFooter("choose", v3sMemEditing() ? "edit" : "recall", "back");
+  else v3sFooter(cmd == CMD_PSKR || cmd == CMD_WIFIMODE ? "move" : "preview", "OK", "back");
 }
 
 // The step list of AM and SSB is long and its names are short: three columns
@@ -159,7 +159,7 @@ static void drawStepGrid()
     v3sText(x + 49, y + 22, row.name, VF_13X, color, V3_CENTER, saved ? 54 : 90);
   }
 
-  v3sFooter("preview", "OK", "cancel");
+  v3sFooter("preview", "OK", "back");
 }
 
 static void drawNumber(const V3sNumber &n)
@@ -187,7 +187,7 @@ static void drawNumber(const V3sNumber &n)
     v3sText(160, 133, saved, VF_115X, V3C_GOOD, V3_CENTER);
   }
 
-  v3sFooter("preview", "OK", "cancel");
+  v3sFooter("preview", "OK", "back");
 }
 
 static void drawAutoCalScreen()
@@ -215,7 +215,7 @@ static void drawAutoCalScreen()
       if(i.progress > 3)
         spr.fillSmoothRoundRect(30, 97, 260 * min(i.progress, 100) / 100, 8, 4, V3C_LIME, V3C_BAR_BG);
       v3sText(160, 130, "do not retune", VF_115B, V3C_MUTED, V3_CENTER);
-      v3sFooter(nullptr, nullptr, "cancel");
+      v3sFooter(nullptr, nullptr, "back");
       break;
 
     case AUTOCAL_DONE:
@@ -225,7 +225,7 @@ static void drawAutoCalScreen()
       snprintf(buf, sizeof(buf), "%+.1f -> %+.1f ppm", i.oldPpm10 / 10.0, i.newPpm10 / 10.0);
       v3sText(160, 93, buf, VF_22X, V3C_LIME, V3_CENTER);
       v3sText(160, 127, "old value kept until you save", VF_115B, V3C_MUTED, V3_CENTER);
-      v3sFooter(nullptr, "save", "cancel");
+      v3sFooter(nullptr, "save", "back");
       break;
 
     default:
@@ -270,10 +270,12 @@ void drawV3sOverlay()
   uint16_t cmd = currentCmd;
   const char *hint = nullptr;
 
-  if(cmd == CMD_VOLUME) hint = "Turn: level - Push: mute - Hold: tabs";
-  else if(cmd == CMD_SEEK) hint = "Seek - Turn: direction - Push: done - Hold: back";
+  if(cmd == CMD_VOLUME) hint = "Turn: level - Push: mute - Hold: back";
+  else if(cmd == CMD_FREQ) hint = v3sDigitSel ? "Turn: digit - Push: OK - Hold: back"
+                                              : "Turn: tune - Push: step - Hold: back";
+  else if(cmd == CMD_SEEK) hint = "Seek - Turn: direction - Push: mode - Hold: back";
   else if(cmd == CMD_SCAN) hint = "Scan - Turn: tune - Push: scan again - Hold: back";
-  else if(v3sTileEditing()) hint = "Turn: change - Push: save - Hold: cancel";
+  else if(v3sTileEditing()) hint = "Turn: change - Push: save - Hold: back";
 
   if(hint)
   {
