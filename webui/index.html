@@ -497,9 +497,11 @@ main{padding:6px;gap:6px}
       <button onclick="sendCtrl('view_toggle')" title="Cycle the LCD layout">Cycle layout</button></div>
     <div class="fr"><span class="lb" title="Used for the clocks and decode times; FT8 timing stays on UTC">Time zone</span><select id="tzSel" class="f1" onchange="sendCtrl('utc_off',{val:this.value})"></select></div>
     <div class="fr"><span class="lb">Brightness</span><input type="range" id="brtSlider" min="15" max="255" step="5" oninput="T('brtValTxt',this.value)" onchange="sendCtrl('brt',{val:this.value})"><b class="v mono" id="brtValTxt">--</b></div>
+    <div id="encBox">
     <div class="sub">Encoder remote</div>
     <div class="seg" title="The radio's encoder knob">
       <button onclick="sendCtrl('enc',{type:'rot',dir:-1})" title="Rotate left">⟲</button><button onclick="sendCtrl('enc',{type:'click'})" title="Click (menu / select)">OK</button><button onclick="sendCtrl('enc',{type:'short'})" title="Short press (volume / mode shortcut)">Short</button><button onclick="sendCtrl('enc',{type:'long'})" title="Long press (LCD on/off)">Long</button><button onclick="sendCtrl('enc',{type:'rot',dir:1})" title="Rotate right">⟳</button>
+    </div>
     </div>
    </div>
 
@@ -873,7 +875,7 @@ let hasTx = false;
 let isRemote = false;   // set by /api/status only; the /ws push does not carry it, so it stays
 function applyStatus(d) {
   setOnline(true);
-  if (d.remote) { isRemote = true; $('fwCard').classList.add('hidden'); }
+  if (d.remote) { isRemote = true; $('fwCard').classList.add('hidden'); $('encBox').classList.add('hidden'); }
   curStatus = d;
   const mode = d.mode || 'FM';
   const isFt4 = mode === 'FT4', dig = mode === 'FT8' || isFt4;

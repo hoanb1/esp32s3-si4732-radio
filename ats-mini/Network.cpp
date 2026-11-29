@@ -172,7 +172,6 @@ static const struct { const char *path; const char *action; } REMOTE_ALLOWED[] =
   { REMOTE_CONTROL, "mute" },
   { REMOTE_CONTROL, "view" },
   { REMOTE_CONTROL, "seek" },
-  { REMOTE_CONTROL, "enc" },
 };
 
 // action: the "action" parameter of a /api/control request, "" for every other path
@@ -194,18 +193,24 @@ static bool remoteRequestAllowed(AsyncWebServerRequest *request)
 }
 
 //
-// Wi-Fi, login and firmware changes: behind the login when one is set. Without one they are
-// refused while the open hotspot is up, where anybody in radio range could make them
+// Wi-Fi and login changes need the login when one is set. Without one they are open, also on the
+// open hotspot: that is how a new radio gets its network and its first password
 //
 static bool webLoginSet()
 {
   return loginUsername != "" && loginPassword != "";
 }
 
+static bool webLoginOk(AsyncWebServerRequest *request)
+{
+  return !webLoginSet() || request->authenticate(loginUsername.c_str(), loginPassword.c_str());
+}
+
+// Firmware updates are also refused without a login while the open hotspot is up, where anybody
+// in radio range could send one
 bool webAdminAllowed(AsyncWebServerRequest *request)
 {
-  if (webLoginSet()) return request->authenticate(loginUsername.c_str(), loginPassword.c_str());
-  return !(WiFi.getMode() & WIFI_MODE_AP);
+  return webLoginOk(request) && (webLoginSet() || !(WiFi.getMode() & WIFI_MODE_AP));
 }
 
 // The reply to a request webAdminAllowed() turned down
@@ -1777,9 +1782,7 @@ static void webInit()
   });
 
   server.on("/config", HTTP_ANY, [] (AsyncWebServerRequest *request) {
-    if(loginUsername != "" && loginPassword != "")
-      if(!request->authenticate(loginUsername.c_str(), loginPassword.c_str()))
-        return request->requestAuthentication();
+    if(!webLoginOk(request)) return request->requestAuthentication();
     request->send(200, "text/html; charset=utf-8", webConfigPage());
   });
 
@@ -2037,7 +2040,7 @@ static void webInit()
 
   // /api/wifi/save - Save up to 8 WiFi networks and optionally reconnect immediately
   server.on("/api/wifi/save", HTTP_POST, [] (AsyncWebServerRequest *request) {
-    if (!webAdminAllowed(request)) return webAdminRefuse(request);
+    if (!webLoginOk(request)) return request->requestAuthentication();
     prefs.begin("network", false, STORAGE_PARTITION);
     String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
     readWifiSlots(ssids, passes);
@@ -2094,7 +2097,7 @@ void webSetConfig(AsyncWebServerRequest *request)
 {
   uint32_t prefsSave = 0;
 
-  if(!webAdminAllowed(request)) return webAdminRefuse(request);
+  if(!webLoginOk(request)) return request->requestAuthentication();
 
   prefs.begin("network", false, STORAGE_PARTITION);
 
