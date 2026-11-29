@@ -457,6 +457,13 @@ void applySSBBfo()
   rx.setSSBBfo(-bfo);
 }
 
+#if defined(BOARD_V3S)
+void applySSBBfoAt(uint16_t khz, int bfoHz)
+{
+  rx.setSSBBfo(-ssbBfoHz(bfoHz, ssbOffsetHz(), ppmCorrectionHz(khz), rxTuneShiftKhz));
+}
+#endif
+
 void setSsbOffset(bool lsb, int hz)
 {
   (lsb ? lsbOffsetHz : usbOffsetHz) = constrain(hz, -MAX_CAL, MAX_CAL);

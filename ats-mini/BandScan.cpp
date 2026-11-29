@@ -18,6 +18,7 @@ uint32_t consumeEncoderCounts();
 #define TUNE_DELAY_FM       60
 #define TUNE_DELAY_AM_SSB   80
 #define TUNE_TIMEOUT_MS    500
+#define BFO_SETTLE_MS       60
 #define REDRAW_MS          300
 #define PEAK_ABOVE_FLOOR     6   // dB
 
@@ -30,7 +31,7 @@ static BandScanInfo info = {};
 static volatile bool pending = false;
 static volatile bool running = false;
 static volatile bool stopFlag = false;
-static uint16_t reqFrom, reqTo;
+static uint32_t reqFrom, reqTo;
 static bool reqWeb;
 
 const char *bandScanBlocked()
@@ -41,7 +42,7 @@ const char *bandScanBlocked()
   return(nullptr);
 }
 
-bool bandScanRequest(uint16_t from, uint16_t to, bool fromWeb)
+bool bandScanRequest(uint32_t from, uint32_t to, bool fromWeb)
 {
   if(running || pending || bandScanBlocked()) return(false);
   reqFrom = from;
@@ -59,7 +60,12 @@ void bandScanStop()
 
 bool bandScanRunning() { return(running || pending); }
 const BandScanInfo &bandScanInfo() { return(info); }
-uint16_t bandScanFreq(int point) { return(info.from + point * info.step); }
+uint32_t bandScanFreq(int point) { return(info.from + point * info.step); }
+uint32_t bandScanTunedHz()
+{
+  if(currentMode == FM) return((uint32_t)currentFrequency * 10000);
+  return((uint32_t)currentFrequency * 1000 + (isSSB() ? currentBFO : 0));
+}
 uint8_t bandScanRssi(int point) { return(point >= 0 && point < info.done ? scanRssi[point] : 0); }
 uint8_t bandScanSnr(int point) { return(point >= 0 && point < info.done ? scanSnr[point] : 0); }
 int bandScanPeakCount() { return(scanPeakCnt); }
@@ -70,7 +76,7 @@ bool bandScanCurrent()
   return(info.rev && info.band == bandIdx && info.mode == currentMode);
 }
 
-// Stations: local maxima well above the noise floor, the strongest ones
+// Stations or signals: local maxima well above the noise floor, the strongest ones
 static void findPeaks()
 {
   scanPeakCnt = 0;
@@ -83,8 +89,8 @@ static void findPeaks()
   for(int sum = 0; floor < 255; floor++)
     if((sum += hist[floor]) * 4 >= info.done) break;
 
-  // FM stations are about two 100 kHz steps wide
-  int span = info.mode == FM ? 2 : 1;
+  // FM stations and SSB signals are wider than one step
+  int span = info.mode == AM ? 1 : 2;
   for(int i = 0; i < info.done; i++)
   {
     uint8_t v = scanRssi[i];
@@ -112,33 +118,35 @@ static void findPeaks()
   }
 }
 
-static void scanRange(uint16_t from, uint16_t to)
+static void scanRange(uint32_t from, uint32_t to)
 {
   const Band *band = getCurrentBand();
-  int step;
+  uint32_t unit = currentMode == FM ? 10000 : 1000;   // band limits are in chip units
+  uint32_t step;
 
-  if(currentMode == FM) step = 10;
-  else if(isSSB()) step = 3;
+  if(currentMode == FM) step = 100000;
+  else if(isSSB()) step = currentMode == USB && !band->bandwidthIdx ? 500 : 1000;
   else if(band->bandType == MW_BAND_TYPE || band->bandType == LW_BAND_TYPE)
-    step = getCurrentStep()->step == 10 ? 10 : 9;
-  else step = 5;
+    step = getCurrentStep()->step == 10 ? 10000 : 9000;
+  else step = 5000;
 
-  int lo = band->minimumFreq, hi = band->maximumFreq;
+  uint32_t lo = band->minimumFreq * unit, hi = band->maximumFreq * unit;
   if(from && to && from < to && to > lo && from < hi)
   {
     lo = from > lo ? from : lo;
     hi = to < hi ? to : hi;
   }
 
-  int first = (lo + step - 1) / step * step;
+  uint32_t first = (lo + step - 1) / step * step;
   int count = first <= hi ? (hi - first) / step + 1 : 1;
 
   // Too wide for the table: a window around the tuned frequency
   if(count > BANDSCAN_POINTS)
   {
-    int start = (currentFrequency / step - BANDSCAN_POINTS / 2) * step;
-    if(start + (BANDSCAN_POINTS - 1) * step > hi) start = (hi / step - BANDSCAN_POINTS + 1) * step;
-    if(start > first) first = start;
+    int32_t start = (int32_t)(bandScanTunedHz() / step - BANDSCAN_POINTS / 2) * (int32_t)step;
+    int32_t last = (int32_t)(hi / step - BANDSCAN_POINTS + 1) * (int32_t)step;
+    if(start > last) start = last;
+    if(start > (int32_t)first) first = start;
     count = BANDSCAN_POINTS;
   }
 
@@ -168,21 +176,42 @@ static void scanSweep(bool &byButton)
   rx.setMaxDelaySetFrequency(currentMode == FM ? TUNE_DELAY_FM : TUNE_DELAY_AM_SSB);
   muteOn(MUTE_TEMP, true);
   uint16_t savedFreq = rxGetFrequency();
+  // SSB and CW: the narrow filter, so that neighbouring signals stay apart
+  if(isSSB())
+  {
+    rx.setSSBAudioBandwidth(info.step < 1000 ? 4 : 5);   // 0.5 or 1.0 kHz
+    rx.setSSBSidebandCutoffFilter(0);
+  }
+  uint16_t tunedKhz = 0;
 
   uint32_t start = millis(), drawn = start;
   drawScreen();
 
   while(info.done < info.count)
   {
-    rxSetFrequency(bandScanFreq(info.done));
+    uint32_t hz = bandScanFreq(info.done);
+    uint16_t freq = currentMode == FM ? hz / 10000 : hz / 1000;
 
-    uint32_t tuned = millis();
-    do
+    if(freq != tunedKhz)
     {
-      delay(10);
-      rx.getStatus(0, 0);
+      rxSetFrequency(freq);
+      tunedKhz = freq;
+
+      uint32_t tuned = millis();
+      do
+      {
+        delay(10);
+        rx.getStatus(0, 0);
+      }
+      while(!rx.getTuneCompleteTriggered() && millis() - tuned < TUNE_TIMEOUT_MS);
+      if(isSSB()) applySSBBfoAt(freq, hz % 1000);
     }
-    while(!rx.getTuneCompleteTriggered() && millis() - tuned < TUNE_TIMEOUT_MS);
+    else
+    {
+      // The same kHz again: only the BFO moves
+      applySSBBfoAt(freq, hz % 1000);
+      delay(BFO_SETTLE_MS);
+    }
 
     rx.getCurrentReceivedSignalQuality();
     scanRssi[info.done] = rx.getCurrentRSSI();
@@ -203,7 +232,11 @@ static void scanSweep(bool &byButton)
   info.ms = millis() - start;
 
   rxSetFrequency(savedFreq);
-  if(isSSB()) applySSBBfo();
+  if(isSSB())
+  {
+    setBandwidth();
+    applySSBBfo();
+  }
   muteOn(MUTE_TEMP, false);
   rx.setMaxDelaySetFrequency(TUNE_DELAY_DEFAULT);
 }

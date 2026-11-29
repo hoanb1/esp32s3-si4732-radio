@@ -120,10 +120,11 @@ static void drawList(uint16_t cmd)
   else v3sFooter(cmd == CMD_PSKR || cmd == CMD_WIFIMODE ? "move" : "preview", push, "back");
 }
 
-static void scanFreqText(char *out, size_t size, uint16_t freq, bool fm)
+static void scanFreqText(char *out, size_t size, uint32_t freq, bool fm)
 {
-  if(fm) snprintf(out, size, "%u.%u", freq / 100, freq / 10 % 10);
-  else snprintf(out, size, "%u", freq);
+  if(fm) snprintf(out, size, "%u.%u", (unsigned)(freq / 1000000), (unsigned)(freq / 100000 % 10));
+  else if(freq % 1000) snprintf(out, size, "%u.%u", (unsigned)(freq / 1000), (unsigned)(freq / 100 % 10));
+  else snprintf(out, size, "%u", (unsigned)(freq / 1000));
 }
 
 // Band scan: signal strength over frequency, below it the strongest stations
@@ -134,6 +135,7 @@ static void drawScan()
   int sel = v3sScanSel();
   bool running = bandScanRunning();
   bool fm = info.mode == FM;
+  bool ssb = info.mode == LSB || info.mode == USB;   // peaks are signals, not stations
   const char *unit = fm ? "MHz" : "kHz";
   char text[40] = "", a[10], b[10];
 
@@ -178,8 +180,9 @@ static void drawScan()
     spr.drawFastVLine(markX, 27, 52 - markH, V3C_LIME);
   }
   // The tuned frequency
-  if(!running && bandScanCurrent() && currentFrequency >= info.from && currentFrequency <= bandScanFreq(info.count - 1))
-    spr.fillRect(9 + (currentFrequency - info.from) / info.step * 300 / info.count, 80, 4, 2, V3C_AMBER);
+  uint32_t dial = bandScanTunedHz();
+  if(!running && bandScanCurrent() && dial >= info.from && dial <= bandScanFreq(info.count - 1))
+    spr.fillRect(9 + (dial - info.from) / info.step * 300 / info.count, 80, 4, 2, V3C_AMBER);
 
   if(running)
   {
@@ -206,17 +209,19 @@ static void drawScan()
     {
       icon = VI_SCAN;
       strlcpy(name, "Rescan", sizeof(name));
-      strlcpy(value, !count ? "no stations" : info.cancelled ? "partial" : "", sizeof(value));
+      strlcpy(value, !count ? (ssb ? "no signals" : "no stations") : info.cancelled ? "partial" : "", sizeof(value));
     }
     else if(pos == count + 2) { icon = VI_TUNE14; strlcpy(name, "Exit", sizeof(name)); strlcpy(value, "to radio", sizeof(value)); }
     else
     {
       int p = bandScanPeak(pos - 1);
-      tuned = bandScanCurrent() && bandScanFreq(p) == currentFrequency;
+      tuned = bandScanCurrent() && bandScanFreq(p) == dial;
       if(tuned) icon = VI_CHECK;
       scanFreqText(a, sizeof(a), bandScanFreq(p), fm);
       snprintf(name, sizeof(name), "%s %s", a, unit);
-      snprintf(value, sizeof(value), "%u dBuV  SNR %u", bandScanRssi(p), bandScanSnr(p));
+      // The chip reports no SNR in SSB
+      if(ssb) snprintf(value, sizeof(value), "%u dBuV", bandScanRssi(p));
+      else snprintf(value, sizeof(value), "%u dBuV  SNR %u", bandScanRssi(p), bandScanSnr(p));
     }
 
     uint16_t color = focus ? V3C_BG : V3C_TEXT;

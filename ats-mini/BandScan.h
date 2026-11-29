@@ -6,14 +6,16 @@
 #if defined(BOARD_V3S)
 
 // Band scan: sweeps a band once, keeps RSSI/SNR per step and the strongest
-// stations, then goes back to the frequency it started from.
+// stations (SSB/CW: signals), then goes back to the frequency it started from.
+// FM steps 100 kHz, MW/LW 9 or 10 kHz, SW AM 5 kHz, SSB 1 kHz, CW 500 Hz
+// (the half kHz comes from the BFO).
 
 #define BANDSCAN_POINTS 450
 #define BANDSCAN_PEAKS    8
 
 struct BandScanInfo
 {
-  uint16_t from, step;    // chip units: FM 10 kHz, AM/SSB 1 kHz
+  uint32_t from, step;    // Hz
   uint16_t count, done;   // points of the range, points measured
   uint8_t  band, mode;    // what was scanned
   bool     cancelled;
@@ -22,17 +24,18 @@ struct BandScanInfo
 };
 
 const char *bandScanBlocked();      // why a sweep may not run now, nullptr if it may
-// Ask for a sweep of from..to (chip units, 0: the whole band); loop() runs it
-bool bandScanRequest(uint16_t from, uint16_t to, bool fromWeb);
+// Ask for a sweep of from..to (Hz, 0: the whole band); loop() runs it
+bool bandScanRequest(uint32_t from, uint32_t to, bool fromWeb);
 void bandScanStop();
 bool bandScanTick();                // call from loop(): true if a sweep ran
 bool bandScanRunning();
 const BandScanInfo &bandScanInfo();
-uint16_t bandScanFreq(int point);
+uint32_t bandScanFreq(int point);   // Hz
+uint32_t bandScanTunedHz();         // the dial frequency now, Hz
 uint8_t bandScanRssi(int point);
 uint8_t bandScanSnr(int point);
 int bandScanPeakCount();
-int bandScanPeak(int i);            // point of the i-th station, in frequency order
+int bandScanPeak(int i);            // point of the i-th peak, in frequency order
 bool bandScanCurrent();             // the results belong to the band now tuned
 
 #endif

@@ -1292,7 +1292,9 @@ let hasTx = false;
 let isRemote = false;   // set by /api/status only; the /ws push does not carry it, so it stays
 // Band scan: the radio sweeps once, the page draws signal strength by frequency
 let scanData = null, scanKey = '', scanTimer = 0;
-const scanText = khz => scanData && scanData.fm ? (khz / 1000).toFixed(1) : String(khz);
+const scanText = khz => scanData && scanData.fm ? (khz / 1000).toFixed(1) : String(Math.round(khz * 10) / 10);
+// SSB and CW show signals (carriers, activity), AM and FM stations
+const scanHint = () => scanData && scanData.ssb ? 'Click a signal to tune.' : 'Click a station to tune.';
 function startScan() {
   const k = curStatus.mode_id === 0 ? 1000 : 1;
   const kHz = id => Math.round((parseFloat($(id).value.replace(',', '.')) || 0) * k);
@@ -1311,7 +1313,7 @@ function scanStatus(d) {
   T('scanUnit', d.mode_id === 0 ? 'MHz' : 'kHz');
   const dig = d.dig_mode !== 2, running = !!(scanData && scanData.running);
   $('scanBtn').disabled = dig || running;
-  if (!running) T('scanNote', dig ? 'Stop the decoder first.' : scanData && scanData.done && !scanData.current ? 'Result of another band: scan again.' : scanData && scanData.done ? 'Click a peak to tune.' : 'The speaker is muted while scanning.');
+  if (!running) T('scanNote', dig ? 'Stop the decoder first.' : scanData && scanData.done && !scanData.current ? 'Result of another band: scan again.' : scanData && scanData.done ? scanHint() : 'The speaker is muted while scanning.');
   const key = [d.scan_rev, d.band_id, d.mode_id].join(':');
   if (key !== scanKey) { scanKey = key; loadScan(); }
 }
@@ -1323,15 +1325,15 @@ function renderScan() {
   $('scanBtn').disabled = s.running || curStatus.dig_mode !== 2;
   const pct = s.count ? Math.round(100 * s.done / s.count) : 0;
   $('scanFill').style.width = pct + '%';
-  T('scanNote', s.running ? `Scanning ${pct}%` : s.done && !s.current ? 'Result of another band: scan again.' : s.done ? `Click a peak to tune. ${(s.ms / 1000).toFixed(0)} s${s.cancelled ? ', stopped early' : ''}.` : 'The speaker is muted while scanning.');
+  T('scanNote', s.running ? `Scanning ${pct}%` : s.done && !s.current ? 'Result of another band: scan again.' : s.done ? `${scanHint()} ${(s.ms / 1000).toFixed(0)} s${s.cancelled ? ', stopped early' : ''}.` : 'The speaker is muted while scanning.');
   const end = s.from_khz + Math.max(s.count - 1, 0) * s.step_khz;
-  [s.from_khz, (s.from_khz + end) / 2, end].forEach((f, i) => { $('scanAxis').children[i].textContent = scanText(Math.round(f)) + (i === 2 ? (s.fm ? ' MHz' : ' kHz') : ''); });
+  [s.from_khz, (s.from_khz + end) / 2, end].forEach((f, i) => { $('scanAxis').children[i].textContent = scanText(s.fm ? Math.round(f) : f) + (i === 2 ? (s.fm ? ' MHz' : ' kHz') : ''); });
   const box = $('scanPeaks');
   box.textContent = '';
   for (const p of s.current ? s.peaks : []) {
     const b = document.createElement('button');
     b.className = 's mono';
-    b.title = `${p.rssi} dBuV, SNR ${p.snr} dB`;
+    b.title = s.ssb ? `${p.rssi} dBuV` : `${p.rssi} dBuV, SNR ${p.snr} dB`;
     b.textContent = `${scanText(p.khz)} · ${p.rssi} dB`;
     b.onclick = () => sendCtrl('freq', { freq: p.khz, unit: 'khz' });
     box.appendChild(b);
@@ -1346,13 +1348,15 @@ function drawScanCanvas() {
   const g = c.getContext('2d'), css = getComputedStyle(document.documentElement);
   g.scale(dpr, dpr);
   const max = Math.max(30, ...s.rssi), bw = w / Math.max(s.count, 1);
-  const peaks = new Set((s.peaks || []).map(p => (p.khz - s.from_khz) / s.step_khz));
+  const peaks = new Set((s.peaks || []).map(p => Math.round((p.khz - s.from_khz) / s.step_khz)));
   s.rssi.forEach((v, i) => {
     const y = Math.max(1, v / max * (h - 6));
     g.fillStyle = css.getPropertyValue(peaks.has(i) ? '--green' : '--accent').trim();
     g.fillRect(i * bw, h - y, Math.max(1, bw - (bw > 3 ? 1 : 0)), y);
   });
-  const tuned = curStatus.mode_id === 0 ? curStatus.raw_freq * 10 : curStatus.raw_freq;
+  // kHz; in SSB (mode_id 1, 2) the BFO is part of the dial frequency
+  const m = curStatus.mode_id;
+  const tuned = m === 0 ? curStatus.raw_freq * 10 : curStatus.raw_freq + (m < 3 ? (curStatus.bfo || 0) / 1000 : 0);
   const x = ((tuned - s.from_khz) / s.step_khz + .5) * bw;
   if (s.current && x >= 0 && x <= w) { g.fillStyle = css.getPropertyValue('--amber').trim(); g.fillRect(x - 1, 0, 2, h); }
 }
@@ -1405,7 +1409,8 @@ function applyStatus(d) {
   // something the memory list shows changed, on the radio or on another page
   if (d.mem_rev !== memRev) { memRev = d.mem_rev; loadBookmarks(); }
   scanStatus(d);
-  if (d.raw_freq !== scanTuned) { scanTuned = d.raw_freq; drawScanCanvas(); }
+  const dial = d.raw_freq + (d.bfo || 0) / 1000;
+  if (dial !== scanTuned) { scanTuned = dial; drawScanCanvas(); }
   const bs = $('dialBandSelect');
   if (bs !== document.activeElement && bs.value !== String(d.band_id)) bs.value = d.band_id;
   const activeMode = (dig || isSstv || mode === 'CW') ? mode : ['FM', 'LSB', 'USB', 'AM'][d.mode_id];

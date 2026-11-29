@@ -925,23 +925,23 @@ static void sendScanJson(AsyncWebServerRequest *request)
   const BandScanInfo &s = bandScanInfo();
   bool running = bandScanRunning();
   bool fm = s.mode == FM;
-  int toKhz = fm ? 10 : 1;
+  bool ssb = s.mode == LSB || s.mode == USB;
   const char *blocked = bandScanBlocked();
 
   AsyncResponseStream *r = request->beginResponseStream("application/json");
   r->printf("{\"running\":%s,\"blocked\":\"%s\",\"rev\":%lu,\"current\":%s,\"cancelled\":%s,"
-            "\"from_khz\":%lu,\"step_khz\":%u,\"count\":%u,\"done\":%u,\"ms\":%lu,\"fm\":%s,\"rssi\":[",
+            "\"from_khz\":%.1f,\"step_khz\":%.1f,\"count\":%u,\"done\":%u,\"ms\":%lu,\"fm\":%s,\"ssb\":%s,\"rssi\":[",
             running ? "true" : "false", blocked ? blocked : "", (unsigned long)s.rev,
             bandScanCurrent() ? "true" : "false", s.cancelled ? "true" : "false",
-            (unsigned long)s.from * toKhz, (unsigned)(s.step * toKhz), s.count, s.done,
-            (unsigned long)s.ms, fm ? "true" : "false");
+            s.from / 1000.0, s.step / 1000.0, s.count, s.done,
+            (unsigned long)s.ms, fm ? "true" : "false", ssb ? "true" : "false");
   for (int i = 0; i < s.done; i++) r->printf(i ? ",%u" : "%u", bandScanRssi(i));
   r->print("],\"peaks\":[");
   // The list is built when the sweep ends
   for (int i = 0; !running && i < bandScanPeakCount(); i++) {
     int p = bandScanPeak(i);
-    r->printf("%s{\"khz\":%lu,\"rssi\":%u,\"snr\":%u}", i ? "," : "",
-              (unsigned long)bandScanFreq(p) * toKhz, bandScanRssi(p), bandScanSnr(p));
+    r->printf("%s{\"khz\":%.1f,\"rssi\":%u,\"snr\":%u}", i ? "," : "",
+              bandScanFreq(p) / 1000.0, bandScanRssi(p), bandScanSnr(p));
   }
   r->print("]}");
   request->send(r);
@@ -960,10 +960,9 @@ static bool handleScanControl(AsyncWebServerRequest *request)
   if (action == "scan_stop") {
     bandScanStop();
   } else if (action == "scan") {
-    int toKhz = currentMode == FM ? 10 : 1;
-    long from = param("from").toInt() / toKhz, to = param("to").toInt() / toKhz;
-    if (from < 0 || to < 0 || from > 0xFFFF || to > 0xFFFF) from = to = 0;
-    if (!bandScanRunning() && !bandScanRequest(from, to, true)) {
+    long from = param("from").toInt(), to = param("to").toInt();   // kHz
+    if (from < 0 || to < 0 || from > 200000 || to > 200000) from = to = 0;
+    if (!bandScanRunning() && !bandScanRequest(from * 1000UL, to * 1000UL, true)) {
       const char *why = bandScanBlocked();
       char json[80];
       snprintf(json, sizeof(json), "{\"ok\":false,\"error\":\"%s\"}", why ? why : "busy");

@@ -191,6 +191,9 @@ bool ntpIsAvailable();
 extern int16_t ssbPpmCal10;
 extern bool ssbPpmDirty;
 void applySSBBfo();
+#if defined(BOARD_V3S)
+void applySSBBfoAt(uint16_t khz, int bfoHz);   // band scan: BFO for the chip tuned to khz
+#endif
 extern int16_t usbOffsetHz;  // Added to the BFO in USB
 extern int16_t lsbOffsetHz;  // Added to the BFO in LSB
 int ssbOffsetHz();           // Offset of the current sideband, 0 outside SSB
