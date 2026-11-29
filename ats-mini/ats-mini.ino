@@ -1007,7 +1007,7 @@ void loop()
 #endif
           if(ft8GetDigitalMode() != FT8_DIG_OFF)
           {
-            ft8SetViewMode(ft8GetViewMode() + (encCount > 0 ? 1 : 2));
+            ft8SetViewMode(ft8GetViewMode() + (encCount > 0 ? 1 : FT8_VIEW_COUNT - 1));
             needRedraw = true;
             break;
           }

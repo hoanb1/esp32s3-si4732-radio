@@ -664,7 +664,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     <div class="fr"><span class="lb">Layout</span><div class="seg f1">
       <button id="lcdLay0" onclick="sendCtrl('lcd_layout',{val:0})">Default</button><button id="lcdLay1" onclick="sendCtrl('lcd_layout',{val:1})">S-Meter</button><button id="lcdLay2" onclick="sendCtrl('lcd_layout',{val:2})">FT8</button></div></div>
     <div class="fr"><span class="lb" title="Used by the FT8 layout">LCD view</span><div class="seg f1">
-      <button id="lcdView0" onclick="sendCtrl('view',{mode:0})">Split</button><button id="lcdView1" onclick="sendCtrl('view',{mode:1})">Waterfall</button><button id="lcdView2" onclick="sendCtrl('view',{mode:2})">Messages</button></div></div>
+      <button id="lcdView0" onclick="sendCtrl('view',{mode:0})">Split</button><button id="lcdView1" onclick="sendCtrl('view',{mode:1})">Waterfall</button><button id="lcdView2" onclick="sendCtrl('view',{mode:2})">Messages</button><button id="lcdView3" onclick="sendCtrl('view',{mode:3})">Map</button></div></div>
     <div class="fr"><span class="lb">Theme</span><button onclick="sendCtrl('theme',{val:-1})" title="Next LCD color theme">Next: <span id="themeNameTxt">--</span></button>
       <button onclick="sendCtrl('view_toggle')" title="Cycle the LCD layout">Cycle layout</button></div>
     <div class="fr"><span class="lb">Brightness</span><input type="range" id="brtSlider" min="15" max="255" step="5" oninput="T('brtValTxt',this.value)" onchange="sendCtrl('brt',{val:this.value})"><b class="v mono" id="brtValTxt">--</b></div>
@@ -1354,8 +1354,8 @@ function applyStatus(d) {
 
   for (let i = 0; i < 3; i++) {
     C('lcdLay' + i, d.lcd_layout === i ? 'on' : '');
-    C('lcdView' + i, d.lcd_layout === 2 && d.lcd_view === i ? 'on' : '');
   }
+  for (let i = 0; i < 4; i++) C('lcdView' + i, d.lcd_layout === 2 && d.lcd_view === i ? 'on' : '');
 
   const slotMax = isFt4 ? 8 : 15, slotCur = (d.slot || 0) % slotMax, lbl = isFt4 ? 'FT4' : 'FT8';
   T('digTitleMode', lbl);

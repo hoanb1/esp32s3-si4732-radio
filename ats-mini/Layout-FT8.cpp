@@ -40,6 +40,7 @@ static volatile uint32_t adcDtMax = 0;
 #include <math.h>
 #include <ft8_lib.h>
 #include "AutoCal.h"
+#include "Ft8Map.h"
 #include <websdr_test1.h>
 
 #define FT8_SAMPLE_RATE     6000
@@ -1070,6 +1071,7 @@ static void ft8ApplyResult(const Ft8Job *job, const Ft8Result *res) {
   ft8AddLog("[%s] %s | %+ddB | %uHz | %s", job->isTest ? "TEST" : "FT8", senderCall, res->snr, res->freq, res->text);
   if (!job->isTest) ft8TxOnDecode(res->text, res->snr);
   if (!job->isTest) pskrOnDecode(res->text, res->snr, res->freq);
+  ft8MapAdd(res->text, res->snr);
 }
 
 // Statistics and log lines of a finished decode (main loop only)
@@ -1523,7 +1525,7 @@ void ft8ForceLiveDecode() {
 }
 
 void ft8SetViewMode(uint8_t mode) {
-  ft8ViewMode = mode % 3;
+  ft8ViewMode = mode % FT8_VIEW_COUNT;
 }
 
 uint8_t ft8GetViewMode() {
@@ -1730,6 +1732,7 @@ void ft8ToggleAudioStream() {
 
 void ft8ClearTraffic() {
   ft8TrafficCount = 0;
+  ft8MapClear();
   ft8AddLog("[INFO] FT8 message list cleared");
 }
 
@@ -2269,7 +2272,7 @@ static void ft8DrawFooter(const char *statusLine) {
   char buf[32];
   spr.drawFastHLine(0, 135, 320, V3C_LINE);
   bool sstvScreen = ft8GetDigitalMode() == FT8_DIG_SSTV;
-  if (ft8ViewMode != FT8_VIEW_LOG && !sstvScreen) {
+  if ((ft8ViewMode == FT8_VIEW_SPLIT || ft8ViewMode == FT8_VIEW_WATERFALL) && !sstvScreen) {
     v3sText(3, 145, "200", VF_10B, V3C_MUTED);
     v3sText(ft8ViewMode == FT8_VIEW_SPLIT ? 81 : 82, 145, ft8ViewMode == FT8_VIEW_SPLIT ? "2.9k Hz" : "- 2.9k Hz",
             VF_10B, V3C_MUTED, ft8ViewMode == FT8_VIEW_SPLIT ? V3_RIGHT : V3_LEFT);
@@ -2325,6 +2328,8 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
     ft8DrawWaterfall(3, 38, 78, 94);
     if (ft8TrafficCount) ft8DrawMessages(false);
     else ft8DrawIdle(202);
+  } else if (ft8ViewMode == FT8_VIEW_MAP) {
+    ft8MapDraw(135 - ft8MapHeight());
   } else if (ft8ViewMode == FT8_VIEW_WATERFALL) {
     ft8DrawSpectrum(3, 314, 38, 62);
     ft8DrawWaterfall(3, 65, 314, 68);
@@ -2525,6 +2530,8 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
     spr.drawFastVLine(121, FT_BODY_Y, FT_BOT_Y - FT_BODY_Y, FT_PANEL);
     if (ft8TrafficCount) ft8DrawMessages(123, FT_BODY_Y + 1, 197, FT_ROWS, false);
     else ft8DrawIdle(221, FT_BODY_Y + 23);
+  } else if (ft8ViewMode == FT8_VIEW_MAP) {
+    ft8MapDraw(FT_BODY_Y);
   } else if (ft8ViewMode == FT8_VIEW_WATERFALL) {
     ft8DrawSpectrum(0, 320, FT_BODY_Y, FT_BODY_Y + 32);
     ft8DrawWaterfall(0, 320, FT_BODY_Y + 33, (FT_BOT_Y - FT_BODY_Y - 33) / 3, 3);
