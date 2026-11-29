@@ -180,6 +180,10 @@ To reset the receiver settings (current band, frequency, favorite stations, down
 | 10M  | 28000 kHz     | 29700 kHz     | USB          |
 | CB   | 25000 kHz     | 28000 kHz     | AM           |
 
+## Public access
+
+Requests that arrive through a reverse proxy or a Cloudflare tunnel (they carry a `Cf-Connecting-IP`, `Cf-Ray` or `X-Forwarded-For` header, or come from the tunnel host 192.168.3.24) get `403` from the firmware update, Wi-Fi settings and login settings pages. Use the radio's local address for those. The rest of the web page, including tuning, stays available.
+
 ## Web page URL parameters
 The page applies these query parameters once on load (in this order); unknown or invalid values are ignored. TX, enable, send and auto are never available through the URL.
 

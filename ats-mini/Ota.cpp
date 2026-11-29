@@ -84,7 +84,7 @@ static void otaFail(AsyncWebServerRequest *request, const char *why)
 static void otaUpload(AsyncWebServerRequest *request, const String &filename, size_t index,
                       uint8_t *data, size_t len, bool final)
 {
-  if (request->_tempObject || !otaAllowed(request)) return;
+  if (request->_tempObject || webIsRemote(request) || !otaAllowed(request)) return;
 
   if (index == 0) {
     const char *why = otaCheck(request, data, len);
