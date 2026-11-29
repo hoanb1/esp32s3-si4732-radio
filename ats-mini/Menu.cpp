@@ -878,9 +878,9 @@ void doAgc(int16_t enc)
   rx.setAutomaticGainControl(disableAgc, agcNdx);
 }
 
-// LCD Mode menu: 0=LSB, 1=USB, 2=AM, 3=FT8, 4=FT4, (V3S: SSTV,) FM last
+// LCD Mode menu: 0=LSB, 1=USB, 2=AM, 3=FT8, 4=FT4, (V3S: SSTV, CW,) FM last
 #ifdef BOARD_V3S
-static const char * const modeMenuDesc[] = { "LSB", "USB", "AM", "FT8", "FT4", "SSTV", "FM" };
+static const char * const modeMenuDesc[] = { "LSB", "USB", "AM", "FT8", "FT4", "SSTV", "CW", "FM" };
 #else
 static const char * const modeMenuDesc[] = { "LSB", "USB", "AM", "FT8", "FT4", "FM" };
 #endif
@@ -892,6 +892,9 @@ static int getModeMenuIdx()
     if (ft8GetDigitalMode() == FT8_DIG_FT8) return 3;
     if (ft8GetDigitalMode() == FT8_DIG_FT4) return 4;
     if (ft8GetDigitalMode() == FT8_DIG_SSTV) return 5;
+#ifdef BOARD_V3S
+    if (bands[bandIdx].bandwidthIdx == 0) return 6; // CW
+#endif
     return 1;
   }
   if (currentMode == AM) return 2;
@@ -1022,6 +1025,8 @@ void doMode(int16_t enc)
 #ifdef BOARD_V3S
   else if (mIdx == 5)
     changeDigitalMode(FT8_DIG_SSTV);
+  else if (mIdx == 6)
+    changeMode(USB, true, true);
 #endif
   else
     changeMode(mIdx == 0 ? LSB : mIdx == 1 ? USB : mIdx == 2 ? AM : FM, false, true);
