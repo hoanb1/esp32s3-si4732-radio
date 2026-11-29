@@ -4,7 +4,7 @@ build tools/sstv_test.cpp with g++ and check mode and picture quality. Standard 
 
   python3 tools/sstv_test.py [output_dir]
 """
-import os, re, subprocess, sys, tempfile
+import array, os, random, re, subprocess, sys, tempfile, wave
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # name, mode, expected mode name, generator options, minimum PSNR (dB)
@@ -24,6 +24,24 @@ JOINED = [
     ("s1-mid", "s1", "Scottie S1", ["--offset", "-70"], 40, 15),
     ("r36-mid", "r36", "Robot36", ["--snr", "15"], 10, 12),
 ]
+# Fades: name, mode, expected mode name, generator options, seconds cut off, (from, to) seconds replaced by noise,
+# PSNR floor. The picture must stay one picture and reach the same length
+FADES = [
+    ("m1-vis-fade", "m1", "Martin M1", [], 0, (1.5, 12), 11),       # Right after the header
+    ("s1-mid-fade", "s1", "Scottie S1", [], 40, (3, 14), 11),       # Right after a start without header
+    ("r36-mid-fade", "r36", "Robot36", [], 10, (8, 18), 8),
+]
+
+
+def fade(path, start, end):
+    with wave.open(path, "rb") as w:
+        params, data = w.getparams(), array.array("h", w.readframes(w.getnframes()))
+    peak, rnd = max(data), random.Random(1)
+    for i in range(int(start * 6000), int(end * 6000)):
+        data[i] = rnd.randint(-peak // 2, peak // 2)
+    with wave.open(path, "wb") as w:
+        w.setparams(params)
+        w.writeframes(data.tobytes())
 
 
 def run(*cmd, **kw):
@@ -37,17 +55,21 @@ def main():
     run("g++", "-O2", "-Wall", "-Wextra", "-I", os.path.join(ROOT, "ats-mini"),
         os.path.join(ROOT, "tools/sstv_test.cpp"), os.path.join(ROOT, "ats-mini/SstvDecoder.cpp"), "-o", exe)
     failed = 0
-    for name, mode, expect, opts, cut, floor in [c[:4] + (0,) + c[4:] for c in CASES] + JOINED:
+    cases = [c[:4] + (0, None) + c[4:] for c in CASES] + [c[:5] + (None,) + c[5:] for c in JOINED] + FADES
+    for name, mode, expect, opts, cut, gap, floor in cases:
         wav, wav6, ref = (os.path.join(out, name + e) for e in (".wav", "-6k.wav", "-ref.ppm"))
         run(sys.executable, os.path.join(ROOT, "tools/sstv_gen.py"), mode, wav, ref, *opts)
-        run("ffmpeg", "-v", "error", "-y", "-i", wav, "-ss", str(cut), "-af", "apad=pad_dur=%d" % (12 if cut else 0), "-ar", "6000", "-ac", "1", "-c:a", "pcm_s16le", wav6)
+        run("ffmpeg", "-v", "error", "-y", "-i", wav, "-ss", str(cut), "-af", "apad=pad_dur=%d" % (20 if cut else 0), "-ar", "6000", "-ac", "1", "-c:a", "pcm_s16le", wav6)
+        if gap:
+            fade(wav6, *gap)
         r = subprocess.run([exe, wav6, os.path.join(out, name), ref], capture_output=True, text=True, timeout=120)
         m = re.search(r'mode="([^"]+)" lines=(\d+).*psnr=([\d.]+)', r.stdout)
         height = 240 if mode == "r36" else 256
         full = height if not cut else height // 3
         ok = bool(m) and m[1] == expect and int(m[2]) >= full and float(m[3]) >= floor
+        ok = ok and "headers=1 images=1" in r.stdout
         failed += not ok
-        print("%-4s %-10s %s" % ("ok" if ok else "FAIL", name, r.stdout.strip().replace("\n", " | ")))
+        print("%-4s %-12s %s" % ("ok" if ok else "FAIL", name, r.stdout.strip().replace("\n", " | ")))
         if m:
             run("ffmpeg", "-v", "error", "-y", "-i", os.path.join(out, name + "-1.ppm"), os.path.join(out, name + ".png"))
         os.remove(wav)
@@ -59,7 +81,7 @@ def main():
     ok = "headers=0 images=0" in r.stdout
     failed += not ok
     print("%-4s %-10s %s" % ("ok" if ok else "FAIL", "noise", r.stdout.strip().replace("\n", " | ")))
-    total = len(CASES) + len(JOINED) + 1
+    total = len(cases) + 1
     print("%d of %d passed, output in %s" % (total - failed, total, out))
     sys.exit(1 if failed else 0)
 

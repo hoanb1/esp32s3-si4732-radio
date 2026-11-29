@@ -8,7 +8,8 @@
 // Quadrature FM demodulator -> instantaneous frequency stream -> VIS header
 // detection (also gives the tuning offset) -> line sync tracking. Without a header
 // (tuned in mid-picture, or a header lost in noise) a train of line syncs at the
-// period of a known mode starts the picture instead. Lines are drawn as they arrive; when the image is complete a straight line is fitted through all
+// period of a known mode starts the picture instead. Lines are drawn as they arrive, through fades and missed
+// syncs; only a new header or a long gap ends a picture early. At the end a straight line is fitted through all
 // sync pulses and the whole image is redrawn with it (slant correction).
 //
 
@@ -45,7 +46,7 @@ public:
   void reset();                       // Drop the current image and wait for the next one
   void process(const int16_t *samples, size_t count);
 
-  // Called when an image ends (complete, or cut short by a new header after 32+ lines)
+  // Called when an image ends: complete, cut short by a new header after 32+ lines, or after a long gap
   void (*onImage)(void *ctx) = nullptr;
   void *ctx = nullptr;
 
@@ -99,7 +100,6 @@ private:
   uint32_t lowStart = 0, lowEnd = 0;  // Current low run; lowStart 0: none
 
   // Image
-  bool fromSyncs = false;             // Started without a header
   int16_t *freq = nullptr;
   size_t cap = 0, len = 0;
   uint16_t *img = nullptr;

@@ -19,7 +19,7 @@ static const int PRE_SAMPLES = 360;           // History kept before the end of 
 static const int SYNC_SEARCH_STEP = 12;       // Header search every 2 ms
 static const float SYNC_BELOW_HZ = 1360.0f;   // Smoothed frequency of a sync pulse (offset up to about 150 Hz)
 static const int SYNC_HISTORY = 2000;         // Samples kept before a first sync found without a header (Scottie: 278 ms)
-static const float LOST_SYNC_MS = 9000.0f;    // A picture without header ends after this long without a sync
+static const float LOST_SYNC_MS = 15000.0f;   // Long gap: this long without a line sync ends the picture
 
 static const ModeInfo MODES[MODE_COUNT] = {
   { "-",          0,   320, 256, 0.0f,    0.0f,   0.0f,    0.0f },
@@ -68,7 +68,6 @@ void Decoder::reset()
   smoothSum = 0;
   lowStart = lowEnd = 0;
   for (int i = 0; i < SMOOTH; i++) { smooth[i] = 1900; smoothSum += 1900; }
-  fromSyncs = false;
   rx = false;
   curMode = MODE_NONE;
   len = 0;
@@ -122,7 +121,6 @@ void Decoder::process(const int16_t *samples, size_t n)
     if (candMode != MODE_NONE && count - candEnd >= 120) {
       Mode m = candMode;
       candMode = MODE_NONE;
-      fromSyncs = false;
       // freq[0] is PRE_SAMPLES before the end of the header. The demodulator filter delays the stream by half
       // its length; the header end was measured on the same delayed stream, so no correction is needed
       startImage(m, candOffset, candEnd - PRE_SAMPLES, PRE_SAMPLES + modeInfo(m).firstMs * SPM);
@@ -266,7 +264,6 @@ void Decoder::matchSyncs()
     double sync = last.centre - mi.syncMs * SPM / 2.0;
     if (sync < SYNC_HISTORY || count < RING / 2) return;
     uint32_t from = (uint32_t)sync - SYNC_HISTORY;
-    fromSyncs = true;
     startImage((Mode)m, off, from, sync - from);
     return;
   }
@@ -473,18 +470,12 @@ void Decoder::stepLines()
     renderLine(nextLine - 1, base, period);
     rev++;
 
-    // A header or sync train without further line syncs was a false detection
-    if (nextLine == 16 && nSync < (fromSyncs ? 8 : 3)) {
-      rx = false;
-      nextLine = 0;
-      rev++;
-      return;
-    }
-    // Joined mid-picture the transmission ends before the last line: stop at its last sync
-    if (fromSyncs && (nextLine - lastSynced) * mi.lineMs > LOST_SYNC_MS) {
+    // Fades and missed syncs are drawn through on the predicted timing. Only a long gap ends the picture
+    // (end of a transmission joined mid-way, or signal gone): it is cut at its last sync
+    if ((nextLine - lastSynced) * mi.lineMs > LOST_SYNC_MS) {
       nextLine = lastSynced;
       if (nextLine >= 16) break;
-      rx = false;
+      rx = false;                             // Next to nothing received: a false start
       nextLine = 0;
       rev++;
       return;
