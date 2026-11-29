@@ -57,8 +57,9 @@ enum V3sTab { V3_TAB_TUNE, V3_TAB_VOLUME, V3_TAB_MEMORY, V3_TAB_MENU, V3_TABS };
 extern uint8_t v3sTabFocus;   // Tab under the encoder while currentCmd is CMD_TABS
 extern uint8_t v3sTabSel;     // Last used tab, focused first by a push on the idle screen. Saved
 extern uint8_t v3sVolumeLeft; // Tenths left before the volume gives the knob back
+extern bool v3sTabHint;       // The tab hint is shown over the dial, the frequency dimmed
 
-void v3sTabsFocus();          // A push on the idle screen: the knob moves to the bottom tabs
+void v3sTabsFocus();          // The knob moves to the bottom tabs, on the last used one
 
 int v3sTextWidth(const char *text, V3sFontId font);
 // Text with its baseline at y. maxW > 0 truncates with "..". Returns the drawn width

@@ -42,7 +42,7 @@ SET_LOOP_TASK_STACK_SIZE(6144);
 #define BACKGROUND_REFRESH_TIME 5000    // Background screen refresh time. Covers the situation where there are no other events causing a refresh
 #if defined(BOARD_V3S)
 #define V3S_VOLUME_TIMEOUT   2000  // Idle time before the volume gives the knob back to the tabs (ms)
-#define V3S_TABS_TIMEOUT     3000  // Idle time before the tabs give the knob back to tuning (ms)
+#define V3S_TABS_TIMEOUT     3000  // Idle time before the tab focus returns to the last tab (ms)
 #endif
 
 // =================================
@@ -863,6 +863,18 @@ bool processRssiSnr()
   return needRedraw;
 }
 
+#if defined(BOARD_V3S)
+// On the radio screen the knob rests on the bottom tabs: nothing tunes unless Tune
+// is open. The dark screen of sleep shows no focus, so it keeps none
+static bool v3sRestSync()
+{
+  if(sleepOn() && currentCmd == CMD_TABS) currentCmd = CMD_NONE;
+  else if(!sleepOn() && currentCmd == CMD_NONE && ft8GetDigitalMode() == FT8_DIG_OFF) v3sTabsFocus();
+  else return false;
+  return true;
+}
+#endif
+
 //
 // Main event loop
 //
@@ -923,6 +935,10 @@ void loop()
   static bool longPressUsed = false;
   if(!pb1st.isLongPressed) longPressUsed = false;
 
+#if defined(BOARD_V3S)
+  needRedraw |= v3sRestSync();
+#endif
+
   // Block encoder rotation when in the locked sleep mode
   if(encCount && sleepOn() && sleepModeIdx==SLEEP_LOCKED) encCount = encCountAccel = 0;
 
@@ -937,11 +953,13 @@ void loop()
     {
       switch(currentCmd)
       {
+#if !defined(BOARD_V3S)
         case CMD_NONE:
           // Activate frequency input mode
           currentCmd = CMD_FREQ;
           needRedraw = true;
           break;
+#endif
         case CMD_FREQ:
           // Select digit
           doSelectDigit(encCount);
@@ -967,7 +985,6 @@ void loop()
       {
         case CMD_NONE:
           // FT8/FT4 sit on a fixed dial frequency: the knob flips between the decoder views
-          // (fine tuning is still available with push and rotate)
 #if defined(BOARD_V3S)
           // SSTV: the knob browses the live image and the saved ones
           if(ft8GetDigitalMode() == FT8_DIG_SSTV)
@@ -983,7 +1000,12 @@ void loop()
             needRedraw = true;
             break;
           }
+#if defined(BOARD_V3S)
+          // The knob only changes what has the focus: it never tunes from here
+          break;
+#else
           // fall through
+#endif
         case CMD_SCAN:
           // Tuning
           needRedraw |= doTune(encCountAccel);
@@ -1032,7 +1054,9 @@ void loop()
     }
 #if defined(BOARD_V3S)
     // Hold in any menu, list or editor: one level back, nothing saved
-    else if(pb1st.isLongPressed && (longPressUsed || (!sleepOn() && currentCmd != CMD_NONE)))
+    // (on the radio screen the tabs are the top level: there the hold switches the display off)
+    else if(pb1st.isLongPressed && (longPressUsed || (!sleepOn() && currentCmd != CMD_NONE &&
+            !(currentCmd == CMD_TABS && ft8GetDigitalMode() == FT8_DIG_OFF))))
     {
       if(!longPressUsed)
       {
@@ -1137,13 +1161,17 @@ void loop()
   }
 
 #if defined(BOARD_V3S)
+  needRedraw |= v3sRestSync();
   v3sEditSync();
   if(v3sToastExpired()) needRedraw = true;
-  // Unused tabs give the knob back to tuning
+  // Unused tabs: the focus returns to the last used tab. The decoder screens take
+  // the knob back for their views
   if(currentCmd == CMD_TABS && !pb1st.isPressed && (long)(currentTime - elapsedCommand) >= V3S_TABS_TIMEOUT)
   {
-    currentCmd = CMD_NONE;
-    needRedraw = true;
+    uint8_t focus = v3sTabFocus;
+    if(ft8GetDigitalMode() == FT8_DIG_OFF) v3sTabsFocus();
+    else currentCmd = CMD_NONE;
+    needRedraw |= currentCmd != CMD_TABS || v3sTabFocus != focus;
   }
 
   // The volume closes by itself, counting down on its tab, back to the tabs
@@ -1254,6 +1282,14 @@ void loop()
     if(currentCmd == CMD_NONE || currentCmd == CMD_TABS) needRedraw = true;
     background_timer = currentTime;
   }
+
+#if defined(BOARD_V3S)
+  needRedraw |= v3sRestSync();
+  // The tab hint covers the dial only for a while after the knob was used
+  bool hint = currentCmd == CMD_TABS && (long)(currentTime - elapsedSleep) < V3S_TABS_TIMEOUT;
+  needRedraw |= hint != v3sTabHint;
+  v3sTabHint = hint;
+#endif
 
   // Redraw screen if necessary
   if(needRedraw || screenshotPending()) drawScreen();
