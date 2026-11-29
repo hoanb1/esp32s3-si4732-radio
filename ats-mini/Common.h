@@ -5,6 +5,7 @@
 #include <TFT_eSPI.h>
 #include <SI4735-fixed.h>
 #include "WebLog.h"
+#include "Limits.h"
 
 // Serial output is also streamed to the web log card (see WebLog.h)
 #undef Serial

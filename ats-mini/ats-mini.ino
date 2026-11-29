@@ -818,7 +818,7 @@ bool processRssiSnr()
   int newSNR = rx.getCurrentSNR();
 
   // Apply squelch if the volume is not muted
-  if(currentSquelch && currentSquelch <= 127)
+  if(currentSquelch && currentSquelch <= SQUELCH_MAX)
   {
     if(newRSSI >= currentSquelch && muteOn(MUTE_SQUELCH))
     {

@@ -633,7 +633,7 @@ void doAvc(int16_t enc)
   if(currentMode==FM) return;
 
   // wrap_range expects to wrap a range of incremental numbers. avc instead is a range of all even numbers
-  int8_t newAvcIdx = wrap_range((isSSB() ? SsbAvcIdx : AmAvcIdx) / 2, enc, 12 / 2, 90 / 2) * 2;
+  int8_t newAvcIdx = wrap_range((isSSB() ? SsbAvcIdx : AmAvcIdx) / 2, enc, AVC_MIN / 2, AVC_MAX / 2) * 2;
   if(isSSB())
   {
     SsbAvcIdx = newAvcIdx;
@@ -670,7 +670,7 @@ void doCal(int16_t enc)
 // Crystal correction in 0.1 ppm steps, applied while turning; loop() saves it after leaving the menu
 static void doPpm(int16_t enc)
 {
-  ssbPpmCal10 = clamp_range(ssbPpmCal10, enc, -15000, 15000);
+  ssbPpmCal10 = clamp_range(ssbPpmCal10, enc, -SSB_PPM_MAX*10, SSB_PPM_MAX*10);
   ssbPpmDirty = true;
   if(currentMode != FM) rxSetFrequency(currentFrequency);
   if(isSSB()) applySSBBfo();
@@ -678,7 +678,7 @@ static void doPpm(int16_t enc)
 
 void doBrt(int16_t enc)
 {
-  currentBrt = clamp_range(currentBrt, 5*enc, 10, 255);
+  currentBrt = clamp_range(currentBrt, 5*enc, BRT_MIN, BRT_MAX);
   if(!sleepOn()) ledcWrite(PIN_LCD_BL, currentBrt);
 }
 
@@ -816,11 +816,11 @@ void doStep(int16_t enc)
 void doAgc(int16_t enc)
 {
   if(currentMode==FM)
-    agcIdx = FmAgcIdx = wrap_range(FmAgcIdx, enc, 0, 27);
+    agcIdx = FmAgcIdx = wrap_range(FmAgcIdx, enc, 0, FM_AGC_MAX);
   else if(isSSB())
-    agcIdx = SsbAgcIdx = wrap_range(SsbAgcIdx, enc, 0, 1);
+    agcIdx = SsbAgcIdx = wrap_range(SsbAgcIdx, enc, 0, SSB_AGC_MAX);
   else
-    agcIdx = AmAgcIdx = wrap_range(AmAgcIdx, enc, 0, 37);
+    agcIdx = AmAgcIdx = wrap_range(AmAgcIdx, enc, 0, AM_AGC_MAX);
 
   // Process agcIdx to generate disableAgc and agcIdx
   // agcIdx     0 1 2 3 4 5 6  ..... n    (n:    FM = 27, AM = 37, SSB = 1)
@@ -963,7 +963,7 @@ void doMode(int16_t enc)
 
 void doSquelch(int16_t enc)
 {
-  currentSquelch = clamp_range(currentSquelch, enc, 0, 127);
+  currentSquelch = clamp_range(currentSquelch, enc, 0, SQUELCH_MAX);
 }
 
 void doSoftMute(int16_t enc)
@@ -972,9 +972,9 @@ void doSoftMute(int16_t enc)
   if(currentMode==FM) return;
 
   if(isSSB())
-    softMuteMaxAttIdx = SsbSoftMuteIdx = wrap_range(SsbSoftMuteIdx, enc, 0, 32);
+    softMuteMaxAttIdx = SsbSoftMuteIdx = wrap_range(SsbSoftMuteIdx, enc, 0, SOFTMUTE_MAX);
   else
-    softMuteMaxAttIdx = AmSoftMuteIdx = wrap_range(AmSoftMuteIdx, enc, 0, 32);
+    softMuteMaxAttIdx = AmSoftMuteIdx = wrap_range(AmSoftMuteIdx, enc, 0, SOFTMUTE_MAX);
 
   rx.setAmSoftMuteMaxAttenuation(softMuteMaxAttIdx);
 }

@@ -842,13 +842,13 @@ static void runControlAction(const ControlRequest &cr)
         String ref = getParamStr("ref");
         long khz = ref.toInt();
         if (ref == "current") autoCalStart(0);
-        else if (khz > 0 && khz <= 30000) autoCalStart((uint16_t)khz);
+        else if (khz > 0 && khz <= HF_MAX_KHZ) autoCalStart((uint16_t)khz);
       }
     } else if (action == "rx_ppm") {
       // Same as serial J: SI4732 crystal correction in 0.1 ppm, saved to NVS, then the tune is recomputed
       float ppm = getParamStr("val").toFloat();
-      if (ppm < -1500.0f) ppm = -1500.0f;   // the board's own SI4732 error is ~+893 ppm
-      if (ppm > 1500.0f) ppm = 1500.0f;
+      if (ppm < -SSB_PPM_MAX) ppm = -SSB_PPM_MAX;   // the board's own SI4732 error is ~+893 ppm
+      if (ppm > SSB_PPM_MAX) ppm = SSB_PPM_MAX;
       ssbPpmCal10 = (int16_t)lroundf(ppm * 10.0f);
       ssbPpmSave();
       rxSetFrequency(currentFrequency);
@@ -917,9 +917,9 @@ static void runControlAction(const ControlRequest &cr)
             khzVal = f * 1000.0; // FM MHz (64..108 MHz)
           } else if (f >= 0.15 && f <= 30.0) {
             khzVal = f * 1000.0; // HF/MW MHz (0.15..30.0 MHz)
-          } else if (f >= 150.0 && f <= 30000.0) {
+          } else if (f >= HF_MIN_KHZ && f <= HF_MAX_KHZ) {
             khzVal = f;          // HF/MW kHz (150..30000 kHz)
-          } else if (f >= 64000.0 && f <= 108000.0) {
+          } else if (f >= FM_MIN_KHZ && f <= FM_MAX_KHZ) {
             khzVal = f;          // FM kHz (64000..108000 kHz)
           } else if (f > 30000.0 && f <= 300000.0) {
             khzVal = f / 10.0;
@@ -930,7 +930,7 @@ static void runControlAction(const ControlRequest &cr)
           }
         }
 
-        if (khzVal >= 64000.0 && khzVal <= 108000.0) {
+        if (khzVal >= FM_MIN_KHZ && khzVal <= FM_MAX_KHZ) {
           uint16_t fmFreq = (uint16_t)round(khzVal / 10.0);
           ft8SetDigitalMode(FT8_DIG_OFF);
           if (uiLayoutIdx == UI_FT8) uiLayoutIdx = UI_DEFAULT;
@@ -943,7 +943,7 @@ static void runControlAction(const ControlRequest &cr)
           updateFrequency(fmFreq, false);
           clearStationInfo();
           prefsRequestSave(SAVE_ALL);
-        } else if (khzVal >= 150.0 && khzVal <= 30000.0) {
+        } else if (khzVal >= HF_MIN_KHZ && khzVal <= HF_MAX_KHZ) {
           uint32_t hz = (uint32_t)round(khzVal * 1000.0);
           uint16_t khz = (uint16_t)(hz / 1000UL);
           int16_t remBfo = (int16_t)(hz % 1000UL);
@@ -989,8 +989,8 @@ static void runControlAction(const ControlRequest &cr)
         clearStationInfo();
       } else {
         int32_t newKhz = (int32_t)currentFrequency + delta;
-        if (newKhz < 150) newKhz = 150;
-        if (newKhz > 30000) newKhz = 30000;
+        if (newKhz < HF_MIN_KHZ) newKhz = HF_MIN_KHZ;
+        if (newKhz > HF_MAX_KHZ) newKhz = HF_MAX_KHZ;
         int16_t savedBfo = currentBFO;
         uint8_t keepMode = currentMode;
         if (!isFreqInBand(getCurrentBand(), (uint16_t)newKhz)) {
@@ -1055,9 +1055,9 @@ static void runControlAction(const ControlRequest &cr)
     } else if (action == "agc_set") {
       int v = getParamStr("val").toInt();
       if (v < 0) v = 0;
-      if (currentMode == FM) FmAgcIdx = (v > 27) ? 27 : v;
-      else if (isSSB()) SsbAgcIdx = (v > 1) ? 1 : v;
-      else AmAgcIdx = (v > 37) ? 37 : v;
+      if (currentMode == FM) FmAgcIdx = (v > FM_AGC_MAX) ? FM_AGC_MAX : v;
+      else if (isSSB()) SsbAgcIdx = (v > SSB_AGC_MAX) ? SSB_AGC_MAX : v;
+      else AmAgcIdx = (v > AM_AGC_MAX) ? AM_AGC_MAX : v;
       doAgc(0);
       prefsRequestSave(SAVE_SETTINGS);
     } else if (action == "avc") {
@@ -1066,8 +1066,8 @@ static void runControlAction(const ControlRequest &cr)
       prefsRequestSave(SAVE_SETTINGS);
     } else if (action == "avc_set") {
       int v = (getParamStr("val").toInt() / 2) * 2;
-      if (v < 12) v = 12;
-      if (v > 90) v = 90;
+      if (v < AVC_MIN) v = AVC_MIN;
+      if (v > AVC_MAX) v = AVC_MAX;
       if (isSSB()) SsbAvcIdx = v;
       else AmAvcIdx = v;
       doAvc(0);
@@ -1075,7 +1075,7 @@ static void runControlAction(const ControlRequest &cr)
     } else if (action == "softmute") {
       int v = getParamStr("val").toInt();
       if (v < 0) v = 0;
-      if (v > 32) v = 32;
+      if (v > SOFTMUTE_MAX) v = SOFTMUTE_MAX;
       if (isSSB()) SsbSoftMuteIdx = v;
       else AmSoftMuteIdx = v;
       doSoftMute(0);
@@ -1083,13 +1083,13 @@ static void runControlAction(const ControlRequest &cr)
     } else if (action == "squelch") {
       int v = getParamStr("val").toInt();
       if (v < 0) v = 0;
-      if (v > 127) v = 127;
+      if (v > SQUELCH_MAX) v = SQUELCH_MAX;
       currentSquelch = (uint8_t)v;
       prefsRequestSave(SAVE_SETTINGS);
     } else if (action == "brt") {
       int v = getParamStr("val").toInt();
-      if (v < 10) v = 10;
-      if (v > 255) v = 255;
+      if (v < BRT_MIN) v = BRT_MIN;
+      if (v > BRT_MAX) v = BRT_MAX;
       currentBrt = (uint16_t)v;
       ledcWrite(PIN_LCD_BL, currentBrt);
       prefsRequestSave(SAVE_SETTINGS);
@@ -1136,12 +1136,12 @@ static void runControlAction(const ControlRequest &cr)
       String name = getParamStr("name");
       name.trim();
       int slot = getParamStr("slot").toInt();
-      if (slot < 0 || slot >= 24) {
+      if (slot < 0 || slot >= WEB_BOOKMARK_SLOTS) {
         slot = -1;
-        for (int i = 0; i < 24; i++) {
+        for (int i = 0; i < WEB_BOOKMARK_SLOTS; i++) {
           if (!memories[i].freq) { slot = i; break; }
         }
-        if (slot < 0) slot = 23;
+        if (slot < 0) slot = WEB_BOOKMARK_SLOTS - 1;
       }
       memories[slot].freq = freqToHz(currentFrequency, currentMode) + currentBFO;
       memories[slot].band = bandIdx;
@@ -1729,7 +1729,7 @@ static void webInit()
     out = "[";
     bool first = true;
     int maxSlots = getTotalMemories();
-    if (maxSlots > 24) maxSlots = 24;
+    if (maxSlots > WEB_BOOKMARK_SLOTS) maxSlots = WEB_BOOKMARK_SLOTS;
     for (int i = 0; i < maxSlots; i++) {
       if (!memories[i].freq) continue;
       if (!first) out += ",";
