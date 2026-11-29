@@ -41,7 +41,8 @@ SET_LOOP_TASK_STACK_SIZE(6144);
 #define SCHEDULE_CHECK_TIME   2000  // How often to identify the same frequency (ms)
 #define BACKGROUND_REFRESH_TIME 5000    // Background screen refresh time. Covers the situation where there are no other events causing a refresh
 #if defined(BOARD_V3S)
-#define V3S_VOLUME_TIMEOUT   2000  // Idle time before the volume gives the knob back to tuning (ms)
+#define V3S_VOLUME_TIMEOUT   2000  // Idle time before the volume gives the knob back to the tabs (ms)
+#define V3S_TABS_TIMEOUT     3000  // Idle time before the tabs give the knob back to tuning (ms)
 #endif
 
 // =================================
@@ -925,32 +926,6 @@ void loop()
   // Block encoder rotation when in the locked sleep mode
   if(encCount && sleepOn() && sleepModeIdx==SLEEP_LOCKED) encCount = encCountAccel = 0;
 
-#if defined(BOARD_V3S)
-  // Tune tab held: turning meanwhile picks the seek direction, releasing starts the seek
-  if(v3sSeekPending())
-  {
-    if(encCount)
-    {
-      v3sSeekAim(encCount);
-      encCount = encCountAccel = 0;
-      needRedraw = true;
-    }
-    if(!pb1st.isPressed)
-    {
-      int8_t dir = v3sSeekPending();
-      v3sSeekDone();
-      if(currentCmd == CMD_SEEK)
-      {
-        seekStop = false;
-        doSeek(dir, dir);
-        elapsedSleep = elapsedCommand = currentTime = millis();
-        prefsRequestSave(SAVE_ALL);
-        needRedraw = true;
-      }
-    }
-  }
-#endif
-
   // Activate push and rotate mode (can span multiple loop iterations until the button is released)
   if (encCount && pb1st.isPressed) pushAndRotate = true;
 
@@ -1134,8 +1109,8 @@ void loop()
 #if defined(BOARD_V3S)
       else if(!remoteClick)
       {
-        // Idle: a push opens the selected tab, a short press the tab chooser
-        v3sIdlePush(pb1st.wasShortPressed);
+        // Idle: a push moves the knob to the bottom tabs. A remote click opens the menu directly
+        v3sTabsFocus();
         needRedraw = true;
       }
 #endif
@@ -1164,24 +1139,27 @@ void loop()
 #if defined(BOARD_V3S)
   v3sEditSync();
   if(v3sToastExpired()) needRedraw = true;
-  if(currentCmd == CMD_NONE && !sleepOn() && !v3sTabHinted)
+  // Unused tabs give the knob back to tuning
+  if(currentCmd == CMD_TABS && !pb1st.isPressed && (long)(currentTime - elapsedCommand) >= V3S_TABS_TIMEOUT)
   {
-    v3sTabHint();
+    currentCmd = CMD_NONE;
     needRedraw = true;
   }
 
-  // The volume closes by itself, counting down on its tab; the tab stays selected
+  // The volume closes by itself, counting down on its tab, back to the tabs
   if(currentCmd == CMD_VOLUME)
   {
     long idle = max((long)(currentTime - elapsedCommand), 0L);
-    if(idle >= V3S_VOLUME_TIMEOUT)
+    if(idle >= V3S_VOLUME_TIMEOUT && !pb1st.isPressed)
     {
-      currentCmd = CMD_NONE;
+      v3sTabFocus = V3_TAB_VOLUME;
+      currentCmd = sleepOn() ? CMD_NONE : CMD_TABS;
+      elapsedCommand = currentTime;
       needRedraw = true;
     }
     else
     {
-      uint8_t left = 10 - idle * 10 / V3S_VOLUME_TIMEOUT;
+      uint8_t left = idle < V3S_VOLUME_TIMEOUT ? 10 - idle * 10 / V3S_VOLUME_TIMEOUT : 0;
       needRedraw |= left != v3sVolumeLeft;
       v3sVolumeLeft = left;
     }

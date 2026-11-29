@@ -105,7 +105,7 @@ The LCD **Menu** starts with **Band** and **Mode**, then five groups (two levels
 
 Holding the encoder goes back one level without saving, and every list starts with a **Back** row. Editors preview while you turn, push saves and hold cancels. There is no Zoom Menu on the V3S.
 
-On the radio screen: holding the encoder on the **Tune** tab seeks; the **Step**, **BW**, **Vol** and **AGC** tiles can be selected with the knob and edited in place; on the **Volume** tab the knob changes the level and a click mutes; in **Memory** a click recalls and a long press opens save and delete (with confirmation).
+On the radio screen a click moves the knob to the bottom tabs (the frequency dims): turn to pick a tab, click to open it, hold to go back; after 3 s idle the knob tunes again. The last used tab is remembered. The **Step**, **BW**, **Vol** and **AGC** tiles can be selected with the knob and edited in place; on the **Volume** tab the knob changes the level, a click mutes and after 2 s idle the knob returns to the tabs; in **Memory** a click recalls and a long press opens save and delete (with confirmation).
 
 On the web page the drawer groups follow the same order. QSO/Transmit, WSPR, Heard me, the stations map and the waterfall palette stay on the page and have a link row in the drawer. Sleep and Load EiBi are only in the radio menu.
 

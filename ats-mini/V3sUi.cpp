@@ -17,7 +17,6 @@
 
 uint8_t v3sTabFocus = V3_TAB_MENU;
 uint8_t v3sTabSel = V3_TAB_MENU;
-bool    v3sTabHinted = false;
 uint8_t v3sVolumeLeft = 0;
 
 static const V3sFont *const fonts[] =
@@ -239,6 +238,8 @@ void v3sFrequency(uint8_t hl)
   bool fm = currentMode == FM, mhz = freqUnitMhz();
   bool selectOn = hl & 0x80;
   hl &= 0x7F;
+  // Dimmed while the knob is on the bottom tabs
+  uint16_t ink = currentCmd == CMD_TABS ? V3C_MUTED : V3C_AMBER;
 
   // Big digits: "7.906" MHz or "7 906" kHz. SSB adds the Hz as small digits
   uint32_t hz = fm ? currentFrequency * 10000UL
@@ -274,10 +275,10 @@ void v3sFrequency(uint8_t hl)
     px[count] = right - (3 - i) * sp;
     pw[count] = sp - 1;
     char c[2] = { tail[i], 0 };
-    v3sText(px[count] + sp / 2, y + h, c, VF_17X, V3C_AMBER, V3_CENTER);
+    v3sText(px[count] + sp / 2, y + h, c, VF_17X, ink, V3_CENTER);
   }
   if(small && !mhz)
-    spr.fillRoundRect(right - 3 * sp - 5, y + h - 4, 4, 4, 1, V3C_AMBER);
+    spr.fillRoundRect(right - 3 * sp - 5, y + h - 4, 4, 4, 1, ink);
 
   // Walk the widest value from the right; cells the shown value does not reach stay blank
   int edge = right - tailW;  // Right edge of the next big digit
@@ -287,7 +288,7 @@ void v3sFrequency(uint8_t hl)
     if(widest[i] == '.')
     {
       int dot = h / 8 + 1;
-      spr.fillRoundRect(edge + 1 - (dotW + 2 + dot) / 2, y + h - dot, dot, dot, 1, V3C_AMBER);
+      spr.fillRoundRect(edge + 1 - (dotW + 2 + dot) / 2, y + h - dot, dot, dot, 1, ink);
       edge -= dotW;
     }
     else if(widest[i] == ' ')
@@ -297,13 +298,13 @@ void v3sFrequency(uint8_t hl)
       while(next >= 0 && !isdigit((unsigned char)text[next])) next--;
       px[count] = edge - w;
       pw[count] = w;
-      if(next >= 0) drawFreqDigit(px[count], y, *set, text[next--], V3C_AMBER);
+      if(next >= 0) drawFreqDigit(px[count], y, *set, text[next--], ink);
       count++;
       edge -= pitch;
     }
   }
 
-  v3sText(278, 91, mhz ? "MHz" : "kHz", VF_15X, V3C_AMBER);
+  v3sText(278, 91, mhz ? "MHz" : "kHz", VF_15X, ink);
 
   // Underline of the selected digit; odd positions (steps of 5) cover two digits
   if(hl < (fm ? 9 : 15))
@@ -354,8 +355,8 @@ void v3sDial(uint32_t freq)
   spr.fillRect(159, 128, 2, 6, V3C_NEEDLE);
 }
 
-// Tab shown as active: the one that leads to the current command, the selected one when idle.
-// Never "Tune" on the FT8 screen, where it means leaving it.
+// Tab shown as active: the one that leads to the current command.
+// None on the FT8 screen, where "Tune" means leaving it.
 static uint8_t activeTab()
 {
   if(v3sTileEditing()) return V3_TAB_TUNE;
@@ -364,7 +365,6 @@ static uint8_t activeTab()
     case CMD_VOLUME: return V3_TAB_VOLUME;
     case CMD_MEMORY: return V3_TAB_MEMORY;
     case CMD_NONE:
-      return v3sTabSel == V3_TAB_TUNE && ft8GetDigitalMode() != FT8_DIG_OFF ? V3_TABS : v3sTabSel;
     case CMD_FREQ:
     case CMD_SEEK:   return ft8GetDigitalMode() == FT8_DIG_OFF ? V3_TAB_TUNE : V3_TABS;
     default:         return V3_TAB_MENU;
@@ -393,7 +393,7 @@ void v3sTabBar()
   {
     // Say what the knob does now
     spr.fillRect(0, 124, 320, 23, V3C_PANEL); // The whole dial strip
-    v3sText(160, 140, focus ? "Turn: choose - Push: open - Hold: back" : "Turn: choose - Push: edit - Hold: back",
+    v3sText(160, 140, focus ? "Turn: tabs - Push: open" : "Turn: tabs - Push: edit",
       VF_115X, V3C_TEXT, V3_CENTER);
   }
 

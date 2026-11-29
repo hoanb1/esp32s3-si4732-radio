@@ -1,1 +1,1 @@
-V3S: on the radio screen a push opens the selected bottom tab and a short press the tab chooser. The last used tab stays selected, also after a restart. The volume closes by itself after 2 s.
+V3S: a click on the radio screen moves the knob to the bottom tabs (frequency dimmed, hint shown): turn to pick, click to open, hold to go back, and after 3 s idle the knob tunes again. The last used tab is remembered, also after a restart. The volume returns to the tabs after 2 s. Holding the Tune tab no longer seeks; Seek stays in the menu.
