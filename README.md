@@ -37,6 +37,15 @@ Check out the [Releases](https://github.com/hoanb1/amberwave/releases) page.
 
 The hardware, software and flashing documentation is available at <https://esp32-si4732.github.io/ats-mini/>
 
+## FT8 world map
+
+The FT8/FT4 screen has a **Map** view (turn the knob, or Display > FT8 view, or the web LCD view buttons): every
+decoded station that sent a Maidenhead grid is plotted for 15 minutes, coloured by SNR and dimmed with age, with
+the great-circle path and distance from your Station grid to the last one heard.
+
+The map bitmap comes from [Natural Earth](https://www.naturalearthdata.com/) 1:110m (public domain). Rebuild it
+with `python3 webui/build_lcdmap.py` (reads `ats-mini/WorldMap.h`, writes `ats-mini/Ft8MapBits.h`).
+
 ## Discuss
 
 * [GitHub Discussions](https://github.com/esp32-si4732/ats-mini/discussions) - the best place for feature requests, observations, sharing, etc.

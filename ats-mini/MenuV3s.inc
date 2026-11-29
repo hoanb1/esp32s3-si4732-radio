@@ -4,7 +4,7 @@
 
 #define V3S_TOAST_MS 1500
 
-static const char * const v3sViewDesc[] = { "Split", "Waterfall", "Log" };
+static const char * const v3sViewDesc[] = { "Split", "Waterfall", "Log", "Map" };
 static const char * const v3sUnitDesc[] = { "Auto", "kHz", "MHz" };  // FREQ_UNIT_*
 
 //
@@ -742,7 +742,7 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
   {
     case CMD_MODE:      strlcpy(v, modeMenuDesc[getModeMenuIdx()], n); break;
     case CMD_BAND:      strlcpy(v, bands[bandIdx].bandName, n); break;
-    case CMD_FT8VIEW:   strlcpy(v, v3sViewDesc[min((int)ft8GetViewMode(), 2)], n); break;
+    case CMD_FT8VIEW:   strlcpy(v, v3sViewDesc[min((int)ft8GetViewMode(), 3)], n); break;
     case CMD_STEP:      strlcpy(v, getCurrentStep()->desc, n); break;
     case CMD_BANDWIDTH: strlcpy(v, getCurrentBandwidth()->desc, n); break;
     case CMD_AGC:       if(!agcIdx) strlcpy(v, "AGC on", n); else snprintf(v, n, "Att %02d", agcNdx); break;

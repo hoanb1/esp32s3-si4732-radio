@@ -1069,7 +1069,7 @@ static void doMenu(int16_t enc)
 
 static void doFt8View(int16_t enc)
 {
-  ft8SetViewMode(wrap_range(ft8GetViewMode(), enc, FT8_VIEW_SPLIT, FT8_VIEW_LOG));
+  ft8SetViewMode(wrap_range(ft8GetViewMode(), enc, FT8_VIEW_SPLIT, FT8_VIEW_MAP));
 }
 
 static void clickMenu(int cmd, bool shortPress)
@@ -1436,7 +1436,7 @@ static void drawSettings(int x, int y, int sx)
 
 static void drawFt8View(int x, int y, int sx)
 {
-  static const char *viewDesc[] = { "Split", "Waterfall", "Log" };
+  static const char *viewDesc[] = { "Split", "Waterfall", "Log", "Map" };
   int idx = ft8GetViewMode();
 
   drawCommon(menu[MENU_FT8VIEW], x, y, sx, true);

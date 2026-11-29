@@ -10,6 +10,8 @@
 #define FT8_VIEW_SPLIT      0
 #define FT8_VIEW_WATERFALL  1
 #define FT8_VIEW_LOG        2
+#define FT8_VIEW_MAP        3
+#define FT8_VIEW_COUNT      4
 
 // Digital Decoder Modes (0=FT8 15s, 1=FT4 7.5s, 2=OFF for FM/AM/SSB Voice)
 #define FT8_DIG_FT8         0
