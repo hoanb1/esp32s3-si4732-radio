@@ -5,7 +5,7 @@
 ![](_static/screenshot-main.png)
 
 * **RSSI meter** (top left corner), also serves as a mono/stereo indicator in FM mode (one/two rows).
-* **Settings save icon** (right after the RSSI meter). The settings are saved to non-volatile memory after 10 seconds of inactivity.
+* **Settings save icon** (right after the RSSI meter). The settings are saved to non-volatile memory after 10 seconds of inactivity. The V3S saves them silently, without an icon.
 * **Wi-Fi icon** (top right area near the battery). Different colors indicate the connection status.
 * **Battery status** (top right corner). It doesn't show the voltage when charged, see [#36](https://github.com/esp32-si4732/ats-mini/issues/36#issuecomment-2778356143). The only indication that the battery is charging is the hardware LED on the bottom of the receiver, which turns ON during charging.
 * **Band name and modulation** (VHF & FM, top center). See the [Bands table](#bands-table) for more details.
@@ -103,7 +103,7 @@ The LCD **Menu** starts with **Band** and **Mode**, then five groups (two levels
 | Network and Time | Wi-Fi, UTC Offset, Load EiBi |
 | System | Calibration, FM (Region, RDS), About |
 
-Holding the encoder goes back one level without saving. Every list starts with a **Back** row, and lists below the tab bar end with **Exit**, which returns to the radio screen. Editors preview while you turn, push saves and hold cancels. **Sleep** (display off now) is in **System**. A click on the About page does nothing. There is no Zoom Menu on the V3S.
+Holding the encoder goes back one level without saving. Every list starts with a **Back** row, and lists below the tab bar end with **Exit**, which returns to the radio screen. Editors preview while you turn, push confirms and hold cancels. **Sleep** (display off now) is in **System**. A click on the About page does nothing. There is no Zoom Menu on the V3S.
 
 On the radio screen the knob rests on the bottom tabs: turn to pick a tab, click to open it. Open **Tune** to change the frequency (click, or press and rotate, to select the digit; hold goes back to the tabs, and so does 2 s idle, keeping the frequency). For a few seconds after the knob is used a hint covers the dial and the frequency dims; after 3 s idle the focus returns to the last used tab, which is remembered. The tab bar has its own **Back** position before **Tune**. In unlocked sleep a turn does not tune. The **Step**, **BW**, **Vol** and **AGC** tiles can be selected with the knob and edited in place; on the **Volume** tab the knob changes the level, a click mutes and after 2 s idle the knob returns to the tabs; in **Memory** a click recalls, and **Back**, **Exit** or a hold leave; to save, rename or delete, click the category row above the list, switch **Edit entries** on, and a click on a row opens its actions (an empty row always does). Deleting asks for confirmation.
 
