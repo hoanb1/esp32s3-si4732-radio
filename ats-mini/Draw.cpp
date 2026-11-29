@@ -709,7 +709,8 @@ static void drawScreenContent(const char *statusLine1, const char *statusLine2)
   }
 
   // FT8/FT4 always get the decoder screen; listening modes use the chosen radio layout
-  if(ft8GetDigitalMode() != FT8_DIG_OFF)
+  // Tuning with a CW/RTTY decoder on shows the radio screen, with its digit cursor
+  if(ft8GetDigitalMode() != FT8_DIG_OFF && !(ft8IsTextDig(ft8GetDigitalMode()) && currentCmd == CMD_FREQ))
     drawLayoutFT8(statusLine1, statusLine2);
 #if !defined(BOARD_V3S)
   else if(uiLayoutIdx == UI_SMETER)

@@ -235,6 +235,9 @@ static void defaultPreset(int idx, Preset *p)
   // The CW rows are USB with the narrowest filter, as the CW mode sets it
   if(f.mode == USB && (f.category == PRESET_BEACON || strstr(f.name, " CW "))) p->bwIdx = 0;
   presetCopyName(p->name, sizeof(p->name), f.name);
+#if defined(BOARD_V3S)
+  if(strstr(f.name, " RTTY ")) p->dig = FT8_DIG_RTTY;   // The text decoder starts with it
+#endif
 }
 
 void builtinPreset(int idx, Preset *p)
@@ -338,6 +341,9 @@ uint32_t presetOverridesHash(uint32_t h)
 void presetFormatName(char *buf, size_t len, uint32_t freqHz, uint8_t mode, uint8_t band, uint8_t dig)
 {
   const char *modeName = dig == FT8_DIG_FT8 ? "FT8" : dig == FT8_DIG_FT4 ? "FT4" : dig == FT8_DIG_SSTV ? "SSTV" :
+#if defined(BOARD_V3S)
+                         dig == FT8_DIG_CW ? "CW" : dig == FT8_DIG_RTTY ? "RTTY" :
+#endif
                          mode < getTotalModes() ? bandModeDesc[mode] : "?";
 
   if(mode == FM)

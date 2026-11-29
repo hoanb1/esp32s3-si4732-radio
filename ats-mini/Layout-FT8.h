@@ -18,6 +18,11 @@
 #define FT8_DIG_FT4         1
 #define FT8_DIG_OFF         2
 #define FT8_DIG_SSTV        3   // SSTV receive, V3S only
+#define FT8_DIG_CW          4   // CW text decoder, V3S only
+#define FT8_DIG_RTTY        5   // RTTY text decoder, V3S only
+
+// The CW and RTTY decoders: no fixed dial, they stay on while tuning
+#define ft8IsTextDig(d) ((d) == FT8_DIG_CW || (d) == FT8_DIG_RTTY)
 
 struct FT8MessageEntry {
   char timeStr[12];
@@ -65,6 +70,7 @@ uint8_t ft8GetDigitalMode();
 const char* ft8GetDisplayModeDesc();
 void ft8CheckFrequencyDigitalMode(uint16_t freqKhz, uint8_t mode);
 void ft8TuneBandDigitalFreq(int bId, uint8_t digMode);
+void ft8StartTextMode(uint8_t digMode);   // CW/RTTY text decoder where the radio is tuned (USB)
 
 // Speaker mute control (mutes speaker without killing SI4732 baseband output to GPIO34 if in FT8 mode)
 void ft8ToggleSpeakerMute();
