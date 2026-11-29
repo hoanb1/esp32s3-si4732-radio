@@ -1,4 +1,5 @@
 #include "Common.h"
+#include "Utils.h"
 #include "Ota.h"
 
 #if defined(BOARD_V3S)
@@ -126,7 +127,7 @@ void otaRegisterRoutes(AsyncWebServer &server, const String &user, const String 
     char json[200];
     snprintf(json, sizeof(json),
              "{\"version\":\"%d.%02d\",\"built\":\"%s\",\"slot\":\"%s\",\"max\":%u,\"pending\":%s}",
-             VER_APP / 100, VER_APP % 100, __DATE__, esp_ota_get_running_partition()->label,
+             VER_APP / 100, VER_APP % 100, getBuildInfo(), esp_ota_get_running_partition()->label,
              target ? (unsigned)target->size : 0u, otaPending() ? "true" : "false");
     request->send(200, "application/json", json);
   });

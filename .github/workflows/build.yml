@@ -79,6 +79,7 @@ jobs:
         id: slug
         run: |
           echo "slug=$(git describe --tags --match 'v?.??' --always --dirty || echo v0.00)" >> "$GITHUB_OUTPUT"
+          echo "hash=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Compile firmware
         uses: arduino/compile-sketches@v1
@@ -87,7 +88,10 @@ jobs:
           sketch-paths: |
             - ats-mini
           fqbn: ${{ matrix.board.fqbn }}
-          cli-compile-flags: ${{ matrix.board.cli-compile-flags }}
+          cli-compile-flags: |
+            ${{ matrix.board.cli-compile-flags }}
+            - --build-property
+            - compiler.cpp.extra_flags=-DGIT_HASH=${{ steps.slug.outputs.hash }}
           # Disabled to prevent building artifact for a previous commit
           enable-deltas-report: false
           enable-warnings-report: true

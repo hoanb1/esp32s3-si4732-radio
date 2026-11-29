@@ -738,7 +738,7 @@ static void doScrollDir(int16_t enc)
 uint8_t doAbout(int16_t enc)
 {
   static uint8_t aboutScreen = 0;
-  aboutScreen = clamp_range(aboutScreen, enc, 0, 2);
+  aboutScreen = clamp_range(aboutScreen, enc, 0, 5);
   return aboutScreen;
 }
 

@@ -1,4 +1,5 @@
 #include "Common.h"
+#include "About.h"
 #include "Storage.h"
 #include "Themes.h"
 #include "Utils.h"
@@ -1949,6 +1950,8 @@ static void webInit()
     request->send(200, "application/json", "{\"ok\":true}");
   });
 
+  aboutRegisterWeb(server);
+
 #ifdef BOARD_V3S
   otaRegisterRoutes(server, loginUsername, loginPassword);
 #endif
@@ -2085,7 +2088,9 @@ static const String webPage(const String &body)
   "<TITLE>ATS-Mini Config</TITLE>"
   "<STYLE>" + webStyleSheet() + "</STYLE>"
 "</HEAD>"
-"<BODY STYLE='font-family: sans-serif;'>" + body + "</BODY>"
+"<BODY STYLE='font-family: sans-serif;'>" + body +
+  "<P ALIGN='CENTER'><A HREF='" FORK_URL "' TARGET='_blank' REL='noopener'>&lt;/&gt; Source</A></P>"
+"</BODY>"
 "</HTML>"
 ;
 }

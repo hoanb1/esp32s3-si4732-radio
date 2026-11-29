@@ -14,6 +14,7 @@ void unloadSSB();
 
 // Get firmware version
 const char *getVersion(bool shorter = false);
+const char *getBuildInfo();   // git hash (if the build passes -DGIT_HASH) and build date
 
 // Hardware info
 const char *getMACAddress();

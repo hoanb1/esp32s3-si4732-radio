@@ -6,6 +6,8 @@ The user manual is [here](https://github.com/hoanb1/esp32s3-si4732-radio/blob/ma
 
 ## 2.34 (2026-11-29)
 
+Source: <https://github.com/hoanb1/esp32s3-si4732-radio>
+
 
 ### Added
 
@@ -18,6 +20,7 @@ The user manual is [here](https://github.com/hoanb1/esp32s3-si4732-radio/blob/ma
 - Per-digit tuning on the web page: arrows, mouse wheel or arrow keys step each digit of the frequency. It replaces the row of kHz and MHz step buttons; only the SSB fine-tune buttons remain.
 - Firmware update over Wi-Fi on the V3S: the **Firmware** card of the web page, with a progress bar and automatic roll back to the previous version if the new one does not stay up. **The first V3S install of this version must be done over USB with `ats-mini.ino.merged.bin`** (new partition table; this resets the settings); later updates can go over Wi-Fi ([instructions](https://github.com/hoanb1/esp32s3-si4732-radio/blob/main/docs/source/flash.md#updating-over-wi-fi-v3s)). The classic build has no updates over Wi-Fi.
 - Run-time statistics at `/api/perf`.
+- A refreshed **About** screen (board and radio chip, build, station, IP, features, credits) and an **About** card on the web page, fed by `/api/about`; a source code link on every web page and a QR code of it on the device. Makefile and CI builds show the git commit next to the build date.
 - New LCD screens (radio and FT8/FT4) on the V3S, and a compact receive-first web page in the same theme that fits a 390 px phone screen.
 
 

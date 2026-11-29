@@ -28,6 +28,15 @@ ifdef HALF_STEP
         DEFINES += -DHALF_STEP
 endif
 
+# Build identifier for the About screen and web page ("+" marks uncommitted changes)
+GIT_HASH := $(shell git rev-parse --short=7 HEAD 2>/dev/null)
+ifneq ($(GIT_HASH),)
+ifneq ($(shell git status --porcelain --untracked-files=no 2>/dev/null),)
+GIT_HASH := $(GIT_HASH)+
+endif
+DEFINES += -DGIT_HASH=$(GIT_HASH)
+endif
+
 OPTIONS = \
 	--build-property "compiler.cpp.extra_flags=$(DEFINES)" \
 	--warnings all \

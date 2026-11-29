@@ -47,6 +47,20 @@ const char *getVersion(bool shorter)
 }
 
 //
+// Get the build identifier. The Makefile and CI pass -DGIT_HASH=<short hash>
+//
+const char *getBuildInfo()
+{
+#ifdef GIT_HASH
+#define BUILD_STR_(x) #x
+#define BUILD_STR(x) BUILD_STR_(x)
+  return BUILD_STR(GIT_HASH) " " __DATE__;
+#else
+  return __DATE__;
+#endif
+}
+
+//
 // Get MAC address
 //
 const char *getMACAddress()

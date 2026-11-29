@@ -86,7 +86,7 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 * **Wi-Fi** - Wi-Fi mode: Off (default), Access Point, Access Point + Connect, Connect, Sync Only. More details on that below.
 * **Station** - Callsign, grid locator and antenna text, entered with the encoder: rotate to pick a character, press to advance (`~` ends the text), long press to save. A second long press on an invalid entry discards it. The same values are on the web page.
 * **PSK Report** - Send FT8/FT4 decodes to [PSK Reporter](https://pskreporter.info) about every 5 minutes (off by default). Needs Wi-Fi, a callsign and a grid locator. Your callsign, locator and antenna text become public.
-* **About** - Informational screens (Help, Authors, System).
+* **About** - Informational screens; turn the knob to page through Info (board, radio chip, build, callsign/grid, IP), Source (QR code of the repository), Features, Credits, Help and System. The web page shows the same information in its **About** card.
 
 ## Wi-Fi
 

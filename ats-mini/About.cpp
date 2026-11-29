@@ -4,10 +4,91 @@
 #include "Utils.h"
 #include "Menu.h"
 #include "Draw.h"
+#include "Ft8Tx.h"
+#include "About.h"
 #include <LittleFS.h>
 #include <nvs.h>
 #include <nvs_flash.h>
 #include <qrcode.h>
+#include <WiFi.h>
+#include <ESPAsyncWebServer.h>
+
+#ifdef BOARD_V3S
+#define BOARD_NAME "V3S ESP32-S3"
+#else
+#define BOARD_NAME "Classic ESP32"
+#endif
+#define RADIO_CHIP "Si4732"
+
+static const char *const features[] =
+{
+  "RX AM / FM / SSB / CW",
+  "FT8 / FT4 decode",
+  "PSK Reporter upload",
+  "Auto Cal (PPM)",
+#if HAS_TX
+  "FT8 / WSPR transmit (Si5351)",
+#endif
+#ifdef BOARD_V3S
+  "Update over Wi-Fi (OTA)",
+#endif
+};
+
+// 14x14 row icons
+enum AboutIcon { ICON_CHIP, ICON_CLOCK, ICON_PIN, ICON_WIFI, ICON_CHECK, ICON_LINK, ICON_USER };
+
+static void drawIcon(AboutIcon icon, int x, int y)
+{
+  uint16_t c = TH.text_muted;
+  switch(icon)
+  {
+    case ICON_CHIP:
+      spr.drawRect(x + 3, y + 3, 9, 9, c);
+      spr.fillRect(x + 6, y + 6, 3, 3, c);
+      for(int i = 5 ; i <= 9 ; i += 4)
+      {
+        spr.drawFastVLine(x + i, y, 3, c);
+        spr.drawFastVLine(x + i, y + 12, 3, c);
+        spr.drawFastHLine(x, y + i, 3, c);
+        spr.drawFastHLine(x + 12, y + i, 3, c);
+      }
+      break;
+    case ICON_CLOCK:
+      spr.drawCircle(x + 7, y + 7, 7, c);
+      spr.drawFastVLine(x + 7, y + 3, 5, c);
+      spr.drawFastHLine(x + 7, y + 7, 4, c);
+      break;
+    case ICON_PIN:
+      spr.fillCircle(x + 7, y + 5, 5, c);
+      spr.fillTriangle(x + 3, y + 8, x + 11, y + 8, x + 7, y + 14, c);
+      spr.fillCircle(x + 7, y + 5, 2, TH.bg);
+      break;
+    case ICON_WIFI:
+      for(int i = 0 ; i < 4 ; i++)
+        spr.fillRect(x + i * 4, y + 10 - i * 3, 3, 4 + i * 3, c);
+      break;
+    case ICON_CHECK:
+      spr.drawLine(x + 2, y + 7, x + 6, y + 11, c);
+      spr.drawLine(x + 2, y + 8, x + 6, y + 12, c);
+      spr.drawLine(x + 6, y + 11, x + 13, y + 3, c);
+      spr.drawLine(x + 6, y + 12, x + 13, y + 4, c);
+      break;
+    case ICON_LINK:
+      spr.drawRoundRect(x, y + 4, 9, 7, 3, c);
+      spr.drawRoundRect(x + 6, y + 4, 9, 7, 3, c);
+      break;
+    case ICON_USER:
+      spr.fillCircle(x + 7, y + 4, 3, c);
+      spr.fillRoundRect(x + 2, y + 9, 11, 6, 3, c);
+      break;
+  }
+}
+
+static void drawRow(int y, AboutIcon icon, const char *text)
+{
+  drawIcon(icon, 2, y);
+  spr.drawString(text, 24, y, 2);
+}
 
 static void displayQRCode(esp_qrcode_handle_t qrcode)
 {
@@ -27,9 +108,11 @@ static void drawAboutCommon(uint8_t arrow)
 
   spr.setTextDatum(TL_DATUM);
   spr.setTextColor(TH.text_muted);
-  spr.drawString(RECEIVER_DESC, 0, 0, 4);
+  char title[32];
+  snprintf(title, sizeof(title), RECEIVER_NAME " v%d.%02d", VER_APP / 100, VER_APP % 100);
+  spr.drawString(title, 0, 0, 4);
   spr.setTextColor(TH.text);
-  spr.drawString(getVersion(), 2, 25, 2);
+  spr.drawString(RECEIVER_DESC, 2, 25, 2);
 }
 
 //
@@ -125,16 +208,72 @@ static void drawAboutSystem(uint8_t arrow)
 }
 
 //
-// Show AUTHORS screen
+// Show INFO screen
 //
-static void drawAboutAuthors(uint8_t arrow)
+static void drawAboutInfo(uint8_t arrow)
 {
   drawAboutCommon(arrow);
-  spr.drawString(FIRMWARE_URL, 2, 25 + 16, 2);
-  spr.drawString(AUTHORS_LINE1, 2, 70, 2);
-  spr.drawString(AUTHORS_LINE2, 2, 70 + 16, 2);
-  spr.drawString(AUTHORS_LINE3, 2, 70 + 16 * 2, 2);
-  spr.drawString(AUTHORS_LINE4, 2, 70 + 16 * 3, 2);
+
+  char text[48];
+  drawRow(54, ICON_CHIP, BOARD_NAME ", " RADIO_CHIP);
+
+  snprintf(text, sizeof(text), "Build %s", getBuildInfo());
+  drawRow(76, ICON_CLOCK, text);
+
+  const char *call = ft8TxCallsign();
+  const char *grid = ft8TxGrid();
+  if(*call || *grid)
+    snprintf(text, sizeof(text), "%s  %s", call, grid);
+  else
+    snprintf(text, sizeof(text), "Station not set");
+  drawRow(98, ICON_PIN, text);
+
+  const char *ip = getWiFiIPAddress();
+  drawRow(120, ICON_WIFI, *ip ? ip : "No network");
+
+  drawRow(142, ICON_LINK, FORK_URL + 8); // without "https://" to fit
+}
+
+//
+// Show SOURCE CODE screen
+//
+static void drawAboutSource(uint8_t arrow)
+{
+  drawAboutCommon(arrow);
+  esp_qrcode_config_t qrcode_config = ESP_QRCODE_CONFIG_DEFAULT();
+  qrcode_config.display_func = displayQRCode;
+  esp_qrcode_generate(&qrcode_config, FORK_URL);
+  drawIcon(ICON_LINK, 130, 60);
+  spr.drawString("Source code", 152, 60, 2);
+  spr.drawString("github.com/hoanb1/", 130, 90, 2);
+  spr.drawString("esp32s3-si4732-radio", 130, 106, 2);
+  spr.drawString("Scan to open", 130, 138, 2);
+}
+
+//
+// Show FEATURES screen
+//
+static void drawAboutFeatures(uint8_t arrow)
+{
+  drawAboutCommon(arrow);
+  for(int i = 0 ; i < (int)ITEM_COUNT(features) ; i++)
+    drawRow(48 + i * 19, ICON_CHECK, features[i]);
+}
+
+//
+// Show CREDITS screen
+//
+static void drawAboutCredits(uint8_t arrow)
+{
+  drawAboutCommon(arrow);
+  // URLs without "https://" to fit the screen
+  drawRow(46, ICON_LINK, "This fork: hoanb1 on GitHub");
+  drawRow(64, ICON_LINK, "github.com/esp32-si4732/ats-mini");
+  drawRow(82, ICON_LINK, "FT8: ft8_lib by Karlis Goba");
+  drawRow(102, ICON_USER, AUTHORS_LINE1);
+  spr.drawString(AUTHORS_LINE2, 24, 118, 2);
+  spr.drawString(AUTHORS_LINE3, 24, 134, 2);
+  spr.drawString(AUTHORS_LINE4, 24, 150, 2);
 }
 
 //
@@ -144,9 +283,41 @@ void drawAbout()
 {
   switch(doAbout(0))
   {
-    case 0: drawAboutHelp(1); break;
-    case 1: drawAboutAuthors(3); break;
-    case 2: drawAboutSystem(2); break;
+    case 0: drawAboutInfo(1); break;
+    case 1: drawAboutSource(3); break;
+    case 2: drawAboutFeatures(3); break;
+    case 3: drawAboutCredits(3); break;
+    case 4: drawAboutHelp(3); break;
+    case 5: drawAboutSystem(2); break;
     default: break;
   }
+}
+
+//
+// GET /api/about for the web page
+//
+void aboutRegisterWeb(AsyncWebServer &server)
+{
+  server.on("/api/about", HTTP_GET, [] (AsyncWebServerRequest *request) {
+    String ip = (WiFi.status() == WL_CONNECTED ? WiFi.localIP() : WiFi.softAPIP()).toString();
+    char json[512];
+    // Call and grid are validated on save: no characters that need JSON escapes
+    int len = snprintf(json, sizeof(json),
+      "{\"name\":\"" RECEIVER_NAME "\",\"version\":\"%d.%02d\",\"build\":\"%s\","
+      "\"board\":\"" BOARD_NAME "\",\"chip\":\"" RADIO_CHIP "\","
+      "\"call\":\"%s\",\"grid\":\"%s\",\"ip\":\"%s\",\"features\":[",
+      VER_APP / 100, VER_APP % 100, getBuildInfo(), ft8TxCallsign(), ft8TxGrid(), ip.c_str());
+    String out;
+    out.reserve(len + 200);
+    out = json;
+    for(int i = 0 ; i < (int)ITEM_COUNT(features) ; i++)
+    {
+      if(i) out += ',';
+      out += '"';
+      out += features[i];
+      out += '"';
+    }
+    out += "]}";
+    request->send(200, "application/json", out);
+  });
 }
