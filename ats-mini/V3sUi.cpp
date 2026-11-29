@@ -367,8 +367,9 @@ static uint8_t activeTab()
   {
     case CMD_VOLUME: return V3_TAB_VOLUME;
     case CMD_MEMORY: return V3_TAB_MEMORY;
+    case CMD_FREQ:   // The CW/RTTY decoders stay on while tuning
+      return ft8GetDigitalMode() == FT8_DIG_OFF || ft8IsTextDig(ft8GetDigitalMode()) ? V3_TAB_TUNE : V3_TABS;
     case CMD_NONE:
-    case CMD_FREQ:
     case CMD_SEEK:   return ft8GetDigitalMode() == FT8_DIG_OFF ? V3_TAB_TUNE : V3_TABS;
     default:         return V3_TAB_MENU;
   }

@@ -23,6 +23,7 @@
 #include "StationEdit.h"
 #include "Layout-FT8.h"
 #include "SstvRx.h"
+#include "DecodeRx.h"
 #include "esp_bt.h"
 #include "AutoCal.h"
 #include "V3sUi.h"
@@ -994,6 +995,13 @@ void loop()
           if(ft8GetDigitalMode() == FT8_DIG_SSTV)
           {
             sstvBrowse(encCount > 0 ? 1 : -1);
+            needRedraw = true;
+            break;
+          }
+          // CW/RTTY: the knob scrolls the decoded text, turning left goes back
+          if(ft8IsTextDig(ft8GetDigitalMode()))
+          {
+            textRxScroll(encCount > 0 ? -1 : 1);
             needRedraw = true;
             break;
           }

@@ -11,6 +11,7 @@
 #include "Layout-FT8.h"
 #include "DigitalFreqs.h"
 #include "SstvRx.h"
+#include "DecodeRx.h"
 #include "Json.h"
 #include "Ft8Tx.h"
 #include "Si5351Ctl.h"
@@ -161,6 +162,7 @@ static const struct { const char *path; const char *action; } REMOTE_ALLOWED[] =
   { "/api/audio.wav", NULL },
   { "/api/sstv", NULL },
   { "/api/sstv/image", NULL },
+  { "/api/decoder", NULL },
   { "/api/scan", NULL },
   { REMOTE_CONTROL, "tune" },
   { REMOTE_CONTROL, "freq" },
@@ -1147,7 +1149,7 @@ static void runControlAction(const ControlRequest &cr)
       String v = getParamStr("val");
       int dm = v.length() == 1 && isDigit(v[0]) ? v[0] - '0' : -1;   // toInt() would read "" as FT8
 #ifdef BOARD_V3S
-      const int maxMode = FT8_DIG_SSTV;
+      const int maxMode = FT8_DIG_RTTY;
 #else
       const int maxMode = FT8_DIG_OFF;
 #endif
@@ -1507,7 +1509,11 @@ class PresetList
         "\"dig\":\"%s\",\"step\":%d,\"bw\":%d,\"cat\":\"%s\",\"builtin\":%s,\"slot\":%d,"
         "\"id\":%u,\"edited\":%s,\"deleted\":%s,\"note\":\"%s\"}",
         first ? "" : ",", name, freq, memListUnit(p.freqHz, b), (unsigned long)p.freqHz, b, bands[b].bandName, m, bandModeDesc[m],
-        p.dig == FT8_DIG_FT8 ? "FT8" : p.dig == FT8_DIG_FT4 ? "FT4" : "", p.stepIdx, p.bwIdx,
+        p.dig == FT8_DIG_FT8 ? "FT8" : p.dig == FT8_DIG_FT4 ? "FT4" :
+#if defined(BOARD_V3S)
+        p.dig == FT8_DIG_RTTY ? "RTTY" :
+#endif
+        "", p.stepIdx, p.bwIdx,
         presetCategoryName[p.category], slot < 0 ? "true" : "false", slot,
         slot < 0 ? p.id : 0, p.flags & PRESET_EDITED ? "true" : "false",
         p.flags & PRESET_DELETED ? "true" : "false", p.note ? p.note : "");
@@ -2199,6 +2205,7 @@ static void webInit()
   optionsRegisterWeb(server);
 #ifdef BOARD_V3S
   sstvRegisterWeb(server);
+  textRxRegisterWeb(server);
 #endif
 
   server.on("/api/timesync", HTTP_GET, [] (AsyncWebServerRequest *request) {

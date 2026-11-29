@@ -48,9 +48,11 @@ body:not(.notx) .rxonly{display:none}
 main{max-width:1280px;margin:0 auto;padding:var(--s2);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);align-items:start}
 .colL,.colR{display:contents}
 main>*,.colL>*,.colR>*{min-width:0;scroll-margin-top:110px}
-#secRx{order:1}#waRow{order:2}#secAud{order:3}#secMem{order:4}#secWf{order:5}#secFt8{order:6}#secSstv{order:6}#mapCard{order:10}#foot{order:11}
+#secRx{order:1}#waRow{order:2}#secAud{order:3}#secMem{order:4}#secWf{order:5}#secFt8{order:6}#secSstv{order:6}#secTxt{order:6}#mapCard{order:10}#foot{order:11}
 body:not(.dig):not(.showft) #secFt8{display:none}
 body:not(.sstv):not(.showsstv) #secSstv{display:none}
+body:not(.txt):not(.showtxt) #secTxt{display:none}
+#txtOut{min-height:9em;max-height:18em;overflow:auto;white-space:pre-wrap;word-break:break-word;padding:var(--s2);background:var(--inset);border:1px solid var(--border);border-radius:10px}
 #sstvCanvas{width:100%;max-width:640px;height:auto;margin:0 auto;background:var(--inset);border:1px solid var(--border);border-radius:10px;image-rendering:pixelated}
 .sstvbar{height:6px;border-radius:999px;background:var(--inset);overflow:hidden}.sstvbar i{display:block;height:100%;width:0;background:var(--accent)}
 .sstvinfo{display:flex;flex-wrap:wrap;justify-content:center;gap:var(--s1)}
@@ -409,6 +411,8 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <button id="mBtnFT8" onclick="selectRadioMode('FT8')">FT8</button>
       <button id="mBtnFT4" onclick="selectRadioMode('FT4')">FT4</button>
       <button id="mBtnSSTV" class="hidden" onclick="selectRadioMode('SSTV')">SSTV</button>
+      <button id="mBtnCWD" class="hidden" onclick="selectRadioMode('CWD')">CW text</button>
+      <button id="mBtnRTTY" class="hidden" onclick="selectRadioMode('RTTY')">RTTY</button>
     </div>
     <div class="steps mono hidden" id="fineRow">
       <button onclick="tuneHz(-100)" title="Fine tune">-100 Hz</button><button onclick="tuneHz(-10)">-10 Hz</button>
@@ -465,6 +469,17 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     <div class="ch"><h2><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg>Received images</h2></div>
     <div id="sstvList"></div>
     <span class="note" id="sstvEmpty">No image yet. The radio keeps the last 4 until restart.</span>
+  </div>
+</div>
+<div id="secTxt" class="col">
+  <div class="card">
+    <div class="row sp"><span class="row"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><b class="mono" id="txtTitle">CW / RTTY</b> <span class="badge" id="txtBadge">Off</span></span>
+      <span class="row"><button class="s" onclick="selectRadioMode('CWD')">CW</button><button class="s" onclick="selectRadioMode('RTTY')">RTTY</button></span></div>
+    <div class="sstvinfo mono"><span class="chip" id="txtA">--</span><span class="chip" id="txtB">--</span><span class="chip" title="Decoder time per audio time">CPU <b id="txtLoad">--</b></span></div>
+    <div id="txtOut" class="mono" aria-live="polite"></div>
+    <div class="row sp"><button class="s hidden" id="txtRev" onclick="txtReverse()"><svg class="ic" aria-hidden="true"><use href="#i-reset"/></svg><span id="txtRevLbl">Normal</span></button>
+      <span class="row"><button class="s" onclick="txtCopy()"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy</button><button class="s" onclick="txtClear()"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>Clear</button></span></div>
+    <span class="note">Receive only, USB audio. CW: 400–1000 Hz tone. RTTY: 45.45 baud, 170 Hz shift.</span>
   </div>
 </div>
 <div id="secFt8" class="col">
@@ -677,6 +692,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
 <button class="vr txonly" onclick="pageGo('heardCard')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Heard me</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
 <button class="vr" onclick="pageGo('secFt8')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Decoded list</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
 <button class="vr hidden" id="sstvRow" onclick="pageGo('secSstv')"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span>SSTV images</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
+<button class="vr hidden" id="txtRow" onclick="pageGo('secTxt')"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>CW / RTTY text</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
  </details>
  <details class="card grp" id="gDisp">
   <summary><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><h2>Display</h2><b class="gv" id="sumTheme">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
@@ -813,7 +829,7 @@ const BW_OPTIONS = {
   AM:  ['1.0k', '1.8k', '2.0k', '2.5k', '3.0k', '4.0k', '6.0k'],
   SSB: ['0.5k', '1.0k', '1.2k', '2.2k', '3.0k', '4.0k']
 };
-const MODE_CMD = { FT8: ['dig_mode', 0], FT4: ['dig_mode', 1], SSTV: ['dig_mode', 3], FM: ['mode', 0], LSB: ['mode', 1], USB: ['mode', 2], AM: ['mode', 3], CW: ['mode', 4] };
+const MODE_CMD = { FT8: ['dig_mode', 0], FT4: ['dig_mode', 1], SSTV: ['dig_mode', 3], CWD: ['dig_mode', 4], RTTY: ['dig_mode', 5], FM: ['mode', 0], LSB: ['mode', 1], USB: ['mode', 2], AM: ['mode', 3], CW: ['mode', 4] };
 // v2.35 navigation: tabs and shortcut rows scroll to the existing controls
 function goTo(id) { $(id).scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 // Bottom tabs: Tune, Volume (inline on the page), Memory (a sheet), Menu (the drawer)
@@ -829,7 +845,7 @@ function goTab() {
   closeSheet();
   closeDrawer();
   setTabs('tab_tune');
-  document.body.classList.remove('showft', 'showsstv');
+  document.body.classList.remove('showft', 'showsstv', 'showtxt');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 // The Memory sheet borrows its card from the page and puts it back on close
@@ -860,6 +876,7 @@ $('sheetBody').addEventListener('click', e => { if (e.target.closest('tr.bm')) c
 function pageGo(id) {
   closeDrawer();
   if (id === 'secSstv') { document.body.classList.add('showsstv'); sstvAt = 0; kick(0); }
+  else if (id === 'secTxt') { document.body.classList.add('showtxt'); txtAt = 0; kick(0); }
   else if (id !== 'mapCard' && id !== 'wfCard') document.body.classList.add('showft');
   $(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
@@ -1385,12 +1402,14 @@ function applyStatus(d) {
   curStatus = d;
   // the decoder takes over the radio speaker: say so when the user's own action switched it on
   if (!firstStatus && !wasDecoding && d.dig_mode !== undefined && d.dig_mode !== 2 && Date.now() - userTuneAt < 10000)
-    toast('info', `${d.dig_mode === 1 ? 'FT4' : d.dig_mode === 3 ? 'SSTV' : 'FT8'} decoder on${d.mute ? ', radio speaker off' : ''}`, 8000, ['Turn off', () => sendCtrl('dig_mode', { val: 2 })]);
+    toast('info', `${d.dig_mode === 1 ? 'FT4' : d.dig_mode === 3 ? 'SSTV' : d.dig_mode === 4 ? 'CW text' : d.dig_mode === 5 ? 'RTTY' : 'FT8'} decoder on${d.mute ? ', radio speaker off' : ''}`, 8000, ['Turn off', () => sendCtrl('dig_mode', { val: 2 })]);
   const mode = d.mode || 'FM';
   const isFt4 = mode === 'FT4', dig = mode === 'FT8' || isFt4, isSstv = mode === 'SSTV';
   const wsprView = mode === 'USB' && parseFloat(d.freq_khz) >= 14095 && parseFloat(d.freq_khz) <= 14097;   // WSPR 20 m: keep the transmit section
   document.body.classList.toggle('dig', dig || wsprView);
   document.body.classList.toggle('sstv', isSstv);
+  const isText = d.dig_mode === 4 || d.dig_mode === 5;
+  document.body.classList.toggle('txt', isText);
   // firmware capability: a receive-only build reports tx:false and every .txonly element stays hidden
   if (hasTx !== (d.tx !== false)) { hasTx = d.tx !== false; document.body.classList.toggle('notx', !hasTx); renderTrafficTable(); }
   const adcPin = d.adc_pin >= 0 && d.adc_pin !== undefined ? d.adc_pin : 34;
@@ -1413,12 +1432,12 @@ function applyStatus(d) {
   if (dial !== scanTuned) { scanTuned = dial; drawScanCanvas(); }
   const bs = $('dialBandSelect');
   if (bs !== document.activeElement && bs.value !== String(d.band_id)) bs.value = d.band_id;
-  const activeMode = (dig || isSstv || mode === 'CW') ? mode : ['FM', 'LSB', 'USB', 'AM'][d.mode_id];
+  const activeMode = d.dig_mode === 4 ? 'CWD' : (dig || isSstv || mode === 'CW' || mode === 'RTTY') ? mode : ['FM', 'LSB', 'USB', 'AM'][d.mode_id];
   for (const m in MODE_CMD) { const b = $('mBtn' + m); if (b) b.classList.toggle('on', m === activeMode); }
-  T('modeBadge', activeMode);
+  T('modeBadge', activeMode === 'CWD' ? 'CW text' : activeMode);
 
   const ftHint = !dig && d.station === 'FT8';
-  T('stationDisplay', ftHint ? 'FT8 frequency · decoder off, tap to start' : d.station || (mode === 'FT8' ? 'FT8 15 s' : isFt4 ? 'FT4 7.5 s' : isSstv ? 'SSTV image' : '---'));
+  T('stationDisplay', ftHint ? 'FT8 frequency · decoder off, tap to start' : d.station || (mode === 'FT8' ? 'FT8 15 s' : isFt4 ? 'FT4 7.5 s' : isSstv ? 'SSTV image' : isText ? (d.dig_mode === 4 ? 'CW decoder' : 'RTTY 45.45 / 170 Hz') : '---'));
   C('stationDisplay', ftHint ? 'tap' : '');
   $('stationDisplay').onclick = ftHint ? () => selectRadioMode('FT8') : null;
   T('rdsTextDisplay', d.rds_text ? '— ' + d.rds_text : '');
@@ -1459,7 +1478,7 @@ function applyStatus(d) {
   if (d.is_ap !== undefined) T('sumWifi', d.is_ap ? 'Hotspot' : 'Connected');
   if (d.ip) T('hdrIp', d.ip);
 
-  T('volLbl', dig || isSstv ? 'Decoder level (GPIO' + adcPin + ')' : 'Volume');
+  T('volLbl', dig || isSstv || isText ? 'Decoder level (GPIO' + adcPin + ')' : 'Volume');
   T('volNote', dig && d.web_audio && d.wa_pause !== false ? 'decoding paused (web audio) ·' : !dig && d.web_audio && d.mute ? 'web audio uses its own level ·' : '');
   if (d.adc_raw && (d.adc_raw[1] <= 45 || d.adc_raw[2] >= 4050)) waClipAt = Date.now();
   $('webAudioBtn').title = 'Plays on this phone or computer' + (d.wa_pause !== false ? ' (pauses FT8 decoding)' : '');
@@ -1877,6 +1896,9 @@ $('trafficBody').addEventListener('click', e => {
 });
 function copyTrafficLog() {
   const text = trafficCache.map(m => `${m.time}\t${m.snr}dB\t${m.dt}s\t${m.freq}Hz\t${m.call}\t${m.msg}`).join('\n') || 'No FT8/FT4 messages';
+  copyText(text);
+}
+function copyText(text) {
   if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text); return; }
   // Plain HTTP pages have no clipboard API: fall back to a hidden textarea
   const ta = document.createElement('textarea');
@@ -2907,6 +2929,43 @@ function sstvProbe(tries) {
 }
 sstvProbe(5);
 
+// CW / RTTY text (boards that have /api/decoder): characters are numbered, only new ones are fetched
+let txtOk = false, txtAt = 0, txtStart = 0, txtText = '', txtRevOn = false;
+async function fetchText() {
+  const next = txtStart + txtText.length, d = await req(`/api/decoder?from=${next}`);
+  if (d.from !== next) { txtStart = d.from; txtText = d.text; } else txtText += d.text;
+  if (d.first > txtStart) { txtText = txtText.slice(d.first - txtStart); txtStart = d.first; }
+  const out = $('txtOut'), atEnd = out.scrollHeight - out.scrollTop - out.clientHeight < 8;
+  if (out.textContent !== txtText) { out.textContent = txtText; if (atEnd) out.scrollTop = out.scrollHeight; }
+  const cw = d.mode === 'CW', on = !!d.mode;
+  T('txtTitle', cw ? 'CW' : on ? 'RTTY' : 'CW / RTTY');
+  T('txtBadge', !on ? 'Off' : d.locked ? (d.keyed ? '● Locked' : 'Locked') : 'Search');
+  C('txtBadge', !on ? 'badge' : d.locked ? 'badge ok' : 'badge warn');
+  T('txtA', !on ? '--' : cw ? `${d.wpm || '--'} WPM` : `Mark ${d.mark || '--'} Hz`);
+  T('txtB', !on ? '--' : cw ? `Tone ${d.tone || '--'} Hz` : `Space ${d.space || '--'} Hz`);
+  T('txtLoad', on ? (d.load / 10).toFixed(1) + '%' : '--');
+  txtRevOn = d.reverse;
+  $('txtRev').classList.toggle('hidden', d.mode !== 'RTTY');
+  $('txtRev').classList.toggle('on', d.reverse);
+  T('txtRevLbl', d.reverse ? 'Reverse' : 'Normal');
+}
+function txtVisible() { return txtOk && (document.body.classList.contains('txt') || document.body.classList.contains('showtxt')); }
+async function txtPost(path) {
+  try { await req(path, { method: 'POST' }); } catch (e) { toast('err', e.status === 403 ? 'not allowed for remote listeners' : 'radio not reachable', 4000); }
+  txtAt = 0; kick(0);
+}
+const txtReverse = () => txtPost(`/api/decoder/reverse?on=${txtRevOn ? 0 : 1}`);
+const txtClear = () => txtPost('/api/decoder/clear');
+function txtCopy() { copyText(txtText); toast('ok', txtText ? 'Text copied' : 'No text yet'); }
+function txtProbe(tries) {
+  req('/api/decoder').then(() => {
+    txtOk = true;
+    for (const id of ['txtRow', 'mBtnCWD', 'mBtnRTTY']) $(id).classList.remove('hidden');
+    if (new URLSearchParams(location.search).get('tab') === 'text') pageGo('secTxt');
+  }).catch(e => { if (tries > 0 && !String(e.message).includes('HTTP 404')) setTimeout(() => txtProbe(tries - 1), 5000); });
+}
+txtProbe(5);
+
 // Poll loop: one request at a time, paused while the tab is hidden
 async function poll() {
   if (document.hidden) return;
@@ -2921,6 +2980,7 @@ async function poll() {
         await fetchTraffic();
       }
       if (sstvVisible() && Date.now() - sstvAt >= 1000) { sstvAt = Date.now(); await fetchSstv(); }
+      if (txtVisible() && Date.now() - txtAt >= 700) { txtAt = Date.now(); await fetchText(); }
     }
   } catch (e) {}
   polling = false;
