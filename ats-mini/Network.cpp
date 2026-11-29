@@ -7,6 +7,7 @@
 #include "Draw.h"
 #include "Layout-FT8.h"
 #include "DigitalFreqs.h"
+#include "SstvRx.h"
 #include "Json.h"
 #include "Ft8Tx.h"
 #include "Si5351Ctl.h"
@@ -154,6 +155,8 @@ static const struct { const char *path; const char *action; } REMOTE_ALLOWED[] =
   { "/api/waterfall", NULL },
   { "/api/ft8/traffic", NULL },
   { "/api/audio.wav", NULL },
+  { "/api/sstv", NULL },
+  { "/api/sstv/image", NULL },
   { REMOTE_CONTROL, "tune" },
   { REMOTE_CONTROL, "freq" },
   { REMOTE_CONTROL, "step" },
@@ -972,9 +975,14 @@ static void runControlAction(const ControlRequest &cr)
     } else if (action == "dig_mode") {
       String v = getParamStr("val");
       int dm = v.length() == 1 && isDigit(v[0]) ? v[0] - '0' : -1;   // toInt() would read "" as FT8
-      if (dm >= 0 && dm <= 2) {
+#ifdef BOARD_V3S
+      const int maxMode = FT8_DIG_SSTV;
+#else
+      const int maxMode = FT8_DIG_OFF;
+#endif
+      if (dm >= 0 && dm <= maxMode) {
         changeDigitalMode((uint8_t)dm);
-        prefsRequestSave(dm == FT8_DIG_FT8 || dm == FT8_DIG_FT4 ? SAVE_ALL : SAVE_SETTINGS);
+        prefsRequestSave(dm == FT8_DIG_OFF ? SAVE_SETTINGS : SAVE_ALL);
       }
     } else if (action == "freq") {
       double f = getParamStr("freq").toDouble();
@@ -1910,6 +1918,9 @@ static void webInit()
   ft8TxRegisterWeb(server);
   pskrRegisterWeb(server);
   optionsRegisterWeb(server);
+#ifdef BOARD_V3S
+  sstvRegisterWeb(server);
+#endif
 
   server.on("/api/timesync", HTTP_GET, [] (AsyncWebServerRequest *request) {
     if (request->hasParam("epoch")) {

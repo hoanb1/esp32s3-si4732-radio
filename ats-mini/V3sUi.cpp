@@ -21,7 +21,7 @@ static const V3sFont *const fonts[] =
 static const V3sIcon *const icons[] =
 {
   &I_CLOCK13, &I_WIFI15, &I_SAVE12, &I_STEP11, &I_BW11, &I_VOL11, &I_AGC11, &I_STEREO16, &I_TOWER13,
-  &I_TUNE14, &I_MODE14, &I_BARS14, &I_MENU14, &I_CLOCK12, &I_WIFI14, &I_CLOCK11, &I_RX10, &I_UP10, &I_BOLT10
+  &I_TUNE14, &I_MODE14, &I_BARS14, &I_MENU14, &I_CLOCK12, &I_WIFI14, &I_CLOCK11, &I_RX10, &I_UP10, &I_BOLT10, &I_IMAGE14
 };
 
 // Blend a w x h block of 4-bit alpha pixels into the sprite
@@ -322,13 +322,15 @@ void v3sDial(uint32_t freq)
 
 void v3sTabBar(uint8_t active)
 {
-  static const struct { V3sIconId icon; int ix, tx; const char *label; } tabs[V3_TABS] =
+  static const struct { V3sIconId icon; const char *label; } tabs[V3_TABS] =
   {
-    { VI_TUNE14,  17,  36, "Tune" },
-    { VI_MODE14,  94, 112, "Mode" },
-    { VI_BARS14, 180, 198, "FT8"  },
-    { VI_MENU14, 255, 273, "Menu" },
+    { VI_TUNE14,  "Tune" },
+    { VI_MODE14,  "Mode" },
+    { VI_BARS14,  "FT8"  },
+    { VI_IMAGE14, "SSTV" },
+    { VI_MENU14,  "Menu" },
   };
+  const int w = 320 / V3_TABS;
 
   spr.fillRect(0, 147, 320, 23, V3C_BG);
   spr.drawFastHLine(0, 147, 320, V3C_LINE);
@@ -344,14 +346,16 @@ void v3sTabBar(uint8_t active)
       // The encoder focus has a white ring around the pill
       if(focus)
       {
-        spr.fillRoundRect(2 + i * 80, 149, 76, 20, 10, V3C_TEXT);
-        spr.fillRoundRect(4 + i * 80, 151, 72, 16, 8, V3C_LIME);
+        spr.fillRoundRect(2 + i * w, 149, w - 4, 20, 10, V3C_TEXT);
+        spr.fillRoundRect(4 + i * w, 151, w - 8, 16, 8, V3C_LIME);
       }
-      else spr.fillRoundRect(2 + i * 80, 149, 76, 20, 10, V3C_LIME);
+      else spr.fillRoundRect(2 + i * w, 149, w - 4, 20, 10, V3C_LIME);
     }
     uint16_t color = on ? V3C_BG : V3C_TEXT;
-    v3sIcon(tabs[i].icon, tabs[i].ix, 152, color);
-    v3sText(tabs[i].tx, 163, tabs[i].label, VF_11X, color);
+    // Icon and label centred together
+    int x = i * w + (w - 18 - v3sTextWidth(tabs[i].label, VF_11X)) / 2;
+    v3sIcon(tabs[i].icon, x, 152, color);
+    v3sText(x + 18, 163, tabs[i].label, VF_11X, color);
   }
 }
 

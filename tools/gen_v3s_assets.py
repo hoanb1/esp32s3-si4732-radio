@@ -35,6 +35,7 @@ PATHS = {
     "mode": "M3 18h3c4 0 3-12 6-12s2 12 6 12h3",
     "bars": "M5 20v-6M10 20V4M15 20V9M20 20v-3",
     "menu": "M4 6h16M4 12h16M4 18h16",
+    "image": "M3 5H21V19H3ZM3 16L9 11L13 14L16 12L21 16M15 8.5H16.5",
     "bolt": "M13 3 6 13h5l-1 8 7-10h-5z",
     "save": "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
 }
@@ -46,6 +47,7 @@ ICONS = [  # C name, path, scale, stroke width (view box units)
     ("TUNE14", "tune", .58, 2.4), ("MODE14", "mode", .58, 2.4), ("BARS14", "bars", .58, 2.4), ("MENU14", "menu", .58, 2.4),
     ("CLOCK12", "clock", .50, 2.4), ("WIFI14", "wifi", .58, 2.4), ("CLOCK11", "clock", .46, 2.6),
     ("RX10", "rx", .42, 2.6), ("UP10", "up", .42, 2.6), ("BOLT10", "bolt", .42, 2.4),
+    ("IMAGE14", "image", .58, 2.4),
 ]
 
 SS = 8  # supersampling

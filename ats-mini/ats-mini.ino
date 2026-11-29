@@ -20,6 +20,7 @@
 #include "PskReporter.h"
 #include "StationEdit.h"
 #include "Layout-FT8.h"
+#include "SstvRx.h"
 #include "esp_bt.h"
 #include "AutoCal.h"
 #include "V3sUi.h"
@@ -964,6 +965,15 @@ void loop()
         case CMD_NONE:
           // FT8/FT4 sit on a fixed dial frequency: the knob flips between the decoder views
           // (fine tuning is still available with push and rotate)
+#if defined(BOARD_V3S)
+          // SSTV: the knob browses the live image and the saved ones
+          if(ft8GetDigitalMode() == FT8_DIG_SSTV)
+          {
+            sstvBrowse(encCount > 0 ? 1 : -1);
+            needRedraw = true;
+            break;
+          }
+#endif
           if(ft8GetDigitalMode() != FT8_DIG_OFF)
           {
             ft8SetViewMode(ft8GetViewMode() + (encCount > 0 ? 1 : 2));
