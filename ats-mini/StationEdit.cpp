@@ -153,7 +153,75 @@ void stationEditListRow(int row, V3sRow &r)
     else snprintf(r.value, sizeof(r.value), "%s %s", call, grid);
   }
 }
-#endif
+
+void stationEditFieldView(V3sField &v)
+{
+  static const char *const title[F_COUNT] = {"Callsign", "Grid", "Antenna"};
+  v.name = title[field];
+  v.text = text[field];
+  v.set = charset();
+  v.pos = pos;
+  v.max = fieldMax[field];
+}
+
+#define VIEW     15      // characters shown at once
+#define VIEW_W   20
+
+// The end marker is drawn as a small square
+static void drawChar(char c, int x, int y, V3sFontId font, uint16_t color)
+{
+  if(c == END_CH)
+  {
+    int h = font == VF_42X ? 22 : 8;
+    spr.drawRect(x - h / 2, y - h - (font == VF_42X ? 4 : 1), h, h, color);
+  }
+  else if(c == ' ') spr.drawFastHLine(x - 5, y, 10, color);
+  else if(c)
+  {
+    char s[2] = {c, '\0'};
+    v3sText(x, y, s, font, color, V3_CENTER);
+  }
+}
+
+// One open field: the letter under the knob large, the whole field below
+void drawStationEdit()
+{
+  V3sField f;
+  stationEditFieldView(f);
+
+  char at[12];
+  snprintf(at, sizeof(at), "%d/%d", f.pos + 1, f.max);
+  v3sHeader(f.name[0] == 'G' ? VI_GLOBE : f.name[0] == 'A' ? VI_SEND : VI_PERSON, f.name, at);
+
+  // Neighbours in the character set show which way to turn
+  int n = strlen(f.set);
+  const char *cur = f.text[f.pos] ? strchr(f.set, f.text[f.pos]) : f.set;
+  int i = cur ? cur - f.set : 0;
+  spr.fillSmoothRoundRect(132, 29, 56, 54, 10, V3C_PANEL, V3C_BG);
+  drawChar(f.set[i], 160, 71, VF_42X, V3C_LIME);
+  for(int d = 1 ; d <= 2 ; d++)
+  {
+    drawChar(f.set[(i + n - d) % n], 160 - 25 - d * 34, 64, VF_17X, d == 1 ? V3C_MUTED : V3C_TICK);
+    drawChar(f.set[(i + d) % n], 160 + 25 + d * 34, 64, VF_17X, d == 1 ? V3C_MUTED : V3C_TICK);
+  }
+
+  int len = strlen(f.text);
+  int first = f.pos >= VIEW ? f.pos - VIEW + 1 : 0;
+  for(int c = 0 ; c < VIEW && first + c < f.max ; c++)
+  {
+    int k = first + c, x = (320 - VIEW * VIEW_W) / 2 + c * VIEW_W;
+    char ch = k < len ? f.text[k] : '\0';
+    bool focus = k == f.pos;
+    if(focus) spr.fillSmoothRoundRect(x + 1, 96, VIEW_W - 2, 24, 5, V3C_LIME, V3C_BG);
+    drawChar(ch, x + VIEW_W / 2, 114, VF_15X, focus ? V3C_BG : V3C_TEXT);
+    spr.fillRect(x + 3, 123, VIEW_W - 6, 2, focus ? V3C_LIME : V3C_TICK);
+    if(ch == END_CH) break;
+  }
+
+  v3sText(160, 142, "square = end of text", VF_105B, V3C_MUTED, V3_CENTER);
+  v3sFooter("letter", f.text[f.pos] && f.text[f.pos] != END_CH && f.pos + 1 < f.max ? "next" : "done", "back");
+}
+#else
 
 void drawStationEdit()
 {
@@ -190,9 +258,6 @@ void drawStationEdit()
   spr.setTextDatum(BC_DATUM);
   spr.setTextColor(invalid ? TH.text : TH.text_muted);
   spr.drawString(invalid ? "! Call or grid invalid - hold again to discard"
-#if defined(BOARD_V3S)
-                         : "Turn: letter   Push: next   Hold: back", 160, 168, 2);
-#else
                          : "Turn: letter   Push: next   Hold: save", 160, 168, 2);
-#endif
 }
+#endif

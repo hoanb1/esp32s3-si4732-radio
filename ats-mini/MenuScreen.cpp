@@ -3,6 +3,7 @@
 #include "Draw.h"
 #include "V3sUi.h"
 #include "MenuScreen.h"
+#include "StationEdit.h"
 #include "AutoCal.h"
 
 #if defined(BOARD_V3S)
@@ -10,8 +11,9 @@
 #define LIST_ROWS 5
 
 // Header strip: icon, title and a short state on the right
-static void header(V3sIconId icon, const char *title, const char *right = "", uint16_t color = V3C_MUTED)
+void v3sHeader(uint8_t id, const char *title, const char *right, uint16_t color)
 {
+  V3sIconId icon = (V3sIconId)id;
   // fillScreen() on a sprite only covers the panel's native 170 px width
   spr.fillRect(0, 0, 320, 170, V3C_BG);
   spr.fillRect(0, 0, 320, 24, V3C_PANEL);
@@ -22,7 +24,7 @@ static void header(V3sIconId icon, const char *title, const char *right = "", ui
 }
 
 // Footer strip: what the knob does; nullptr = no such action
-static void footer(const char *turn, const char *push, const char *hold)
+void v3sFooter(const char *turn, const char *push, const char *hold)
 {
   static const struct { V3sIconId icon; int ix, tx; const char *key; } part[] =
   {
@@ -73,7 +75,7 @@ static void drawList(uint16_t cmd)
     else snprintf(right, sizeof(right), "%d/%d", sel + 1, size);
     if(v3sEditDirty()) rightColor = V3C_AMBER;
   }
-  header((V3sIconId)icon, title, right, rightColor);
+  v3sHeader(icon, title, right, rightColor);
 
   int first = constrain(sel - LIST_ROWS / 2, 0, max(0, size - LIST_ROWS));
   for(int i = 0 ; i < LIST_ROWS && first + i < size ; i++)
@@ -106,10 +108,10 @@ static void drawList(uint16_t cmd)
     spr.fillRect(312, 27 + (120 - h) * first / (size - LIST_ROWS), 3, h, V3C_LIME);
   }
 
-  if(nav) footer("move", "select", "back");
-  else if(station) footer("move", "select", "cancel");
-  else if(cmd == CMD_MEMORY) footer("choose", "recall", "save/delete");
-  else footer(cmd == CMD_PSKR || cmd == CMD_WIFIMODE ? "move" : "preview", "OK", "cancel");
+  if(nav) v3sFooter("move", "select", "back");
+  else if(station) v3sFooter("move", "select", "cancel");
+  else if(cmd == CMD_MEMORY) v3sFooter("choose", "recall", "save/delete");
+  else v3sFooter(cmd == CMD_PSKR || cmd == CMD_WIFIMODE ? "move" : "preview", "OK", "cancel");
 }
 
 // The step list of AM and SSB is long and its names are short: three columns
@@ -128,7 +130,7 @@ static void drawStepGrid()
     v3sListRow(CMD_STEP, i, row);
     if(row.flags & V3ROW_SAVED) { snprintf(right, sizeof(right), "saved %s", row.name); break; }
   }
-  header((V3sIconId)icon, title, right, v3sEditDirty() ? V3C_AMBER : V3C_MUTED);
+  v3sHeader(icon, title, right, v3sEditDirty() ? V3C_AMBER : V3C_MUTED);
 
   int rows = (size + 2) / 3;
   int first = constrain(sel / 3 - 1, 0, max(0, rows - 3));
@@ -153,14 +155,14 @@ static void drawStepGrid()
     v3sText(x + 49, y + 22, row.name, VF_13X, color, V3_CENTER, saved ? 54 : 90);
   }
 
-  footer("preview", "OK", "cancel");
+  v3sFooter("preview", "OK", "cancel");
 }
 
 static void drawNumber(const V3sNumber &n)
 {
   bool live = currentCmd == CMD_VOLUME;   // the volume applies at once
 
-  header((V3sIconId)n.icon, n.title, !live && v3sEditDirty() ? "not saved" : "", V3C_AMBER);
+  v3sHeader(n.icon, n.title, !live && v3sEditDirty() ? "not saved" : "", V3C_AMBER);
 
   char value[32], saved[32];
   snprintf(value, sizeof(value), "%s%s%s", n.value, *n.unit ? " " : "", n.unit);
@@ -183,8 +185,8 @@ static void drawNumber(const V3sNumber &n)
     v3sText(160, 133, saved, VF_115X, V3C_GOOD, V3_CENTER);
   }
 
-  if(live) footer("level", "mute", "back");
-  else footer("preview", "OK", "cancel");
+  if(live) v3sFooter("level", "mute", "back");
+  else v3sFooter("preview", "OK", "cancel");
 }
 
 static void drawAutoCalScreen()
@@ -195,43 +197,43 @@ static void drawAutoCalScreen()
   switch(i.state)
   {
     case AUTOCAL_IDLE:
-      header(VI_PLAY, "Auto calibrate");
+      v3sHeader(VI_PLAY, "Auto calibrate");
       v3sText(160, 52, "reference station", VF_115B, V3C_MUTED, V3_CENTER);
       snprintf(buf, sizeof(buf), "<  %s  >", autoCalChoiceName(autoCalChoice()));
       v3sText(160, 90, buf, VF_22X, V3C_LIME, V3_CENTER);
       v3sText(160, 117, "5 - 10 - 15 MHz or Current", VF_115B, V3C_TEXT, V3_CENTER);
       v3sText(160, 135, "speaker off ~15 s", VF_115B, V3C_TEXT, V3_CENTER);
-      footer("choose", "start", "back");
+      v3sFooter("choose", "start", "back");
       break;
 
     case AUTOCAL_RUNNING:
-      header(VI_PLAY, "Auto calibrate", "measuring", V3C_AMBER);
+      v3sHeader(VI_PLAY, "Auto calibrate", "measuring", V3C_AMBER);
       snprintf(buf, sizeof(buf), "%g MHz - %d%%", i.refKhz / 1000.0, i.progress);
       v3sText(160, 75, buf, VF_22X, V3C_TEXT, V3_CENTER);
       spr.fillSmoothRoundRect(30, 97, 260, 8, 4, V3C_BAR_BG, V3C_BG);
       if(i.progress > 3)
         spr.fillSmoothRoundRect(30, 97, 260 * min(i.progress, 100) / 100, 8, 4, V3C_LIME, V3C_BAR_BG);
       v3sText(160, 130, "do not retune", VF_115B, V3C_MUTED, V3_CENTER);
-      footer(nullptr, nullptr, "cancel");
+      v3sFooter(nullptr, nullptr, "cancel");
       break;
 
     case AUTOCAL_DONE:
-      header(VI_CHECK, "Auto calibrate", "not saved", V3C_AMBER);
+      v3sHeader(VI_CHECK, "Auto calibrate", "not saved", V3C_AMBER);
       snprintf(buf, sizeof(buf), "%s - measured on %g MHz", i.good ? "Good" : "Fair", i.refKhz / 1000.0);
       v3sText(160, 52, buf, VF_13X, i.good ? V3C_GOOD : V3C_AMBER, V3_CENTER);
       snprintf(buf, sizeof(buf), "%+.1f -> %+.1f ppm", i.oldPpm10 / 10.0, i.newPpm10 / 10.0);
       v3sText(160, 93, buf, VF_22X, V3C_LIME, V3_CENTER);
       v3sText(160, 127, "old value kept until you save", VF_115B, V3C_MUTED, V3_CENTER);
-      footer(nullptr, "save", "cancel");
+      v3sFooter(nullptr, "save", "cancel");
       break;
 
     default:
-      header(VI_WARNING, "Auto calibrate", "failed", V3C_RED);
+      v3sHeader(VI_WARNING, "Auto calibrate", "failed", V3C_RED);
       v3sIcon(VI_WARNING, 152, 34, V3C_RED);
       v3sText(160, 78, i.error ? i.error : "Failed", VF_17X, V3C_RED, V3_CENTER, 304);
       snprintf(buf, sizeof(buf), "PPM unchanged: %+.1f", i.oldPpm10 / 10.0);
       v3sText(160, 108, buf, VF_115B, V3C_MUTED, V3_CENTER);
-      footer(nullptr, "retry", "back");
+      v3sFooter(nullptr, "retry", "back");
       break;
   }
 }
@@ -278,6 +280,8 @@ bool drawV3sMenu()
   else if(cmd == CMD_STEP && currentMode != FM) drawStepGrid();
   else if(v3sIsList(cmd) && (cmd != CMD_STATION || stationEditInList())) drawList(cmd);
   else if(v3sNumberInfo(cmd, number)) drawNumber(number);
+  else if(cmd == CMD_STATION) drawStationEdit();   // a field is open
+  else if(cmd == CMD_ABOUT) drawAbout();
   else return(false);
 
   drawToast();
