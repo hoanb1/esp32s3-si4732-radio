@@ -73,9 +73,6 @@ void stationEditFieldView(V3sField &f);
 // Screens (MenuScreen.cpp)
 void v3sHeader(uint8_t icon, const char *title, const char *right = "", uint16_t color = V3C_MUTED);
 void v3sFooter(const char *turn, const char *push, const char *hold);   // nullptr: no such action
-int  v3sSeekPending();              // Seek direction asked by a held Tune tab, 0 if none
-void v3sSeekAim(int dir);
-void v3sSeekDone();
 bool v3sTileEditing();              // An info tile of the main screen is being edited
 void v3sTileOpen(uint16_t cmd);
 void drawV3sOverlay();

@@ -164,7 +164,6 @@ static_assert(ITEM_COUNT(v3sPages) == PG_COUNT, "one entry per page");
 static uint8_t v3sPage = PG_ROOT;      // page shown while currentCmd is CMD_GROUP
 static int8_t v3sIdx[PG_COUNT];        // selected row of each page, -1 is the Back row
 static bool v3sTile;                   // the open editor is an info tile of the main screen
-static int8_t v3sSeekDir;              // seek asked by a held Tune tab, 0 if none
 
 //
 // Editor session
@@ -471,14 +470,6 @@ static void v3sNote(const char *msg, bool good)
   v3sToastOn = true;
 }
 
-void v3sTabHint()
-{
-  if(v3sTabHinted) return;
-  v3sTabHinted = true;
-  v3sNote(V3S_TAB_HINT, true);
-  prefsRequestSave(SAVE_SETTINGS);
-}
-
 static void v3sActivate()
 {
   uint8_t page = v3sPageOf(currentCmd);
@@ -598,20 +589,10 @@ void v3sBack()
     case CMD_STATION:
       if(!stationEditBack()) v3sShowPage(PG_FT8);
       break;
-    case CMD_TABS:
-      // Hold on the Tune tab: seek
-      currentCmd = CMD_NONE;
-      if(v3sTabFocus != V3_TAB_TUNE) break;
-      if(isDigitalMode()) v3sNote("Decoder is on", false);
-      else { currentCmd = CMD_SEEK; v3sSeekDir = 1; }
-      break;
     default:           currentCmd = CMD_NONE; break;
   }
 }
 
-int  v3sSeekPending()       { return(v3sSeekDir); }
-void v3sSeekAim(int dir)    { if(v3sSeekDir) v3sSeekDir = dir < 0 ? -1 : 1; }
-void v3sSeekDone()          { v3sSeekDir = 0; }
 bool v3sTileEditing()       { return(v3sTile && currentCmd != CMD_NONE); }
 void v3sTileOpen(uint16_t cmd) { currentCmd = cmd; v3sTile = true; }
 

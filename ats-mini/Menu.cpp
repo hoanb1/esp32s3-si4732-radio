@@ -1252,11 +1252,10 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
 }
 
 #if defined(BOARD_V3S)
-// Open the highlighted bottom tab; a short press just leaves the tabs
-static void clickTabs(uint8_t tab, bool shortPress)
+// Open the highlighted bottom tab
+static void clickTabs(uint8_t tab)
 {
   currentCmd = CMD_NONE;
-  if(shortPress) return;
 
   if(tab < V3_TABS && tab != v3sTabSel)
   {
@@ -1293,16 +1292,12 @@ static void clickTabs(uint8_t tab, bool shortPress)
   }
 }
 
-void v3sIdlePush(bool shortPress)
+void v3sTabsFocus()
 {
-  // On the decoder screens "Tune" leaves the decoder: offer the tabs instead
+  // On the decoder screens "Tune" leaves the decoder: never start there
   bool leaves = v3sTabSel == V3_TAB_TUNE && ft8GetDigitalMode() != FT8_DIG_OFF;
-  if(shortPress || leaves)
-  {
-    v3sTabFocus = leaves ? V3_TAB_MENU : v3sTabSel;
-    currentCmd = CMD_TABS;
-  }
-  else clickTabs(v3sTabSel, false);
+  v3sTabFocus = leaves ? V3_TAB_MENU : v3sTabSel;
+  currentCmd = CMD_TABS;
 }
 #endif
 
@@ -1329,7 +1324,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_SCAN:     clickScan(shortPress);break;
     case CMD_FREQ:     return(clickFreq(shortPress));
 #if defined(BOARD_V3S)
-    case CMD_TABS:     clickTabs(v3sTabFocus, shortPress);break;
+    case CMD_TABS:     clickTabs(v3sTabFocus);   break;
 #endif
     default:           return(false);
   }

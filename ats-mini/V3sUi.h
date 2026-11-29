@@ -55,15 +55,10 @@ enum V3sAlign { V3_LEFT, V3_CENTER, V3_RIGHT };
 enum V3sTab { V3_TAB_TUNE, V3_TAB_VOLUME, V3_TAB_MEMORY, V3_TAB_MENU, V3_TABS };
 
 extern uint8_t v3sTabFocus;   // Tab under the encoder while currentCmd is CMD_TABS
-extern uint8_t v3sTabSel;     // Last used tab, opened by a push on the idle screen. Saved
-extern bool    v3sTabHinted;  // The gesture hint has been shown. Saved
+extern uint8_t v3sTabSel;     // Last used tab, focused first by a push on the idle screen. Saved
 extern uint8_t v3sVolumeLeft; // Tenths left before the volume gives the knob back
 
-#define V3S_TAB_HINT "Press: tabs"
-
-// A push on the idle screen: the selected tab's action, a short press the tab chooser
-void v3sIdlePush(bool shortPress);
-void v3sTabHint();            // Show the gesture hint, once
+void v3sTabsFocus();          // A push on the idle screen: the knob moves to the bottom tabs
 
 int v3sTextWidth(const char *text, V3sFontId font);
 // Text with its baseline at y. maxW > 0 truncates with "..". Returns the drawn width
