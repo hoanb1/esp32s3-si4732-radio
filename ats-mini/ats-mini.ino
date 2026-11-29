@@ -880,12 +880,16 @@ void loop()
 
   // if(encCount && getCpuFrequencyMhz()!=240) setCpuFrequencyMhz(240);
 
+  // Set when a click comes from remote control (serial or web), not the knob
+  bool remoteClick = false;
+
   // Receive and execute serial command
   if(Serial.available()>0)
   {
     int revent = remoteDoCommand(Serial.read());
     needRedraw |= !!(revent & REMOTE_CHANGED);
     pb1st.wasClicked |= !!(revent & REMOTE_CLICK);
+    remoteClick |= !!(revent & REMOTE_CLICK);
     int direction = revent >> REMOTE_DIRECTION;
     encCount = direction? direction : encCount;
     encCountAccel = direction? direction : encCountAccel;
@@ -904,7 +908,7 @@ void loop()
   {
     uint8_t ev = webBtnEvent;
     webBtnEvent = 0;
-    if(ev == 1) pb1st.wasClicked = true;
+    if(ev == 1) pb1st.wasClicked = remoteClick = true;
     else if(ev == 2) pb1st.wasShortPressed = true;
     else if(ev == 3) pb1st.isLongPressed = true;
     else if(ev == 4) { seekStop = false; needRedraw |= doSeek(1, 1); currentTime = millis(); prefsRequestSave(SAVE_CUR_BAND); }
@@ -1079,8 +1083,8 @@ void loop()
         currentCmd = CMD_MENU;
 #if defined(BOARD_V3S)
         // The V3S screens have bottom tabs: the knob picks one first, "Menu" preselected.
-        // The S-meter layout has none and opens the menu directly.
-        if(ft8GetDigitalMode() != FT8_DIG_OFF || uiLayoutIdx != UI_SMETER)
+        // The S-meter layout has none, and a remote click opens the menu directly.
+        if(!remoteClick && (ft8GetDigitalMode() != FT8_DIG_OFF || uiLayoutIdx != UI_SMETER))
         {
           v3sTabFocus = V3_TAB_MENU;
           currentCmd = CMD_TABS;
