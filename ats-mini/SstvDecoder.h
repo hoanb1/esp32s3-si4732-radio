@@ -6,7 +6,7 @@
 // Portable C++ (no Arduino dependencies), tested on the host by tools/sstv_test.cpp.
 //
 // Quadrature FM demodulator -> instantaneous frequency stream -> VIS header
-// detection (also gives the tuning offset) -> line sync tracking. Without a header
+// detection (also gives the tuning offset, up to about 300 Hz) -> line sync tracking. Without a header
 // (tuned in mid-picture, or a header lost in noise) a train of line syncs at the
 // period of a known mode starts the picture instead. Lines are drawn as they arrive, through fades and missed
 // syncs; only a new header or a long gap ends a picture early. At the end a straight line is fitted through all
@@ -67,7 +67,7 @@ private:
   int16_t demod(int16_t x);
   void searchHeader();
   void searchSyncs(int16_t f);
-  void matchSyncs();
+  void matchSyncs(int range);
   void startImage(Mode m, float off, uint32_t from, double firstSync);
   void finishImage();
   void stepLines();
@@ -93,11 +93,15 @@ private:
   struct Pulse { uint32_t centre; uint16_t width; float freq; };
   static const int PULSES = 24;
   static const int SMOOTH = 12;       // 2 ms
-  Pulse pulses[PULSES];
-  int nPulses = 0;                    // Pulses stored since the last clear
+  static const int TRAINS = 3;        // One per range of tuning offsets
+  struct SyncTrain {
+    Pulse pulses[PULSES];
+    int n;                            // Pulses stored since the last clear
+    uint32_t lowStart, lowEnd;        // Current low run; lowStart 0: none
+  };
+  SyncTrain trains[TRAINS];
   int16_t smooth[SMOOTH];
   int32_t smoothSum = 0;
-  uint32_t lowStart = 0, lowEnd = 0;  // Current low run; lowStart 0: none
 
   // Image
   int16_t *freq = nullptr;

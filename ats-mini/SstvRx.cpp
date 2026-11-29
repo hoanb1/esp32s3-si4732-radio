@@ -13,6 +13,7 @@
 #define CHUNK          600            // 100 ms
 #define SLOTS          (SSTV_SAVED + 1)   // One spare: a listed image is never being overwritten
 #define IMAGE_PIXELS   (sstv::MAX_WIDTH * sstv::MAX_HEIGHT)
+#define TEST_MAX_BYTES (2 * 1024 * 1024)  // A test WAV: 174 s of 6 kHz audio, longer than any mode
 
 static sstv::Decoder *dec;
 static int16_t *ring;
@@ -24,6 +25,11 @@ static SemaphoreHandle_t lock;
 static std::atomic<bool> active{false};
 static std::atomic<bool> restart{false};
 static std::atomic<uint32_t> ringHead{0}, ringTail{0};
+
+// Test audio from POST /api/sstv/test, owned by the decoder task once it is handed over
+static std::atomic<int16_t *> testNew{nullptr};
+static size_t testNewSamples = 0;           // Written before testNew
+static std::atomic<bool> testBusy{false};   // From the hand-over until the audio has been played
 
 // Guarded by lock
 static SstvStatus status;
@@ -84,19 +90,53 @@ static void publish()
   xSemaphoreGive(lock);
 }
 
+// Decoder task only: forget the current picture and the audio waiting in the ring
+static void resetReceiver()
+{
+  ringTail.store(ringHead.load());
+  dec->reset();
+  xSemaphoreTake(lock, portMAX_DELAY);
+  status.receiving = false;
+  status.live = SstvImageInfo();
+  status.syncs = 0;
+  xSemaphoreGive(lock);
+  memset(liveImg, 0, IMAGE_PIXELS * sizeof(uint16_t));
+}
+
 static void sstvTask(void *)
 {
   static int16_t chunk[CHUNK];
+  int16_t *test = nullptr;              // Test audio being played instead of the radio
+  size_t testPos = 0, testLen = 0;
+  TickType_t testTick = 0;
+
   for (;;) {
-    if (restart.exchange(false)) {
-      ringTail.store(ringHead.load());
-      dec->reset();
-      xSemaphoreTake(lock, portMAX_DELAY);
-      status.receiving = false;
-      status.live = SstvImageInfo();
-      status.syncs = 0;
-      xSemaphoreGive(lock);
-      memset(liveImg, 0, IMAGE_PIXELS * sizeof(uint16_t));
+    bool restarted = restart.exchange(false);
+    if (restarted) resetReceiver();
+
+    int16_t *next = testNew.exchange(nullptr, std::memory_order_acquire);
+    if (next) {
+      test = next;
+      testPos = 0;
+      testLen = testNewSamples;
+      resetReceiver();
+      testTick = xTaskGetTickCount();
+    }
+    if (test) {
+      // Switching SSTV off (or off and on) ends the test
+      if (!active.load() || (restarted && !next) || testPos >= testLen) {
+        free(test);
+        test = nullptr;
+        ringTail.store(ringHead.load());
+        testBusy.store(false);
+        continue;
+      }
+      size_t n = testLen - testPos < CHUNK ? testLen - testPos : CHUNK;
+      dec->process(test + testPos, n);
+      testPos += n;
+      publish();
+      vTaskDelayUntil(&testTick, pdMS_TO_TICKS(1000 * CHUNK / sstv::SAMPLE_RATE)); // Real time
+      continue;
     }
 
     uint32_t head = ringHead.load(std::memory_order_acquire);
@@ -218,9 +258,9 @@ static void handleStatus(AsyncWebServerRequest *request)
 {
   SstvStatus st;
   sstvGetStatus(st);
-  char head[120];
-  snprintf(head, sizeof(head), "{\"active\":%s,\"rx\":%s,\"syncs\":%u,\"rev\":%lu,\"headers\":%lu,\"live\":",
-    sstvIsActive() ? "true" : "false", st.receiving ? "true" : "false", st.syncs,
+  char head[140];
+  snprintf(head, sizeof(head), "{\"active\":%s,\"test\":%s,\"rx\":%s,\"syncs\":%u,\"rev\":%lu,\"headers\":%lu,\"live\":",
+    sstvIsActive() ? "true" : "false", testBusy.load() ? "true" : "false", st.receiving ? "true" : "false", st.syncs,
     (unsigned long)st.revision, (unsigned long)st.headers);
   String out = head;
   appendInfo(out, st.live);
@@ -281,10 +321,115 @@ static void handleImage(AsyncWebServerRequest *request)
   request->send(response);
 }
 
+//
+// POST /api/sstv/test (LAN and firmware-update rights only, like /api/ota): a 16-bit mono 6 kHz
+// WAV is played into the decoder in real time in place of the radio's audio, to test reception
+//
+
+// The upload being received. Web server task only
+static AsyncWebServerRequest *testOwner = NULL, *testDone = NULL;
+static uint8_t *testBuf = NULL;
+static size_t testBytes = 0;
+
+struct TestError { int code; const char *why; };
+
+static void testDrop()
+{
+  free(testBuf);
+  testBuf = NULL;
+  testOwner = NULL;
+}
+
+// Remember the first error in the request (freed with it)
+static void testFail(AsyncWebServerRequest *request, int code, const char *why)
+{
+  if (!request->_tempObject) {
+    TestError *e = (TestError *)malloc(sizeof(TestError));
+    if (e) { e->code = code; e->why = why; }
+    request->_tempObject = e;
+  }
+  if (testOwner == request) testDrop();
+}
+
+// Moves the samples to the start of the buffer. Returns their number, 0: not a usable WAV
+static size_t testParseWav(uint8_t *buf, size_t len)
+{
+  auto le16 = [buf](size_t at) { return (uint32_t)(buf[at] | (buf[at + 1] << 8)); };
+  auto le32 = [le16](size_t at) { return le16(at) | (le16(at + 2) << 16); };
+  if (len < 12 || memcmp(buf, "RIFF", 4) || memcmp(buf + 8, "WAVE", 4)) return 0;
+
+  bool format = false;
+  for (size_t at = 12; at + 8 <= len; ) {
+    size_t size = le32(at + 4), left = len - at - 8;
+    if (!memcmp(buf + at, "fmt ", 4) && size >= 16 && left >= 16) {
+      // PCM, mono, 6 kHz, 16 bits
+      format = le16(at + 8) == 1 && le16(at + 10) == 1 && le32(at + 12) == (uint32_t)sstv::SAMPLE_RATE &&
+               le16(at + 22) == 16;
+    } else if (!memcmp(buf + at, "data", 4)) {
+      size_t n = (size < left ? size : left) / sizeof(int16_t);
+      if (!format) return 0;
+      memmove(buf, buf + at + 8, n * sizeof(int16_t));
+      return n;
+    }
+    if (size >= left) break;
+    at += 8 + size + (size & 1);
+  }
+  return 0;
+}
+
+static void testUpload(AsyncWebServerRequest *request, const String &filename, size_t index,
+                       uint8_t *data, size_t len, bool final)
+{
+  if (request->_tempObject || webIsRemote(request) || !webAdminAllowed(request)) return;
+
+  if (index == 0) {
+    // A custom header makes browsers refuse this request coming from another web site
+    if (!request->hasHeader("X-SSTV-Test")) return testFail(request, 400, "not confirmed");
+    if (!sstvIsActive()) return testFail(request, 409, "select SSTV first");
+    if (testOwner || testBusy.load()) return testFail(request, 409, "another test is running");
+    testBuf = (uint8_t *)ps_malloc(TEST_MAX_BYTES);
+    if (!testBuf) return testFail(request, 500, "no memory");
+    testOwner = request;
+    testBytes = 0;
+    request->onDisconnect([request] () { if (testOwner == request) testDrop(); });
+  }
+  if (testOwner != request) return;
+
+  if (len > TEST_MAX_BYTES - testBytes) return testFail(request, 413, "file too large");
+  memcpy(testBuf + testBytes, data, len);
+  testBytes += len;
+  if (final) {
+    size_t n = testParseWav(testBuf, testBytes);
+    if (!n) return testFail(request, 400, "need a 16-bit mono 6000 Hz WAV");
+    testNewSamples = n;
+    testBusy.store(true);
+    testNew.store((int16_t *)testBuf, std::memory_order_release);
+    testBuf = NULL;
+    testOwner = NULL;
+    testDone = request;
+  }
+}
+
+static void handleTest(AsyncWebServerRequest *request)
+{
+  if (webIsRemote(request)) return request->send(403, "text/plain", "local network only");
+  if (!webAdminAllowed(request)) return webAdminRefuse(request);
+  if (testDone == request) {
+    testDone = NULL;
+    request->send(200, "application/json", "{\"ok\":true}");
+    return;
+  }
+  const TestError *e = (const TestError *)request->_tempObject;
+  char json[100];
+  snprintf(json, sizeof(json), "{\"ok\":false,\"error\":\"%s\"}", e ? e->why : "no file received");
+  request->send(e ? e->code : 400, "application/json", json);
+}
+
 void sstvRegisterWeb(AsyncWebServer &server)
 {
   // The longer path first: a handler for "/api/sstv" also matches below it
   server.on("/api/sstv/image", HTTP_GET, handleImage);
+  server.on("/api/sstv/test", HTTP_POST, handleTest, testUpload);
   server.on("/api/sstv", HTTP_GET, handleStatus);
 }
 
