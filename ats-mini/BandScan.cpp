@@ -40,7 +40,6 @@ static bool reqWeb;
 
 const char *bandScanBlocked()
 {
-  if(ft8GetDigitalMode() != FT8_DIG_OFF) return("stop the decoder first");
   if(autoCalActive()) return("calibration running");
   if(ft8TxRadioDown()) return("transmitting");
   return(nullptr);
@@ -165,20 +164,19 @@ static void scanRange(uint32_t from, uint32_t to)
 }
 
 // A push on the knob or a stop from the web ends the sweep
-static bool scanAborted(bool &byButton)
+static bool scanAborted()
 {
   otaLoopAlive();   // the sweep blocks loop()
   if(pb1.update(digitalRead(ENCODER_PUSH_BUTTON) == LOW, 0).isPressed)
   {
     // Wait for the release, so that loop() does not see a click
     while(pb1.update(digitalRead(ENCODER_PUSH_BUTTON) == LOW).isPressed) delay(20);
-    byButton = true;
     return(true);
   }
   return(stopFlag);
 }
 
-static void scanSweep(bool &byButton)
+static void scanSweep()
 {
   rx.setMaxDelaySetFrequency(currentMode == FM ? TUNE_DELAY_FM : TUNE_DELAY_AM_SSB);
   muteOn(MUTE_TEMP, true);
@@ -236,7 +234,7 @@ static void scanSweep(bool &byButton)
     info.done++;
     info.ms = millis() - start;
 
-    if(scanAborted(byButton)) break;
+    if(scanAborted()) break;
 
     if(millis() - drawn >= REDRAW_MS)
     {
@@ -265,9 +263,11 @@ bool bandScanTick()
 {
   if(!pending) return(false);
   if(bandScanBlocked()) { pending = false; return(false); }
+  // A decoder is stopped first. The sweep starts on the next pass, once the
+  // decoders have let go of the audio
+  if(ft8GetDigitalMode() != FT8_DIG_OFF) { v3sStopDecoder(); return(false); }
 
   uint16_t prevCmd = currentCmd;
-  bool byButton = false;
 
   stopFlag = false;
   scanPeakCnt = 0;
@@ -279,7 +279,7 @@ bool bandScanTick()
   pending = false;
   currentCmd = CMD_SCAN;
 
-  scanSweep(byButton);
+  scanSweep();
   findPeaks();
   info.rev++;
   running = false;
@@ -291,8 +291,8 @@ bool bandScanTick()
   seekStop = false;
 
   v3sScanDone();
+  // A sweep stopped by a push stays on the page, with what it has found
   if(reqWeb) currentCmd = prevCmd;
-  else if(byButton) v3sBack();
 
   drawScreen();
   return(true);

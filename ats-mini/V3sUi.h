@@ -52,7 +52,7 @@ enum V3sIconId
 enum V3sAlign { V3_LEFT, V3_CENTER, V3_RIGHT };
 
 // Bottom tabs
-enum V3sTab { V3_TAB_TUNE, V3_TAB_VOLUME, V3_TAB_MEMORY, V3_TAB_MENU, V3_TABS };
+enum V3sTab { V3_TAB_TUNE, V3_TAB_VOLUME, V3_TAB_MEMORY, V3_TAB_SCAN, V3_TAB_MENU, V3_TABS };
 // Knob positions after the tabs: Step, BW, AGC, then the speaker in the status bar
 #define V3_TAB_SPEAKER (V3_TABS + 3)
 #define V3_TAB_BACK (V3_TABS + 4)   // the Back row of the tab chooser, after those four

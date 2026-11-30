@@ -157,7 +157,7 @@ static inline bool isSSB() { return(currentMode>FM && currentMode<AM); }
 
 void useBand(const Band *band);
 bool updateBFO(int newBFO, bool wrap = true);
-bool doSeek(int16_t enc);
+bool doSeek(int16_t enc, int16_t enca);
 bool clickFreq(bool shortPress);
 uint8_t doAbout(int16_t enc);
 bool checkStopSeeking();

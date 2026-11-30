@@ -383,6 +383,7 @@ static uint8_t activeTab()
   {
     case CMD_VOLUME: return V3_TAB_VOLUME;
     case CMD_MEMORY: return V3_TAB_MEMORY;
+    case CMD_SCAN:   return V3_TAB_SCAN;
     case CMD_FREQ:   // The CW/RTTY decoders stay on while tuning
       return ft8GetDigitalMode() == FT8_DIG_OFF || ft8IsTextDig(ft8GetDigitalMode()) ? V3_TAB_TUNE : V3_TABS;
     case CMD_NONE:
@@ -394,12 +395,13 @@ static uint8_t activeTab()
 void v3sTabBar()
 {
   uint8_t active = activeTab();
-  static const struct { V3sIconId icon; int ix, tx; const char *label; } tabs[V3_TABS] =
+  static const struct { V3sIconId icon; const char *label; } tabs[V3_TABS] =
   {
-    { VI_TUNE14,  17,  36, "Tune" },
-    { VI_VOL14,   90, 108, "Volume" },
-    { VI_MEM14,  169, 187, "Memory" },
-    { VI_MENU14, 255, 273, "Menu" },
+    { VI_TUNE14, "Tune" },
+    { VI_VOL14,  "Volume" },
+    { VI_MEM14,  "Memory" },
+    { VI_SCAN,   "Scan" },
+    { VI_MENU14, "Menu" },
   };
 
   spr.fillRect(0, 147, 320, 23, V3C_BG);
@@ -418,9 +420,9 @@ void v3sTabBar()
     if(back)
     {
       // The Back row of the tab chooser, drawn like a focused tab
-      spr.fillRoundRect(2, 126, 76, 20, 10, V3C_TEXT);
-      spr.fillRoundRect(4, 128, 72, 16, 8, V3C_LIME);
-      v3sText(40, 140, "Back", VF_11X, V3C_BG, V3_CENTER);
+      spr.fillRoundRect(1, 126, 62, 20, 10, V3C_TEXT);
+      spr.fillRoundRect(3, 128, 58, 16, 8, V3C_LIME);
+      v3sText(32, 140, "Back", VF_11X, V3C_BG, V3_CENTER);
       v3sText(200, 140, digital ? "Push: back - Hold: back" : "Push: back", VF_115X, V3C_TEXT, V3_CENTER);
     }
     else
@@ -430,43 +432,45 @@ void v3sTabBar()
 
   for(int i = 0 ; i < V3_TABS ; i++)
   {
+    int x = i * 64;
     bool on = i == active;
     if(on && focus)
     {
       // The encoder focus: a lime pill with a white ring
-      spr.fillRoundRect(2 + i * 80, 149, 76, 20, 10, V3C_TEXT);
-      spr.fillRoundRect(4 + i * 80, 151, 72, 16, 8, V3C_LIME);
+      spr.fillRoundRect(x + 1, 149, 62, 20, 10, V3C_TEXT);
+      spr.fillRoundRect(x + 3, 151, 58, 16, 8, V3C_LIME);
     }
     uint16_t color = focus ? (on ? V3C_BG : V3C_TEXT) : (on ? V3C_LIME : V3C_MUTED);
-    if(on && !focus && !(i == V3_TAB_VOLUME && currentCmd == CMD_VOLUME)) spr.fillRect(15 + i * 80, 168, 50, 2, V3C_LIME);
-    v3sIcon(tabs[i].icon, tabs[i].ix, 152, color);
+    if(on && !focus && !(i == V3_TAB_VOLUME && currentCmd == CMD_VOLUME)) spr.fillRect(x + 12, 168, 40, 2, V3C_LIME);
     if(i == V3_TAB_TUNE && currentCmd == CMD_FREQ)
-      spr.fillRect(8, 148, 64 * v3sIdleLeft / 10, 2, V3C_AMBER); // Countdown to the auto exit
-    if(i != V3_TAB_VOLUME)
-    {
-      v3sText(tabs[i].tx, 163, tabs[i].label, VF_11X, color);
-      continue;
-    }
+      spr.fillRect(x + 4, 148, 56 * v3sIdleLeft / 10, 2, V3C_AMBER); // Countdown to the auto exit
 
     // The Volume tab carries the state: mute, or the level while the knob sets it
+    bool vol = i == V3_TAB_VOLUME;
     bool digital = ft8GetDigitalMode() != FT8_DIG_OFF;
-    bool muted = muteOn(MUTE_MAIN) || ft8IsSpeakerMuted();
-    bool setting = currentCmd == CMD_VOLUME;
+    bool muted = vol && (muteOn(MUTE_MAIN) || ft8IsSpeakerMuted());
+    bool setting = vol && currentCmd == CMD_VOLUME;
     int level = digital ? ft8GetAdcVolume() : volume;
     char text[12];
     if(muted) strcpy(text, "Mute");
     else if(setting) snprintf(text, sizeof(text), "%s %d", digital ? "Dec" : "Vol", level);
-    else strcpy(text, tabs[i].label);
-    if(muted) muteCross(tabs[i].ix, 152, 14);
-    v3sText(tabs[i].tx, 163, text, VF_11X, color);
+    else strlcpy(text, tabs[i].label, sizeof(text));
+
+    // Icon and label centred in the tab. The scan icon is the larger one
+    int iw = tabs[i].icon == VI_SCAN ? 16 : 14;
+    int ix = x + (64 - iw - 3 - v3sTextWidth(text, VF_11X)) / 2;
+    v3sIcon(tabs[i].icon, ix, iw == 16 ? 150 : 152, color);
+    if(muted) muteCross(ix, 152, 14);
+    v3sText(ix + iw + 3, 163, text, VF_11X, color);
+
     if(setting)
     {
       // Countdown to the auto exit
-      spr.fillRect(88, 148, 64 * v3sIdleLeft / 10, 2, V3C_AMBER);
+      spr.fillRect(x + 4, 148, 56 * v3sIdleLeft / 10, 2, V3C_AMBER);
       int lo = digital ? 36 : 0;
-      int w = constrain(level - lo, 0, 63 - lo) * 64 / (63 - lo);
-      spr.fillRect(88, 166, 64, 4, V3C_BAR_BG);
-      spr.fillRect(88, 166, w, 4, muted ? V3C_MUTED : V3C_LIME);
+      int w = constrain(level - lo, 0, 63 - lo) * 56 / (63 - lo);
+      spr.fillRect(x + 4, 166, 56, 4, V3C_BAR_BG);
+      spr.fillRect(x + 4, 166, w, 4, muted ? V3C_MUTED : V3C_LIME);
     }
   }
 }

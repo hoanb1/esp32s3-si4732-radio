@@ -1,1 +1,1 @@
-ATS-Mini V3S: band scan sweeps the current band (or a chosen range) with the speaker muted, shows signal bars and the strongest stations (SSB and CW: signals, in 1 kHz steps using the AM detector) on the LCD (Menu, Scan) and above the web waterfall, and tunes a station with one click.
+ATS-Mini V3S: band scan sweeps the current band (or a chosen range) with the speaker muted, shows signal bars and the strongest stations (SSB and CW: signals, in 1 kHz steps using the AM detector) on the LCD (Scan tab) and above the web waterfall, and tunes a station with one click.

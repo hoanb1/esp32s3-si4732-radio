@@ -71,10 +71,12 @@ struct V3sField
 };
 void stationEditFieldView(V3sField &f);
 
-// Band scan screen (Menu.cpp): rows are Back, the stations, Rescan, Exit
+// Band scan screen (Menu.cpp): rows are Back, Seek down, Seek up, the
+// stations, Rescan, Exit
 void v3sScanMove(int enc);
 int  v3sScanSel();
 void v3sScanDone();                      // a sweep ended
+void v3sStopDecoder();                   // ends FT8, SSTV, CW and RTTY
 
 // Screens (MenuScreen.cpp)
 void v3sHeader(uint8_t icon, const char *title, const char *right = "", uint16_t color = V3C_MUTED);

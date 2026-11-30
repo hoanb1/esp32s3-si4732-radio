@@ -1030,7 +1030,7 @@ async function sendCtrl(action, params = {}) {
     kick(120);
     return { ok: true, applied };
   } catch (e) {
-    const why = e.status === 409 ? 'stop the decoder first, or wait' : e.status === 403 ? 'not allowed for remote listeners' : e.status === 503 ? 'radio busy, try again' : e.status ? 'error ' + e.status : 'radio not reachable';
+    const why = e.status === 409 ? 'radio is busy, wait' : e.status === 403 ? 'not allowed for remote listeners' : e.status === 503 ? 'radio busy, try again' : e.status ? 'error ' + e.status : 'radio not reachable';
     finish(false, `${label || action}: ${why}`);
     kick(120);
     return { ok: false, applied: Promise.resolve(false) };
@@ -1334,8 +1334,8 @@ function scanStatus(d) {
   $('scanCard').classList.remove('hidden');
   T('scanUnit', d.mode_id === 0 ? 'MHz' : 'kHz');
   const dig = d.dig_mode !== 2, running = !!(scanData && scanData.running);
-  $('scanBtn').disabled = dig || running;
-  if (!running) T('scanNote', dig ? 'Stop the decoder first.' : scanData && scanData.done && !scanData.current ? 'Result of another band: scan again.' : scanData && scanData.done ? scanHint() : 'The speaker is muted while scanning.');
+  $('scanBtn').disabled = running;
+  if (!running) T('scanNote', scanData && scanData.done && !scanData.current ? 'Result of another band: scan again.' : scanData && scanData.done ? scanHint() : dig ? 'Scanning stops the decoder. The speaker is muted while scanning.' : 'The speaker is muted while scanning.');
   const key = [d.scan_rev, d.band_id, d.mode_id].join(':');
   if (key !== scanKey) { scanKey = key; loadScan(); }
 }
@@ -1344,7 +1344,7 @@ function renderScan() {
   for (const id of ['scanCanvas', 'scanAxis']) $(id).classList.toggle('hidden', !has);
   $('scanBar').classList.toggle('hidden', !s.running);
   $('scanStopBtn').classList.toggle('hidden', !s.running);
-  $('scanBtn').disabled = s.running || curStatus.dig_mode !== 2;
+  $('scanBtn').disabled = s.running;
   const pct = s.count ? Math.round(100 * s.done / s.count) : 0;
   $('scanFill').style.width = pct + '%';
   T('scanNote', s.running ? `Scanning ${pct}%` : s.done && !s.current ? 'Result of another band: scan again.' : s.done ? `${scanHint()} ${(s.ms / 1000).toFixed(0)} s${s.cancelled ? ', stopped early' : ''}.` : 'The speaker is muted while scanning.');
