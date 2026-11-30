@@ -1372,12 +1372,10 @@ static void clickTabs(uint8_t element)
     case V3E_VOLUME:  currentCmd = CMD_VOLUME; break;
     case V3E_WIFI:    currentCmd = CMD_WIFIMODE; break;
     case V3E_BATTERY: v3sOpenDirect(PG_POWER); break;
-    case V3E_SEEK_DOWN:
-    case V3E_SEEK_UP:
-      // One seek; the focus stays on the button. A push or a turn stops it
-      currentCmd = CMD_TABS;
-      v3sTabHint = false;
-      v3sSeek(element == V3E_SEEK_UP ? 1 : -1);
+    // The knob then seeks, a station per detent
+    case V3E_SCALE:
+      v3sIdleLeft = 10;
+      currentCmd = CMD_SEEK;
       break;
     case V3E_FREQ:
       // Leaves FT8/FT4/SSTV; the knob then tunes, digit by digit. The CW/RTTY

@@ -475,7 +475,7 @@ static bool v3sScanTune(int point)
   return(true);
 }
 
-// Seek buttons: next station below (dir < 0) or above the tuned frequency
+// Seek: next station below (dir < 0) or above the tuned frequency
 void v3sSeek(int dir)
 {
   if(isSSB() && seekMode() == SEEK_DEFAULT)
@@ -501,6 +501,13 @@ void v3sSeek(int dir)
   consumeEncoderCounts();
   seekStop = false;
   prefsRequestSave(SAVE_CUR_BAND);
+}
+
+// Leaves the seek mode of the scale; the focus stays on it
+void v3sSeekDone()
+{
+  v3sTabFocus = V3E_SCALE;
+  currentCmd = sleepOn() ? CMD_NONE : CMD_TABS;
 }
 
 static void v3sScanClick()
@@ -756,7 +763,7 @@ static bool v3sEditClick(uint16_t cmd)
 
   // Tune: a push opens the digit (step) selector and confirms it
   if(cmd == CMD_FREQ) { v3sDigitSel = !v3sDigitSel; return(true); }
-  if(cmd == CMD_SEEK) { clickSeek(true); return(true); }
+  if(cmd == CMD_SEEK) { v3sSeekDone(); return(true); }
   if(cmd == CMD_SCAN) { v3sScanClick(); return(true); }
 
   // The volume applies at once; a push confirms and the focus stays on the speaker
@@ -837,7 +844,7 @@ void v3sBack()
   switch(cmd)
   {
     case CMD_ABOUT:    v3sShowPage(PG_SYSTEM); break;
-    case CMD_SEEK:
+    case CMD_SEEK:     v3sSeekDone(); break;
     case CMD_SCAN:     v3sScanLeave(); break;
     case CMD_FREQ:
       if(v3sDigitSel) v3sDigitSel = false;

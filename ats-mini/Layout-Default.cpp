@@ -6,6 +6,7 @@
 #include "Layout-FT8.h"
 #include "V3sUi.h"
 #include "MenuScreen.h"
+#include "Presets.h"
 
 #if defined(BOARD_V3S)
 
@@ -15,6 +16,42 @@ static const char *rdsLine()
   for(const char *rt = getRadioText() ; *rt ; rt += strlen(rt) + 1)
     return rt;
   return getProgramInfo();
+}
+
+// Name of the saved memory, else of the preset, on the tuned frequency; "" if none
+static const char *channelName()
+{
+  static char name[PRESET_NAME_LEN];
+  static uint32_t lastKey = 0, lastAt = 0;
+
+  uint32_t hz = freqToHz(currentFrequency, currentMode) + (isSSB() ? currentBFO : 0);
+  uint32_t key = hz ^ ((uint32_t)currentMode << 29);
+  // The lists are long and change rarely: searched on a new frequency or once a second
+  if(key == lastKey && millis() - lastAt < 1000) return(name);
+  lastKey = key;
+  lastAt = millis();
+  name[0] = '\0';
+
+  uint32_t near = currentMode == FM ? 20000 : isSSB() ? 100 : 500;
+  auto matches = [&](uint32_t f, uint8_t mode)
+  { return mode == currentMode && (f > hz ? f - hz : hz - f) <= near; };
+
+  for(int i = 0 ; i < getTotalMemories() ; i++)
+    if(memories[i].freq && matches(memories[i].freq, memories[i].mode))
+    {
+      memoryName(i, name, sizeof(name));
+      return(name);
+    }
+
+  for(int i = 0 ; i < builtinPresetCount() ; i++)
+  {
+    Preset p;
+    builtinPreset(i, &p);
+    if((p.flags & PRESET_DELETED) || p.dig != FT8_DIG_OFF || !matches(p.freqHz, p.mode)) continue;
+    presetCopyName(name, sizeof(name), p.name);
+    break;
+  }
+  return(name);
 }
 
 static void drawSignalRow()
@@ -39,8 +76,10 @@ static void drawSignalRow()
   }
   else
   {
-    v3sIcon(VI_MEM14, 83, 93, V3C_MUTED);
-    w = v3sText(99, 105, "Memory", VF_11B, V3C_MUTED);
+    const char *saved = channelName();
+    v3sIcon(VI_MEM14, 83, 93, *saved ? V3C_TEXT : V3C_MUTED);
+    w = *saved ? v3sText(99, 105, saved, VF_13X, V3C_TEXT, V3_LEFT, 218)
+               : v3sText(99, 105, "Memory", VF_11B, V3C_MUTED);
   }
   const char *rds = rdsLine();
   if(*rds && 317 - (99 + w + 8) > 30)
@@ -102,7 +141,6 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
   }
 
   v3sFrequency(currentCmd == CMD_FREQ ? getFreqInputPos() + (pushAndRotate || v3sDigitSel ? 0x80 : 0) : 100);
-  if(ft8GetDigitalMode() == FT8_DIG_OFF) v3sSeekButtons();
   drawSignalRow();
 
   // Left column: radio settings (menus have screens of their own)

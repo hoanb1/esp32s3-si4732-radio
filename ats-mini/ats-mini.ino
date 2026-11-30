@@ -1068,7 +1068,13 @@ void loop()
           break;
         case CMD_SEEK:
           // Seek mode
+#if defined(BOARD_V3S)
+          v3sSeek(encCount > 0 ? 1 : -1);
+          v3sIdleLeft = 10;
+          needRedraw = true;
+#else
           needRedraw |= doSeek(encCount, encCountAccel);
+#endif
           // Seek can take long time, renew the timestamp
           currentTime = millis();
           // Current frequency may have changed
@@ -1234,6 +1240,24 @@ void loop()
     needRedraw |= currentCmd != CMD_TABS || v3sTabFocus != focus;
   }
 
+  // The seek mode ends after the same idle time as the focus
+  if(currentCmd == CMD_SEEK)
+  {
+    long idle = max((long)(currentTime - elapsedCommand), 0L);
+    if(idle >= V3S_TABS_TIMEOUT && !pb1st.isPressed)
+    {
+      v3sSeekDone();
+      elapsedCommand = currentTime;
+      needRedraw = true;
+    }
+    else
+    {
+      uint8_t left = idle < V3S_TABS_TIMEOUT ? 10 - idle * 10 / V3S_TABS_TIMEOUT : 0;
+      needRedraw |= left != v3sIdleLeft;
+      v3sIdleLeft = left;
+    }
+  }
+
   // Volume, Tune and the values edited in place close by themselves, keeping the
   // value and counting down on their element; the focus stays there
   if(currentCmd == CMD_VOLUME || currentCmd == CMD_FREQ || v3sTileEditing())
@@ -1370,9 +1394,9 @@ void loop()
     v3sTabFocus = v3sFocusVisible(v3sTabFocus);
     needRedraw = true;
   }
-  // The hint covers the dial only for a while after the knob was used
-  // The Seek buttons keep the frequency in full view
-  bool hint = currentCmd == CMD_TABS && v3sTabFocus != V3E_SEEK_DOWN && v3sTabFocus != V3E_SEEK_UP &&
+  // The hint shows only for a while after the knob was used
+  // The scale keeps the frequency in full view
+  bool hint = currentCmd == CMD_TABS && v3sTabFocus != V3E_SCALE &&
               (long)(currentTime - elapsedSleep) < V3S_TABS_TIMEOUT;
   needRedraw |= hint != v3sTabHint;
   v3sTabHint = hint;

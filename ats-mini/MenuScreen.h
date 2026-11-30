@@ -86,6 +86,7 @@ void v3sFooter(const char *turn, const char *push, const char *hold);   // nullp
 bool v3sTileEditing();              // A value on the main screen is being edited in place
 void v3sTileOpen(uint16_t cmd);
 void v3sTileConfirm();
+void v3sSeekDone();                 // Leaves the seek mode of the dial scale
 bool v3sMemEditing();               // A push on a memory row opens its actions
 void drawV3sOverlay();
 bool drawV3sMenu();                      // false: currentCmd has no V3S screen

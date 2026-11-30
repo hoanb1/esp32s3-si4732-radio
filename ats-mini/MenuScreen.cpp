@@ -390,7 +390,7 @@ void drawV3sOverlay()
   if(cmd == CMD_VOLUME) hint = "Turn: level - Push: OK - Hold: back";
   else if(cmd == CMD_FREQ) hint = v3sDigitSel ? "Turn: digit - Push: OK - Hold: back"
                                               : "Turn: tune - Push: step - Hold: back";
-  else if(cmd == CMD_SEEK) hint = "Seek - Turn: direction - Push: mode - Hold: back";
+  else if(cmd == CMD_SEEK) hint = "Turn: next station - Push: done - Hold: back";
   else if(v3sTileEditing()) hint = "Turn: change - Push: OK - Hold: back";
 
   if(hint)

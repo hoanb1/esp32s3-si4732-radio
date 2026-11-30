@@ -185,8 +185,8 @@ static bool elementShown(uint8_t e)
 static const uint8_t radioRing[] =
 {
   V3E_BACK, V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY,
-  V3E_SEEK_DOWN, V3E_FREQ, V3E_SEEK_UP, V3E_MODE, V3E_BAND, V3E_STEREO,
-  V3E_STEP, V3E_BW, V3E_AGC, V3E_SCAN, V3E_MENU, V3E_STATION, V3E_SIGNAL,
+  V3E_FREQ, V3E_MODE, V3E_BAND, V3E_STEREO,
+  V3E_STEP, V3E_BW, V3E_AGC, V3E_SCAN, V3E_MENU, V3E_STATION, V3E_SIGNAL, V3E_SCALE,
 };
 static const uint8_t decoderRing[] =
 {
@@ -227,6 +227,8 @@ uint8_t v3sFocusVisible(uint8_t e)
   // Memory is the station line on the radio screen and a tab on the decoder screens
   if(i < 0 && (e == V3E_MEMORY || e == V3E_STATION))
     i = ringIndex(ring, count, e == V3E_MEMORY ? V3E_STATION : V3E_MEMORY);
+  // A saved focus on one of the former Seek buttons
+  if(i < 0 && (e == V3E_SEEK_DOWN || e == V3E_SEEK_UP)) i = ringIndex(ring, count, V3E_SCALE);
   if(i < 0) return V3E_MENU;
   while(!elementShown(ring[i])) i--;   // Back, the first, is always there
   return ring[i];
@@ -395,27 +397,6 @@ void v3sSignalHistory()
   spr.drawFastHLine(40, 144, SIG_POINTS * 2, V3C_LINE);
 }
 
-// The "<" and ">" Seek buttons beside the frequency, focused by the knob like a tile
-void v3sSeekButtons()
-{
-  for(int i = 0 ; i < 2 ; i++)
-  {
-    int x = i ? 298 : 276, cx = x + 10, d = i ? 5 : -5;
-    bool focus = focused(i ? V3E_SEEK_UP : V3E_SEEK_DOWN);
-    if(focus)
-    {
-      spr.fillRoundRect(x, 48, 21, 21, 6, V3C_TEXT);
-      spr.fillRoundRect(x + 2, 50, 17, 17, 4, V3C_LIME);
-    }
-    else
-    {
-      spr.fillRoundRect(x, 48, 21, 21, 6, V3C_PANEL);
-      spr.drawRoundRect(x, 48, 21, 21, 6, V3C_LINE);
-    }
-    spr.fillTriangle(cx + d, 58, cx - d, 52, cx - d, 64, focus ? V3C_BG : V3C_LIME);
-  }
-}
-
 // hl: digit selected by the encoder (see getFreqInputPos), top bit: digit selector on, 100: none
 void v3sFrequency(uint8_t hl)
 {
@@ -542,6 +523,14 @@ void v3sDial(uint32_t freq)
 
   spr.fillTriangle(154, 147, 166, 147, 160, 153, V3C_NEEDLE);
   spr.fillRect(159, 151, 2, 6, V3C_NEEDLE);
+
+  v3sFocusRing(V3E_SCALE, 0, 147, 320, 23);
+  if(currentCmd == CMD_SEEK) // The knob seeks: amber frame, counting down to the exit
+  {
+    spr.drawRoundRect(0, 147, 320, 23, 5, V3C_AMBER);
+    spr.drawRoundRect(1, 148, 318, 21, 4, V3C_AMBER);
+    spr.fillRect(0, 147, 320 * v3sIdleLeft / 10, 2, V3C_AMBER);
+  }
 }
 
 // Tab shown as active: the one that leads to the current command
@@ -568,7 +557,7 @@ static const char *elementTarget(uint8_t e)
     "back", "UTC offset", "network", "sleep timer", "volume", "Wi-Fi", "power",
     "seek", "tune", "seek", "mode", "band", "FM settings",
     "step", "bandwidth", "AGC", "memory", "AGC",
-    "memory", "scan", "menu", "decoder",
+    "memory", "scan", "menu", "decoder", "seek",
   };
   return e < V3E_COUNT ? names[e] : "";
 }
