@@ -140,7 +140,7 @@ static void drawStationRows()
   if(*name) drawName(name, *rds);
   else v3sText(99, 106, "Memory", VF_11B, V3C_MUTED);
   if(*rds) v3sText(99, 120, rds, VF_11B, V3C_MUTED, V3_LEFT, 219);
-  v3sFocusRing(V3E_STATION, 81, 91, 239, 33);
+  v3sFocusRing(V3E_STATION, 81, 93, 239, 31);
 }
 
 // The V3S main screen of every mode (docs/design/unified-modes.md). The decoder
