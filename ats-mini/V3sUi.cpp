@@ -131,6 +131,35 @@ void v3sBattery(int x, int y, int w, int h, int percent)
   if(fill > 0) spr.fillRect(x + 2, y + 2, fill, h - 4, percent >= 0 && percent <= 15 ? V3C_RED : V3C_GOOD);
 }
 
+// Crosses out the speaker icon of the given size
+static void muteCross(int x, int y, int size)
+{
+  int a = x + size / 2, b = x + size, c = y + size / 4, d = y + size - 1;
+  spr.drawWideLine(a, c, b, d, 2, V3C_RED);
+  spr.drawWideLine(a, d, b, c, 2, V3C_RED);
+}
+
+// Speaker volume and mute in the status bar. It is also the last info tile of
+// the knob: a push there opens Volume
+static void statusVolume()
+{
+  bool focus = currentCmd == CMD_TABS && v3sTabFocus == V3_TAB_SPEAKER;
+  bool edit = currentCmd == CMD_VOLUME;
+  bool on = focus || edit;
+  if(on) spr.fillRoundRect(158, 2, 51, 15, 4, edit ? V3C_AMBER : V3C_LIME);
+
+  bool muted = muteOn(MUTE_MAIN) || ft8IsSpeakerMuted();
+  char buf[12];
+  if(muted) strcpy(buf, "Mute");
+  else if(muteOn(MUTE_SQUELCH)) snprintf(buf, sizeof(buf), "%d/sq", volume);
+  else snprintf(buf, sizeof(buf), "%d", volume);
+
+  // Red would vanish on the highlight: there the word and the cross say it
+  v3sIcon(VI_VOL14, 161, 3, on ? V3C_BG : muted ? V3C_RED : V3C_LIME);
+  if(muted) muteCross(161, 3, 14);
+  v3sText(178, 14, buf, VF_11X, on ? V3C_BG : muted ? V3C_RED : V3C_TEXT, V3_LEFT, 31);
+}
+
 void v3sStatusBar()
 {
   char buf[24];
@@ -141,11 +170,12 @@ void v3sStatusBar()
   v3sText(20, 14, time ? time : "--:--", VF_13X, V3C_TEXT);
 
   if(switchThemeEditor())
-    v3sText(62, 14, TH.name, VF_105B, V3C_AMBER, V3_LEFT, 120);
+    v3sText(62, 14, TH.name, VF_105B, V3C_AMBER, V3_LEFT, 78);
   else
-    v3sText(62, 14, getWiFiIPAddress(), VF_105B, V3C_MUTED, V3_LEFT, 120);
+    v3sText(62, 14, getWiFiIPAddress(), VF_105B, V3C_MUTED, V3_LEFT, 94);
 
-  if(switchThemeEditor()) v3sIcon(VI_SAVE12, 188, 3, V3C_AMBER);
+  if(switchThemeEditor()) v3sIcon(VI_SAVE12, 143, 3, V3C_AMBER);
+  statusVolume();
 
   int8_t wifi = getWiFiStatus();
   if(wifi)
@@ -179,21 +209,13 @@ void v3sSignalSample(uint8_t level)
   sigHistory[SIG_POINTS - 1] = level;
 }
 
-// Crosses out the speaker icon of the given size
-static void muteCross(int x, int y, int size)
-{
-  int a = x + size / 2, b = x + size, c = y + size / 4, d = y + size - 1;
-  spr.drawWideLine(a, c, b, d, 2, V3C_RED);
-  spr.drawWideLine(a, d, b, c, 2, V3C_RED);
-}
-
 static void infoRow(int row, V3sIconId icon, const char *label, const char *value)
 {
-  static const uint16_t tileCmd[4] = { CMD_STEP, CMD_BANDWIDTH, CMD_VOLUME, CMD_AGC };
+  static const uint16_t tileCmd[3] = { CMD_STEP, CMD_BANDWIDTH, CMD_AGC };
   int y = 25 + row * 15;
   // The tile under the encoder, or the one being edited in place
   bool focus = currentCmd == CMD_TABS && v3sTabFocus == V3_TABS + row;
-  bool edit = (v3sTileEditing() || currentCmd == CMD_VOLUME) && currentCmd == tileCmd[row];
+  bool edit = v3sTileEditing() && currentCmd == tileCmd[row];
   if(focus) spr.fillRoundRect(4, y - 2, 74, 15, 4, V3C_LIME);
   if(edit) spr.fillRoundRect(4, y - 2, 74, 15, 4, V3C_AMBER);
   bool on = focus || edit;
@@ -211,23 +233,16 @@ void v3sInfoPanel()
   infoRow(0, VI_STEP11, "Step", getCurrentStep()->desc);
   infoRow(1, VI_BW11, "BW", getCurrentBandwidth()->desc);
 
-  bool muted = muteOn(MUTE_MAIN) || ft8IsSpeakerMuted();
-  if(muted) strcpy(buf, "Mute");
-  else if(muteOn(MUTE_SQUELCH)) snprintf(buf, sizeof(buf), "%d/sq", volume);
-  else snprintf(buf, sizeof(buf), "%d", volume);
-  infoRow(2, VI_VOL11, "Vol", buf);
-  if(muted) muteCross(6, 25 + 2 * 15, 11);
-
   if(!agcNdx && !agcIdx) strcpy(buf, "On");
   else snprintf(buf, sizeof(buf), "Att %d", agcNdx);
-  infoRow(3, VI_AGC11, "AGC", buf);
+  infoRow(2, VI_AGC11, "AGC", buf);
 
-  spr.drawFastHLine(6, 85, 70, V3C_LINE);
-  v3sText(6, 96, "Signal", VF_10B, V3C_MUTED);
+  spr.drawFastHLine(6, 70, 70, V3C_LINE);
+  v3sText(6, 81, "Signal", VF_10B, V3C_MUTED);
   for(int i = 0 ; i < SIG_POINTS ; i++)
   {
-    int h = sigHistory[i] * 20 / 64;
-    if(h > 20) h = 20;
+    int h = sigHistory[i] * 34 / 64;
+    if(h > 34) h = 34;
     if(h > 0) spr.drawFastVLine(8 + i, 119 - h, h, V3C_LIME);
   }
   spr.drawFastHLine(8, 119, SIG_POINTS, V3C_LINE);
