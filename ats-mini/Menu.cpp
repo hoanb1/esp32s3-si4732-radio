@@ -871,9 +871,9 @@ void doAgc(int16_t enc)
   rx.setAutomaticGainControl(disableAgc, agcNdx);
 }
 
-// LCD Mode menu: 0=LSB, 1=USB, 2=AM, 3=FT8, 4=FT4, (V3S: SSTV, CW, CW text, RTTY,) FM last
+// LCD Mode menu: 0=LSB, 1=USB, 2=AM, 3=FT8, 4=FT4, (V3S: SSTV, CW, CW text, RTTY, NAVTEX,) FM last
 #ifdef BOARD_V3S
-static const char * const modeMenuDesc[] = { "LSB", "USB", "AM", "FT8", "FT4", "SSTV", "CW", "CW text", "RTTY", "FM" };
+static const char * const modeMenuDesc[] = { "LSB", "USB", "AM", "FT8", "FT4", "SSTV", "CW", "CW text", "RTTY", "NAVTEX", "FM" };
 #else
 static const char * const modeMenuDesc[] = { "LSB", "USB", "AM", "FT8", "FT4", "FM" };
 #endif
@@ -888,6 +888,7 @@ static int getModeMenuIdx()
 #ifdef BOARD_V3S
     if (ft8GetDigitalMode() == FT8_DIG_CW) return 7;
     if (ft8GetDigitalMode() == FT8_DIG_RTTY) return 8;
+    if (ft8GetDigitalMode() == FT8_DIG_NAVTEX) return 9;
     if (bands[bandIdx].bandwidthIdx == 0) return 6; // CW
 #endif
     return 1;
@@ -911,7 +912,7 @@ static bool isHamBand(int idx) { return(idx >= FT8_FIRST_BAND && idx <= FT8_LAST
 // A band the digital mode has a dial frequency on
 static bool hasDigitalDial(int idx, uint8_t dig)
 {
-  // The CW/RTTY decoders have none: they run where the radio is tuned
+  // The text decoders have none: they run where the radio is tuned
   return isHamBand(idx) && !ft8IsTextDig(dig) &&
          (dig != FT8_DIG_SSTV || sstvDialKhz(idx - FT8_FIRST_BAND));
 }
@@ -1078,8 +1079,8 @@ static void setModeIdx(int mIdx)
     changeDigitalMode(FT8_DIG_SSTV);
   else if (mIdx == 6)
     changeMode(USB, true, true);
-  else if (mIdx == 7 || mIdx == 8)
-    changeDigitalMode(mIdx == 7 ? FT8_DIG_CW : FT8_DIG_RTTY);
+  else if (mIdx >= 7 && mIdx <= 9)
+    changeDigitalMode(mIdx == 7 ? FT8_DIG_CW : mIdx == 8 ? FT8_DIG_RTTY : FT8_DIG_NAVTEX);
 #endif
   else
     changeMode(mIdx == 0 ? LSB : mIdx == 1 ? USB : mIdx == 2 ? AM : FM, false, true);
@@ -1092,8 +1093,8 @@ void doMode(int16_t enc)
 
 #if defined(BOARD_V3S)
 // Mode on the screen itself: the receiver modes, then the decoder modes.
-// Entries of modeMenuDesc: FM AM LSB USB CW FT8 FT4 SSTV, CW text, RTTY
-static const uint8_t modeListOrder[] = { 9, 2, 0, 1, 6, 3, 4, 5, 7, 8 };
+// Entries of modeMenuDesc: FM AM LSB USB CW FT8 FT4 SSTV, CW text, RTTY, NAVTEX
+static const uint8_t modeListOrder[] = { 10, 2, 0, 1, 6, 3, 4, 5, 7, 8, 9 };
 static_assert(ITEM_COUNT(modeListOrder) == ITEM_COUNT(modeMenuDesc), "every mode in place");
 
 // Position of the current mode in that list

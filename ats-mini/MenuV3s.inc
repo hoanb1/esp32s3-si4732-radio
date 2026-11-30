@@ -188,7 +188,7 @@ static const struct
   V3S_PAGE("Delete?", VI_CLEAR, PG_MEMACT, v3sDelItems),
   V3S_PAGE("Replace?", VI_SAVE12, PG_MEMACT, v3sRepItems),
   V3S_PAGE("Restore?", VI_BACK, PG_PREACT, v3sRstItems),
-  V3S_PAGE("CW/RTTY", VI_DOWNLOAD, PG_ROOT, v3sTextItems),
+  V3S_PAGE("Text decoder", VI_DOWNLOAD, PG_ROOT, v3sTextItems),
   V3S_PAGE("Power", VI_POWER, PG_SYSTEM, v3sPowerItems),
   V3S_PAGE("Station", VI_MEMORY, PG_ROOT, v3sScanActItems),
   V3S_PAGE("Save to slot", VI_SAVE12, PG_SCANACT, v3sScanSlotItems),
@@ -505,7 +505,7 @@ void v3sSeek(int dir)
   prefsRequestSave(SAVE_CUR_BAND);
 }
 
-// The knob in the content area: FT8/FT4 views, SSTV images, CW/RTTY scrolling
+// The knob in the content area: FT8/FT4 views, SSTV images, text decoder scrolling
 void v3sContentTurn(int dir)
 {
   uint8_t dig = ft8GetDigitalMode();
@@ -717,7 +717,7 @@ static const char *v3sItemOff(const V3sItem &it)
   if(it.act == ACT_TEXTREV)
     return(ft8GetDigitalMode() == FT8_DIG_RTTY ? nullptr : "RTTY only");
   if(it.act == ACT_TEXTCLEAR)
-    return(ft8IsTextDig(ft8GetDigitalMode()) ? nullptr : "CW/RTTY only");
+    return(ft8IsTextDig(ft8GetDigitalMode()) ? nullptr : "text modes only");
   if(it.act == ACT_PAGE && it.arg == PG_FM)
     return(currentMode == FM ? nullptr : "FM only");
   return(v3sMemOff(it.act));
@@ -979,6 +979,7 @@ static int v3sSavedChoice(uint16_t cmd)
     if(v3sSnap.mode == USB) return(v3sSnap.digital == FT8_DIG_FT8 ? 3 : v3sSnap.digital == FT8_DIG_FT4 ? 4 :
                                   v3sSnap.digital == FT8_DIG_SSTV ? 5 :
                                   v3sSnap.digital == FT8_DIG_CW ? 7 : v3sSnap.digital == FT8_DIG_RTTY ? 8 :
+                                  v3sSnap.digital == FT8_DIG_NAVTEX ? 9 :
                                   v3sSnap.bands[v3sSnap.bandIdx].bandwidthIdx == 0 ? 6 : 1);
     return(v3sSnap.mode == AM ? 2 : 0);
   }

@@ -55,7 +55,7 @@ void Decoder::reset()
   memset(tone, 0, sizeof(tone));
   for (int i = 0; i < LUT; i++) sine[i] = (int16_t)lroundf(32767 * sinf(TWO_PI_F * i / LUT));
   for (int i = 0; i < FFT; i++) window[i] = 0.5f - 0.5f * cosf(TWO_PI_F * (i + 0.5f) / FFT);
-  setTones(2125);
+  setTones(startLow);
   n = 0;
   lockHold = 0;
   last = true;
@@ -114,7 +114,7 @@ void Decoder::searchTones()
 // One-bit matched filter: the magnitude of the tone over the last BIT samples
 float Decoder::filter(Tone &t, int16_t x)
 {
-  int slot = n % BIT, p = t.phase >> 22;
+  int slot = n % bitLen, p = t.phase >> 22;
   t.phase += t.step;
   int16_t i = (int16_t)((x * sine[(p + LUT / 4) & (LUT - 1)]) >> 15);
   int16_t q = (int16_t)((x * sine[p]) >> 15);
@@ -122,11 +122,11 @@ float Decoder::filter(Tone &t, int16_t x)
   t.sumQ += q - t.q[slot];
   t.i[slot] = i;
   t.q[slot] = q;
-  float m = sqrtf((float)t.sumI * t.sumI + (float)t.sumQ * t.sumQ) * (2.0f / BIT);
+  float m = sqrtf((float)t.sumI * t.sumI + (float)t.sumQ * t.sumQ) * (2.0f / bitLen);
 
   // Envelope and noise floor of this tone, for the threshold correction
-  t.peak += (m > t.peak ? 1.0f / (BIT / 4) : 1.0f / (BIT * 16)) * (m - t.peak);
-  t.noise += (m < t.noise ? 1.0f / (BIT / 4) : 1.0f / (BIT * 48)) * (m - t.noise);
+  t.peak += (m > t.peak ? 1.0f / (bitLen / 4) : 1.0f / (bitLen * 16)) * (m - t.peak);
+  t.noise += (m < t.noise ? 1.0f / (bitLen / 4) : 1.0f / (bitLen * 48)) * (m - t.noise);
   return m;
 }
 
@@ -144,7 +144,8 @@ void Decoder::process(const int16_t *samples, size_t count)
     float hc = std::max(std::min(h, tone[1].peak), noise) - noise;
     float le = std::max(tone[0].peak - noise, 0.0f), he = std::max(tone[1].peak - noise, 0.0f);
     float v = hc * he - lc * le - 0.25f * (he * he - le * le);
-    slice(reverse ? v < 0 : v > 0);
+    if (onSoft) onSoft(ctx, reverse ? -v : v);
+    else slice(reverse ? v < 0 : v > 0);
 
     n++;
     if (lockHold > 0) lockHold--;
@@ -159,11 +160,11 @@ void Decoder::slice(bool mark)
   if (bit < 0) {
     if (last && !mark) {
       bit = 0;
-      timer = BIT / 2;
+      timer = bitLen / 2;
       shiftReg = 0;
     }
   } else if (--timer <= 0) {
-    timer = BIT;
+    timer = bitLen;
     if (bit == 0) {
       if (mark) bit = -2;                              // A glitch, not a start bit
     } else if (bit <= 5) {
