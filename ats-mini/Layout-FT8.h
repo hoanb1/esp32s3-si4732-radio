@@ -39,6 +39,7 @@ struct FT8MessageEntry {
 
 // Initialize FT8 DSP monitor & ADC sampling on GPIO34
 void ft8Init();
+void ft8StopForUpdate();   // after updSetQuiet()
 
 // Called from main loop() to process completed 160ms ADC blocks and run automatic 15s slot decode
 bool ft8TickWaterfall();

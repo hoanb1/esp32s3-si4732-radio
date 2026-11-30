@@ -32,6 +32,12 @@ struct UpdInfo
 
 void updInfo(UpdInfo &out);
 bool updBusy();                 // checking, downloading or verifying
+// Update mode: from the start of an install until the restart that always ends it. The loop task
+// quiets the radio and then calls updSetQuiet(); the audio and decoder tasks end themselves on
+// updQuiet() to give their stacks back to the download
+bool updInstalling();
+bool updQuiet();
+void updSetQuiet();
 const char *updStateWord(uint8_t state);
 const char *updRunningBuild();  // git hash of this firmware, "" if unknown
 // Both return false (and say why in updInfo) if they could not start
@@ -42,5 +48,7 @@ void updRegisterRoutes(AsyncWebServer &server);
 
 #else
 inline bool updBusy() { return false; }   // the classic board has no second app slot
+inline bool updInstalling() { return false; }
+inline bool updQuiet() { return false; }
 #endif // BOARD_V3S
 #endif // ONLINE_UPDATE_H

@@ -205,6 +205,7 @@ bool ntpSyncTime();
 
 void netRequestConnect();
 void netTickTime();
+void netUpdateMode();   // an install starts: close the live pages
 class AsyncWebServerRequest;
 bool webIsRemote(AsyncWebServerRequest *request);      // came through the public address
 bool webAdminAllowed(AsyncWebServerRequest *request);  // may update the firmware

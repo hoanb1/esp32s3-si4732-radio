@@ -11,6 +11,7 @@
 #include "FreqUnit.h"
 #include "Storage.h"
 #include "Ft8Tx.h"
+#include "OnlineUpdate.h"
 #include "PskReporter.h"
 #include "SstvRx.h"
 #include "DecodeRx.h"
@@ -505,6 +506,11 @@ static void adcTask(void *arg) {
 
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(4));
+    if (updQuiet()) {                     // an update takes the RAM: capture ends until the restart
+      if (adcTimer) { timerStop(adcTimer); timerEnd(adcTimer); adcTimer = NULL; }
+      adcRunning = false;
+      vTaskDelete(NULL);
+    }
     if (!adcRunning) { tail = adcRawHead; continue; }
 
     // Locate the next slot boundary in the raw stream
@@ -619,6 +625,13 @@ int audioDigitalPeak(bool clear) { int v = digPeak; if (clear) digPeak = 0; retu
 static void digTask(void *arg) {
   static int16_t buf[144 * 2];
   for (;;) {
+    if (updQuiet()) {                     // gives the DMA buffers back too
+      i2s_channel_disable(digChan);
+      i2s_del_channel(digChan);
+      digChan = NULL;
+      digRunning = false;
+      vTaskDelete(NULL);
+    }
     size_t got = 0;
     if (i2s_channel_read(digChan, buf, sizeof(buf), &got, 100) != ESP_OK || got < 12) continue;
     int frames = got / 4;
@@ -680,6 +693,12 @@ static bool adcStart() {
   timerAlarm(adcTimer, 16000000 / FT8_ADC_RATE - 1, true, 0);
   adcRunning = true;
   return true;
+#endif
+}
+
+void ft8StopForUpdate() {
+#ifdef BOARD_V3S
+  if (decTaskHandle) xTaskNotifyGive(decTaskHandle);   // an idle decoder wakes to end itself
 #endif
 }
 
@@ -1130,6 +1149,11 @@ static void ft8StoreResult(const Ft8Job *job, const Ft8Result *res) {
 static void ft8DecodeTask(void *) {
   for (;;) {
     ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+    if (updQuiet()) {
+      __atomic_store_n(&decState, DEC_IDLE, __ATOMIC_RELEASE);
+      decTaskHandle = NULL;
+      vTaskDelete(NULL);
+    }
     ft8Compute(&decJob, ft8StoreResult);
     __atomic_store_n(&decState, DEC_DONE, __ATOMIC_RELEASE);
   }

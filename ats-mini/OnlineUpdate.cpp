@@ -3,6 +3,7 @@
 #include "Ota.h"
 #include "Json.h"
 #include "OnlineUpdate.h"
+#include "Ft8Tx.h"
 
 #if defined(BOARD_V3S)
 
@@ -28,6 +29,9 @@
 #define UPD_TLS_HEADROOM  12288         // internal RAM that must be left for the rest of the job
 #define UPD_TRIES         3             // of a connection or a download that broke off
 #define UPD_RETRY_MS      3000
+#define UPD_QUIET_MS      8000          // longest wait for the radio to quiet down (a running decode)
+#define UPD_FAILED_MS     8000          // a failed install is shown this long before the restart
+#define UPD_NOTE_MAGIC    0x55504446    // "UPDF"
 
 // Part of every image built for this board. An image without it is refused after the download,
 // whatever its manifest says (the chip alone does not tell ESP32-S3 boards apart)
@@ -40,6 +44,10 @@ static UpdInfo info = {};
 static char imageUrl[UPD_URL_MAX + 64];
 static uint8_t imageSha[32];
 static uint32_t imageSize;
+static volatile bool installing, quiet;
+// Why the last install failed, kept over the restart that follows it
+static RTC_NOINIT_ATTR uint32_t failedMark;
+static RTC_NOINIT_ATTR char failedWhy[24];
 
 const char *updRunningBuild()
 {
@@ -62,6 +70,9 @@ void updInfo(UpdInfo &out)
 static bool stateBusy(uint8_t s) { return s == UPD_CHECKING || s == UPD_DOWNLOADING || s == UPD_VERIFYING; }
 
 bool updBusy() { return stateBusy(info.state); }
+bool updInstalling() { return installing; }
+bool updQuiet() { return quiet; }
+void updSetQuiet() { quiet = true; }
 
 const char *updStateWord(uint8_t state)
 {
@@ -432,8 +443,33 @@ static const char *download()
   return esp_https_ota_finish(ota) == ESP_OK ? NULL : "Bad image";
 }
 
+static void logInternal(const char *when)
+{
+  const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+  Serial.printf("[UPD] Internal RAM %s: %u free, largest block %u\r\n", when,
+                (unsigned)heap_caps_get_free_size(caps), (unsigned)heap_caps_get_largest_free_block(caps));
+}
+
+// Waits for the loop task to quiet the radio and for the tasks that end then
+static void enterUpdateMode()
+{
+  static const char * const ending[] = { "ft8_adc", "ft8_dig", "ft8_dec", "textrx", "sstv" };
+  logInternal("before");
+  installing = true;
+  uint32_t start = millis();
+  bool running = true;
+  while (running && millis() - start < UPD_QUIET_MS) {
+    vTaskDelay(pdMS_TO_TICKS(50));
+    running = !quiet;
+    for (const char *name : ending) running |= xTaskGetHandle(name) != NULL;
+  }
+  vTaskDelay(pdMS_TO_TICKS(500));   // the idle tasks free the stacks, closed pages their buffers
+  logInternal("after quieting");
+}
+
 static void installTask(void *)
 {
+  enterUpdateMode();
   Serial.printf("[UPD] Downloading %s\r\n", imageUrl);
   // Modem sleep slows the download to a crawl
   wifi_ps_type_t sleep = WiFi.getSleep();
@@ -450,8 +486,13 @@ static void installTask(void *)
   }
   tlsRelease();
   if (why) {
+    // Much has been switched off by now: restart to get the radio back, and keep the reason
     WiFi.setSleep(sleep);
     fail(why);
+    strlcpy(failedWhy, why, sizeof(failedWhy));
+    failedMark = UPD_NOTE_MAGIC;
+    vTaskDelay(pdMS_TO_TICKS(UPD_FAILED_MS));
+    otaRestartSoon();
   } else {
     Serial.println("[UPD] Installed, restarting");
     info.percent = 100;
@@ -481,7 +522,7 @@ static bool claim(uint8_t state, uint8_t from)
 static bool start(uint8_t state, uint8_t from, TaskFunction_t task)
 {
   mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree);
-  if (updBusy()) return false;
+  if (updBusy() || installing) return false;
   if (WiFi.status() != WL_CONNECTED) { fail("No Wi-Fi"); return false; }
   if (!claim(state, from)) return false;
   if (xTaskCreate(task, "update", UPD_TASK_STACK, NULL, 2, NULL) == pdPASS) return true;
@@ -497,7 +538,8 @@ bool updCheck()
 bool updInstall()
 {
   // A pending image must be confirmed first: its other slot is what a rollback needs
-  const char *why = otaRefuseReason();
+  if (installing) return false;
+  const char *why = ft8TxBusy() ? "Transmitting" : otaRefuseReason();
   if (why) { fail(why); return false; }
   return start(UPD_DOWNLOADING, UPD_AVAILABLE, installTask);
 }
@@ -538,6 +580,12 @@ static void sendInfo(AsyncWebServerRequest *request)
 
 void updRegisterRoutes(AsyncWebServer &server)
 {
+  if (failedMark == UPD_NOTE_MAGIC && esp_reset_reason() == ESP_RST_SW) {
+    failedWhy[sizeof(failedWhy) - 1] = '\0';
+    setState(UPD_FAILED, failedWhy);
+  }
+  failedMark = 0;
+
   server.on("/api/update", HTTP_GET, [] (AsyncWebServerRequest *request) {
     sendInfo(request);
   });

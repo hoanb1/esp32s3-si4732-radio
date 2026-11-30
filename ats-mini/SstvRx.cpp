@@ -4,6 +4,7 @@
 
 #include "Common.h"
 #include "Utils.h"
+#include "OnlineUpdate.h"
 #include <ESPAsyncWebServer.h>
 #include <atomic>
 #include <new>
@@ -111,6 +112,7 @@ static void sstvTask(void *)
   TickType_t testTick = 0;
 
   for (;;) {
+    if (updQuiet()) vTaskDelete(NULL);    // an update takes the RAM
     bool restarted = restart.exchange(false);
     if (restarted) resetReceiver();
 

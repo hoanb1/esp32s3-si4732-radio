@@ -513,9 +513,15 @@ static void heapWatchdog()
   }
 }
 
+void netUpdateMode()
+{
+  ws.closeAll(1012, "updating");
+}
+
 void netTickTime()
 {
   otaTickTime();
+  if(updInstalling()) { wsTick(); return; }   // no roaming, scans or controls during an install
   optionsApply();
   wsTick();
   processControlQueue();
@@ -2316,6 +2322,11 @@ static void webInit()
   // Low on heap: refuse at once (the page retries) rather than crash half-way through a response
   server.addMiddleware([] (AsyncWebServerRequest *request, ArMiddlewareNext next) {
     powerNetActivity();   // holds the Wi-Fi off timer back
+    // During an install only its progress is served
+    if (updInstalling() && request->url() != "/api/update" && request->url() != "/api/ota") {
+      sendBusy(request);
+      return;
+    }
     if (heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < HTTP_MIN_BLOCK) {
       sendBusy(request);
       return;

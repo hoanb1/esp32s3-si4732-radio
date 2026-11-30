@@ -5,6 +5,7 @@
 #include "Common.h"
 #include "CwDecoder.h"
 #include "RttyDecoder.h"
+#include "OnlineUpdate.h"
 #include <ESPAsyncWebServer.h>
 #include <atomic>
 #include <new>
@@ -72,6 +73,7 @@ static void textRxTask(void *)
   float load = 0;
 
   for (;;) {
+    if (updQuiet()) vTaskDelete(NULL);    // an update takes the RAM
     if (restart.exchange(false)) {
       kind = mode.load();
       ringTail.store(ringHead.load());

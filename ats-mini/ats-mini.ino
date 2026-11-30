@@ -19,6 +19,7 @@
 #include "EIBI.h"
 #include "Options.h"
 #include "Ft8Tx.h"
+#include "OnlineUpdate.h"
 #include "PskReporter.h"
 #include "StationEdit.h"
 #include "Layout-FT8.h"
@@ -884,9 +885,35 @@ static bool v3sRestSync()
 //
 // Main event loop
 //
+#if defined(BOARD_V3S)
+// While an update installs the radio only keeps Wi-Fi up and shows the progress: everything that
+// needs internal RAM or competes with the download stops, until the restart that ends the install
+static bool updModeTick()
+{
+  if(!updInstalling()) return(false);
+  if(!updQuiet())
+  {
+    if(!v3sEditDirty()) prefsSave(SAVE_ALL);
+    muteOn(MUTE_FORCE, true);
+    currentCmd = CMD_UPDATE;
+    netUpdateMode();
+    updSetQuiet();
+    ft8StopForUpdate();
+    drawScreen();
+  }
+  netTickTime();
+  if(updPageTick()) drawScreen();
+  delay(20);
+  return(true);
+}
+#endif
+
 void loop()
 {
   otaLoopAlive();
+#if defined(BOARD_V3S)
+  if(updModeTick()) return;
+#endif
   uint32_t currentTime = millis();
   uint32_t loopStart = micros();
   bool needRedraw = false;
