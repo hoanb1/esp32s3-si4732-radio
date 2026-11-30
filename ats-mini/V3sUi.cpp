@@ -186,8 +186,8 @@ static bool slimElement(uint8_t e) { return e == V3E_FREQ || e == V3E_MODE || e 
 bool v3sCompact()
 {
   uint8_t dig = ft8GetDigitalMode();
-  // Another decoder mode starts folded
-  if(dig != unfoldedDig) { unfoldedDig = dig; unfolded = armed = false; }
+  // Another decoder mode starts folded. A previewed memory is not one yet
+  if(dig != unfoldedDig && currentCmd != CMD_MEMORY) { unfoldedDig = dig; unfolded = armed = false; }
   // Editors and seek need the controls
   return dig != FT8_DIG_OFF && !unfolded && !v3sTileEditing() &&
          currentCmd != CMD_FREQ && currentCmd != CMD_SEEK;
