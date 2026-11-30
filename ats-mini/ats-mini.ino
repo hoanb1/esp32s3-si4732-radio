@@ -27,6 +27,7 @@
 #include "esp_bt.h"
 #include "AutoCal.h"
 #include "V3sUi.h"
+#include "WifiPage.h"
 #include "MenuScreen.h"
 #include "BandScan.h"
 #include "PowerSave.h"
@@ -1230,6 +1231,7 @@ void loop()
   v3sEditSync();
   if(currentCmd != CMD_FREQ) v3sDigitSel = false;
   if(v3sToastExpired()) needRedraw = true;
+  needRedraw |= wifiPageTick();
   // Unused tabs: the focus returns to the last used tab. The decoder screens take
   // the knob back for their views
   if(currentCmd == CMD_TABS && !pb1st.isPressed && (long)(currentTime - elapsedCommand) >= V3S_TABS_TIMEOUT)
@@ -1303,6 +1305,9 @@ void loop()
     if(currentCmd != CMD_VOLUME && currentCmd != CMD_FREQ && !v3sEditDirty() && !(currentCmd == CMD_STATION && stationEditDirty()))
 #endif
     if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_STATION && currentCmd != CMD_RENAME && currentCmd != CMD_AUTOCAL)
+#if defined(BOARD_V3S)
+    if(currentCmd != CMD_WIFI)
+#endif
     {
       currentCmd = CMD_NONE;
       needRedraw = true;

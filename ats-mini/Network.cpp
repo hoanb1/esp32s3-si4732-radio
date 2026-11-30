@@ -26,6 +26,7 @@
 #include "BandScan.h"
 #include "MenuScreen.h"
 #include "PowerSave.h"
+#include "WifiNet.h"
 
 #include <WiFi.h>
 #include <AsyncTCP.h>
@@ -42,7 +43,7 @@ extern "C" {
 #include <sys/time.h>
 
 #define CONNECT_TIME    1500  // Delay before connecting WiFi after request
-#define MAX_WIFI_SLOTS  8     // Support saving and scanning up to 8 WiFi networks
+#define MAX_WIFI_SLOTS  WIFI_SLOTS
 
 //
 // Access Point (AP) mode settings
@@ -57,15 +58,10 @@ static uint16_t ajaxInterval = 1500;
 static bool itIsTimeToWiFi = false;
 static uint32_t connectTime = millis();
 static bool webServerStarted = false;
-static bool doScanRequested = false;
+static bool roamScanning = false;
+static void wifiTick();
 
-struct ScannedAP {
-  char ssid[33];
-  int32_t rssi;
-  int32_t ch;
-  bool enc;
-};
-static ScannedAP lastScannedAPs[16];
+static WifiAp lastScannedAPs[WIFI_SCAN_MAX];
 static int lastScannedCount = 0;
 
 // Settings
@@ -328,38 +324,42 @@ static const String webUtcOffsetSelector();
 static const String webThemeSelector();
 static const String webConfigPage();
 
+// Copies the driver's scan result: one entry per SSID (the strongest), strongest first
+static void collectScan(int n)
+{
+  lastScannedCount = 0;
+  Serial.printf("[WiFi] Scanned %d 2.4GHz networks:\r\n", n);
+  for (int i = 0; i < n; i++) {
+    String s = WiFi.SSID(i);
+    if (s.length() == 0) continue;
+    int32_t rssi = WiFi.RSSI(i);
+    int j = 0;
+    while (j < lastScannedCount && strcmp(lastScannedAPs[j].ssid, s.c_str())) j++;
+    if (j < lastScannedCount) {
+      if (rssi <= lastScannedAPs[j].rssi) continue;
+    } else if (lastScannedCount < WIFI_SCAN_MAX) {
+      lastScannedCount++;
+    } else {
+      j = WIFI_SCAN_MAX - 1;   // full: replace the weakest
+      if (rssi <= lastScannedAPs[j].rssi) continue;
+    }
+    // Keep the list sorted: stronger entries move up
+    while (j > 0 && lastScannedAPs[j - 1].rssi < rssi) { lastScannedAPs[j] = lastScannedAPs[j - 1]; j--; }
+    strlcpy(lastScannedAPs[j].ssid, s.c_str(), sizeof(lastScannedAPs[j].ssid));
+    lastScannedAPs[j].rssi = rssi;
+    lastScannedAPs[j].ch = WiFi.channel(i);
+    lastScannedAPs[j].enc = (WiFi.encryptionType(i) != WIFI_AUTH_OPEN);
+  }
+  for (int i = 0; i < lastScannedCount; i++)
+    Serial.printf("  - '%s' (%d dBm, CH%d)\r\n", lastScannedAPs[i].ssid, (int)lastScannedAPs[i].rssi, (int)lastScannedAPs[i].ch);
+  WiFi.scanDelete();
+}
+
+// Blocking scan, only for the connect at start-up
 static void performWifiScan()
 {
   bool wasApActive = (WiFi.getMode() & WIFI_AP) != 0;
-  int n = WiFi.scanNetworks(false, false, false, 120);
-  lastScannedCount = 0;
-  Serial.printf("[WiFi] Scanned %d 2.4GHz networks:\r\n", n);
-  for (int i = 0; i < n && lastScannedCount < 16; i++) {
-    String s = WiFi.SSID(i);
-    if (s.length() == 0) continue;
-    // Deduplicate same SSID keeping strongest RSSI
-    bool exists = false;
-    for (int j = 0; j < lastScannedCount; j++) {
-      if (strcmp(lastScannedAPs[j].ssid, s.c_str()) == 0) {
-        if (WiFi.RSSI(i) > lastScannedAPs[j].rssi) {
-          lastScannedAPs[j].rssi = WiFi.RSSI(i);
-          lastScannedAPs[j].ch = WiFi.channel(i);
-        }
-        exists = true;
-        break;
-      }
-    }
-    if (!exists) {
-      strncpy(lastScannedAPs[lastScannedCount].ssid, s.c_str(), 32);
-      lastScannedAPs[lastScannedCount].ssid[32] = '\0';
-      lastScannedAPs[lastScannedCount].rssi = WiFi.RSSI(i);
-      lastScannedAPs[lastScannedCount].ch = WiFi.channel(i);
-      lastScannedAPs[lastScannedCount].enc = (WiFi.encryptionType(i) != WIFI_AUTH_OPEN);
-      Serial.printf("  - '%s' (%d dBm, CH%d)\r\n", lastScannedAPs[lastScannedCount].ssid, (int)WiFi.RSSI(i), (int)WiFi.channel(i));
-      lastScannedCount++;
-    }
-  }
-  WiFi.scanDelete();
+  collectScan(WiFi.scanNetworks(false, false, false, 120));
   if (wasApActive && WiFi.status() != WL_CONNECTED) {
     WiFi.setAutoReconnect(false);
     WiFi.disconnect(false, true);
@@ -403,11 +403,10 @@ static void gwPingOk(esp_ping_handle_t hdl, void *args) { gwLastReplyMs = millis
 static void roamTick()
 {
   static uint32_t lowSince = 0, lastScanMs = 0;
-  static bool scanning = false;
-  if (scanning) {
+  if (roamScanning) {
     int n = WiFi.scanComplete();
     if (n == WIFI_SCAN_RUNNING) return;
-    scanning = false;
+    roamScanning = false;
     if (n > 0 && WiFi.status() == WL_CONNECTED) {
       int cur = WiFi.RSSI(), best = -1000, bi = -1;
       String curB = WiFi.BSSIDstr();
@@ -433,7 +432,7 @@ static void roamTick()
   if (millis() - lowSince < ROAM_LOW_S * 1000UL || (lastScanMs && millis() - lastScanMs < ROAM_GAP_S * 1000UL)) return;
   if (ft8TxBusy() || WiFi.scanComplete() == WIFI_SCAN_RUNNING) return;
   lastScanMs = millis();
-  scanning = WiFi.scanNetworks(true, false, false, 300, 0, WiFi.SSID().c_str()) == WIFI_SCAN_RUNNING;
+  roamScanning = WiFi.scanNetworks(true, false, false, 300, 0, WiFi.SSID().c_str()) == WIFI_SCAN_RUNNING;
 }
 
 static void gatewayWatchdog()
@@ -521,10 +520,7 @@ void netTickTime()
   wsTick();
   processControlQueue();
 
-  if (doScanRequested) {
-    doScanRequested = false;
-    performWifiScan();
-  }
+  wifiTick();
 
   // Connect to WiFi if requested
   if(itIsTimeToWiFi && ((millis() - connectTime) > CONNECT_TIME))
@@ -535,10 +531,13 @@ void netTickTime()
     return;
   }
 
+  heapWatchdog();
+  // A join or a scan owns the radio: no reconnect, roam or hotspot fallback meanwhile
+  if (netJoinState() == WIFI_JOIN_BUSY || netScanBusy()) return;
+
   // Auto-reconnect watchdog if STA drops connection, with automatic fallback to Open Hotspot AP
   gatewayWatchdog();
   roamTick();
-  heapWatchdog();
   static uint32_t lastWifiCheckMs = 0;
   static uint8_t disconnectTicks = 0;
   if (millis() - lastWifiCheckMs >= 6000) {
@@ -778,6 +777,227 @@ static String wifiPassToSave(const String *ssids, const String *passes, int slot
   for (int i = 0; i < MAX_WIFI_SLOTS; i++)
     if (ssids[i] == ssid) return passes[i];
   return given;
+}
+
+//
+// Background scan and join (WifiNet.h). Requests may come from the web task: they only set
+// flags, the work happens in wifiTick() on the loop task.
+//
+#define SCAN_TIMEOUT_MS 20000
+#define JOIN_TIMEOUT_MS 15000
+#define JOIN_SETTLE_MS    800   // the old association may still read as connected
+
+enum { SCAN_IDLE, SCAN_PENDING, SCAN_RUNNING };
+static volatile uint8_t scanState = SCAN_IDLE;
+static bool scanBad = false;
+static uint32_t scanDoneMs = 0, scanStartMs = 0;
+static wifi_mode_t scanPrevMode = WIFI_MODE_NULL;
+
+static uint8_t joinState = WIFI_JOIN_IDLE;
+static bool joinPending = false;
+static char joinSsid[33], joinPass[65];
+static String joinPrevSsid, joinPrevPass;
+static uint32_t joinStartMs = 0, joinRetryMs = 0;
+static volatile uint8_t joinReason = 0;       // pending retry
+static volatile uint8_t joinFailReason = 0;   // the last one, kept across retries
+
+void netScanStart()
+{
+  if (scanState == SCAN_IDLE) scanState = SCAN_PENDING;
+}
+
+bool netScanBusy() { return scanState != SCAN_IDLE; }
+bool netScanFailed() { return scanBad; }
+uint32_t netScanDoneAt() { return scanDoneMs; }
+int netScanCount() { return lastScannedCount; }
+const WifiAp &netScanAp(int i) { return lastScannedAPs[constrain(i, 0, WIFI_SCAN_MAX - 1)]; }
+
+static void scanEnd(bool ok)
+{
+  scanState = SCAN_IDLE;
+  scanBad = !ok;
+  scanDoneMs = millis() | 1;
+  // A scan on the hotspot switches the station on: back to the hotspot alone
+  if (scanPrevMode == WIFI_MODE_AP && WiFi.status() != WL_CONNECTED) WiFi.mode(WIFI_AP);
+}
+
+static void scanTick()
+{
+  if (scanState == SCAN_PENDING) {
+    if (joinPending || joinState == WIFI_JOIN_BUSY) return;
+    if (WiFi.getMode() == WIFI_MODE_NULL) { scanPrevMode = WIFI_MODE_NULL; scanEnd(false); return; }
+    // A roam scan or a transmission finishes first
+    if (roamScanning) roamTick();
+    if (roamScanning || ft8TxBusy() || WiFi.scanComplete() == WIFI_SCAN_RUNNING) return;
+    scanPrevMode = WiFi.getMode();
+    // Asynchronous: the driver returns to the home channel between channels, the link stays up
+    if (WiFi.scanNetworks(true, false, false, 120) == WIFI_SCAN_FAILED) { scanEnd(false); return; }
+    scanState = SCAN_RUNNING;
+    scanStartMs = millis();
+  } else if (scanState == SCAN_RUNNING) {
+    int n = WiFi.scanComplete();
+    if (n >= 0) { collectScan(n); scanEnd(true); }
+    else if (n == WIFI_SCAN_FAILED || millis() - scanStartMs > SCAN_TIMEOUT_MS) { WiFi.scanDelete(); scanEnd(false); }
+  }
+}
+
+int netSavedList(char names[WIFI_SLOTS][33])
+{
+  Preferences p;
+  String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
+  p.begin("network", true, STORAGE_PARTITION);
+  readWifiSlots(p, ssids, passes);
+  p.end();
+  int n = 0;
+  for (int i = 0; i < MAX_WIFI_SLOTS; i++) {
+    if (ssids[i] == "") continue;
+    int j = 0;
+    while (j < n && ssids[i] != names[j]) j++;
+    if (j == n) strlcpy(names[n++], ssids[i].c_str(), 33);
+  }
+  return n;
+}
+
+bool netSavedPassword(const char *ssid, char *pass, size_t size)
+{
+  Preferences p;
+  String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
+  p.begin("network", true, STORAGE_PARTITION);
+  readWifiSlots(p, ssids, passes);
+  p.end();
+  for (int i = 0; i < MAX_WIFI_SLOTS; i++)
+    if (ssids[i] != "" && ssids[i] == ssid) { strlcpy(pass, passes[i].c_str(), size); return true; }
+  return false;
+}
+
+// Updates the slot of this SSID, else takes the first empty one (else the last)
+static void netSaveNetwork(const char *ssid, const char *pass)
+{
+  Preferences p;
+  String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
+  p.begin("network", false, STORAGE_PARTITION);
+  readWifiSlots(p, ssids, passes);
+  int slot = -1;
+  for (int i = 0; i < MAX_WIFI_SLOTS && slot < 0; i++)
+    if (ssids[i] == ssid) slot = i;
+  for (int i = 0; i < MAX_WIFI_SLOTS && slot < 0; i++)
+    if (ssids[i] == "") slot = i;
+  if (slot < 0) slot = MAX_WIFI_SLOTS - 1;
+  if (ssids[slot] != ssid || passes[slot] != pass) {
+    char kS[16], kP[16];
+    snprintf(kS, sizeof(kS), "wifissid%d", slot + 1);
+    snprintf(kP, sizeof(kP), "wifipass%d", slot + 1);
+    p.putString(kS, ssid);
+    p.putString(kP, pass);
+  }
+  p.end();
+}
+
+void netForget(const char *ssid)
+{
+  Preferences p;
+  String ssids[MAX_WIFI_SLOTS], passes[MAX_WIFI_SLOTS];
+  p.begin("network", false, STORAGE_PARTITION);
+  readWifiSlots(p, ssids, passes);
+  for (int i = 0; i < MAX_WIFI_SLOTS; i++) {
+    if (ssids[i] != ssid) continue;
+    char kS[16], kP[16];
+    snprintf(kS, sizeof(kS), "wifissid%d", i + 1);
+    snprintf(kP, sizeof(kP), "wifipass%d", i + 1);
+    p.remove(kS);
+    p.remove(kP);
+  }
+  p.end();
+}
+
+void netJoinStart(const char *ssid, const char *password)
+{
+  if (joinState == WIFI_JOIN_BUSY) return;
+  strlcpy(joinSsid, ssid, sizeof(joinSsid));
+  strlcpy(joinPass, password, sizeof(joinPass));
+  joinPending = true;
+  joinState = WIFI_JOIN_BUSY;
+}
+
+uint8_t netJoinState() { return joinState; }
+
+static void joinEvent(arduino_event_id_t event, arduino_event_info_t info)
+{
+  // Leaving the previous network is our own doing, not a failure
+  if (info.wifi_sta_disconnected.reason != WIFI_REASON_ASSOC_LEAVE)
+    joinReason = joinFailReason = info.wifi_sta_disconnected.reason;
+}
+
+static void joinFail(uint8_t state)
+{
+  Serial.printf("[WiFi] Join '%s' failed (state %u, reason %u)\r\n", joinSsid, state, joinFailReason);
+  joinState = state;
+  WiFi.disconnect(false, false);
+  if (joinPrevSsid != "") {
+    WiFi.setAutoReconnect(true);
+    WiFi.begin(joinPrevSsid.c_str(), joinPrevPass.c_str());
+  } else {
+    wifiInitAP();
+  }
+}
+
+static void joinTick()
+{
+  if (joinPending) {
+    // A running scan would make the driver refuse the connect
+    if (scanState == SCAN_RUNNING || roamScanning) { if (roamScanning) roamTick(); return; }
+    joinPending = false;
+    static bool hooked = false;
+    if (!hooked) { WiFi.onEvent(joinEvent, ARDUINO_EVENT_WIFI_STA_DISCONNECTED); hooked = true; }
+    bool connected = WiFi.status() == WL_CONNECTED;
+    joinPrevSsid = connected ? WiFi.SSID() : String("");
+    joinPrevPass = connected ? WiFi.psk() : String("");
+    if (wifiModeIdx <= NET_AP_ONLY) { wifiModeIdx = NET_AP_CONNECT; prefsRequestSave(SAVE_ALL); }
+    itIsTimeToWiFi = false;
+    WiFi.setAutoReconnect(false);
+    WiFi.disconnect(false, false);
+    delay(100);
+    WiFi.mode(WIFI_STA);
+    WiFi.setSleep(false);
+    WiFi.setScanMethod(WIFI_ALL_CHANNEL_SCAN);
+    WiFi.setSortMethod(WIFI_CONNECT_AP_BY_SIGNAL);
+    loginLoad();
+    webInit();
+    joinReason = joinFailReason = 0;
+    Serial.printf("[WiFi] Joining '%s'\r\n", joinSsid);
+    WiFi.begin(joinSsid, joinPass);
+    joinStartMs = joinRetryMs = millis();
+    return;
+  }
+  if (joinState != WIFI_JOIN_BUSY) return;
+  uint32_t t = millis() - joinStartMs;
+  if (t < JOIN_SETTLE_MS) return;
+  if (WiFi.status() == WL_CONNECTED && WiFi.SSID() == joinSsid) {
+    joinState = WIFI_JOIN_OK;
+    netSaveNetwork(joinSsid, joinPass);
+    WiFi.setAutoReconnect(true);
+    WiFi.setTxPower(WIFI_POWER_19_5dBm);
+    sntpStart();
+    ajaxInterval = 1000;
+    ft8AddLog("[INFO] Connected to Wi-Fi '%s' - IP: %s", joinSsid, WiFi.localIP().toString().c_str());
+    return;
+  }
+  // Give a wrong password a few seconds: one handshake time-out also happens on a weak link
+  uint8_t why = joinFailReason;
+  bool badPass = why == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT || why == WIFI_REASON_AUTH_FAIL ||
+                 why == WIFI_REASON_HANDSHAKE_TIMEOUT;
+  if (badPass && t > 6000) joinFail(WIFI_JOIN_PASSWORD);
+  else if (t > JOIN_TIMEOUT_MS)
+    joinFail(badPass ? WIFI_JOIN_PASSWORD : why == WIFI_REASON_NO_AP_FOUND ? WIFI_JOIN_NOT_FOUND : WIFI_JOIN_TIMEOUT);
+  else if (joinReason && WiFi.status() != WL_CONNECTED) {
+    if (millis() - joinRetryMs > 5000) { joinRetryMs = millis(); joinReason = 0; WiFi.reconnect(); }
+  }
+}
+
+static void wifiTick()
+{
+  joinTick();
+  scanTick();
 }
 
 //
@@ -2391,7 +2611,13 @@ static void webInit()
 
   // /api/wifi/scan - Scan nearby 2.4GHz WiFi networks and return JSON list
   server.on("/api/wifi/scan", HTTP_GET, [] (AsyncWebServerRequest *request) {
-    performWifiScan();
+    // Starts a background scan; the page asks again until the result (an array) is there
+    if (netScanBusy() || !netScanDoneAt() || millis() - netScanDoneAt() > 10000) {
+      netScanStart();
+      request->send(202, "application/json", "{\"scanning\":true}");
+      return;
+    }
+    if (netScanFailed()) { request->send(500, "application/json", "{\"error\":\"scan failed\"}"); return; }
     String out = "[";
     for (int i = 0; i < lastScannedCount; i++) {
       if (i > 0) out += ",";

@@ -14,6 +14,7 @@
 #include "AutoCal.h"
 #include "V3sUi.h"
 #include "MenuScreen.h"
+#include "WifiPage.h"
 #include "Ft8Tx.h"
 #include "Storage.h"
 #include "PerfMon.h"
@@ -731,6 +732,10 @@ static void doWiFiMode(int16_t enc)
   wifiModeIdx = wrap_range(wifiModeIdx, enc, 0, LAST_ITEM(wifiModeDesc));
 }
 
+#if defined(BOARD_V3S)
+const char *wifiModeName() { return(wifiModeDesc[wifiModeIdx]); }
+#endif
+
 static void clickWiFiMode(uint8_t mode, bool shortPress)
 {
   currentCmd = CMD_NONE;
@@ -1336,6 +1341,9 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_SLEEP:     doSleep(enca);break;
     case CMD_SLEEPMODE: doSleepMode(scrollDirection * enc);break;
     case CMD_WIFIMODE:  doWiFiMode(scrollDirection * enc);break;
+#if defined(BOARD_V3S)
+    case CMD_WIFI:      wifiPageTurn(scrollDirection * enc, scrollDirection * enca);break;
+#endif
     case CMD_ZOOM:      doZoom(enc);break;
     case CMD_SCROLL:    doScrollDir(enc);break;
     case CMD_UTCOFFSET: doUTCOffset(scrollDirection * enc);break;
@@ -1370,7 +1378,7 @@ static void clickTabs(uint8_t element)
     case V3E_IP:      v3sOpenDirect(PG_NETWORK); break;
     case V3E_TIMER:   currentCmd = CMD_SLEEPTIMER; break;
     case V3E_VOLUME:  currentCmd = CMD_VOLUME; break;
-    case V3E_WIFI:    currentCmd = CMD_WIFIMODE; break;
+    case V3E_WIFI:    wifiPageOpen(CMD_NONE); break;
     case V3E_BATTERY: v3sOpenDirect(PG_POWER); break;
     // The knob then seeks, a station per detent
     case V3E_SCALE:

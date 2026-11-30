@@ -7,6 +7,7 @@
 #include "StationEdit.h"
 #include "AutoCal.h"
 #include "BandScan.h"
+#include "WifiPage.h"
 
 #if defined(BOARD_V3S)
 
@@ -414,6 +415,7 @@ bool drawV3sMenu()
 
   if(cmd == CMD_AUTOCAL) drawAutoCalScreen();
   else if(cmd == CMD_SCAN) drawScan();
+  else if(cmd == CMD_WIFI) wifiPageDraw();
   else if(cmd == CMD_STEP && currentMode != FM) drawStepGrid();
   else if(v3sIsList(cmd) && (cmd != CMD_STATION || stationEditInList())) drawList(cmd);
   else if(v3sNumberInfo(cmd, number)) drawNumber(number);

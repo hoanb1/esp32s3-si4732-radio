@@ -2265,7 +2265,13 @@ async function scanWifi() {
   el.classList.remove('hidden');
   el.textContent = 'Scanning 2.4 GHz networks…';
   try {
-    const list = await req('/api/wifi/scan', {}, 'json', 12000);
+    // The scan runs in the background on the radio: ask until the list is there
+    let list;
+    for (let i = 0; i < 12 && !Array.isArray(list); i++) {
+      if (i) await new Promise(r => setTimeout(r, 1000));
+      list = await req('/api/wifi/scan', {}, 'json', 12000);
+    }
+    if (!Array.isArray(list)) throw new Error('timeout');
     el.innerHTML = list.length
       ? 'Found (click to fill an empty slot): ' + list.map(a => `<button class="sm" style="margin:2px" data-ssid="${esc(a.ssid)}">${esc(a.ssid)} (${a.rssi} dBm)</button>`).join('')
       : 'No networks found';

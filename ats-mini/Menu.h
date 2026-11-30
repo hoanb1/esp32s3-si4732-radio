@@ -53,7 +53,8 @@
 #define CMD_FREQUNIT   0x3400 // | V3S: frequency unit of the band
 #define CMD_RENAME     0x3500 // | V3S: memory or preset name
 #define CMD_POWER      0x3600 // | Power item
-#define CMD_SLEEPTIMER 0x3700 //-+ V3S: bedtime Sleep Timer
+#define CMD_SLEEPTIMER 0x3700 // | V3S: bedtime Sleep Timer
+#define CMD_WIFI       0x3800 //-+ V3S: Wi-Fi page
 
 // UI Layouts
 #define UI_DEFAULT  0
@@ -142,5 +143,9 @@ void changeDigitalMode(uint8_t dig);                           // FT8_DIG_*
 bool memoryDeletePending(uint8_t idx);   // second push deletes this slot
 bool tuneToMemory(const Memory *memory, int stepIdx = -1, int bwIdx = -1);
 uint8_t getDefaultBwIdx(uint8_t mode);
+
+#if defined(BOARD_V3S)
+const char *wifiModeName();
+#endif
 
 #endif // MENU_H

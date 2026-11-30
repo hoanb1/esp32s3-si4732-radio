@@ -71,7 +71,7 @@ static const V3sItem v3sDisplayItems[] =
 };
 static const V3sItem v3sNetworkItems[] =
 {
-  {"Wi-Fi", VI_WIFI, ACT_EDIT, CMD_WIFIMODE},
+  {"Wi-Fi", VI_WIFI, ACT_EDIT, CMD_WIFI},
   {"UTC Offset", VI_CLOCK, ACT_EDIT, CMD_UTCOFFSET},
   {"Load EiBi", VI_DOWNLOAD, ACT_EIBI, 0},
 };
@@ -539,7 +539,7 @@ void v3sEditSync()
   {
     v3sEdit.cmd = currentCmd;
     v3sOptCursor = 0;
-    v3sEdit.parent = v3sIsNav(v3sLastCmd) ? v3sLastCmd : CMD_NONE;
+    v3sEdit.parent = v3sIsNav(v3sLastCmd) || v3sLastCmd == CMD_WIFI ? v3sLastCmd : CMD_NONE;
     v3sPskrPreview = pskrEnabled();
     v3sPowerPreview = powerCfg[v3sPowerItem];
     v3sTimerPreview = v3sTimerIndex();
@@ -724,7 +724,10 @@ static void v3sActivate()
   switch(it.act)
   {
     case ACT_PAGE:    v3sOpenPage(it.arg); break;
-    case ACT_EDIT:    currentCmd = it.arg; break;
+    case ACT_EDIT:
+      if(it.arg == CMD_WIFI) wifiPageOpen(CMD_GROUP);
+      else currentCmd = it.arg;
+      break;
     case ACT_CLEAR:
       ft8ClearTraffic();
       v3sShowPage(PG_FT8);
@@ -759,6 +762,7 @@ static bool v3sIsOpt(uint16_t cmd);
 static bool v3sEditClick(uint16_t cmd)
 {
   if(v3sIsNav(cmd)) { v3sActivate(); return(true); }
+  if(cmd == CMD_WIFI) { wifiPageClick(); return(true); }
   if(cmd == CMD_ABOUT) return(true);
 
   // Tune: a push opens the digit (step) selector and confirms it
@@ -844,6 +848,7 @@ void v3sBack()
   switch(cmd)
   {
     case CMD_ABOUT:    v3sShowPage(PG_SYSTEM); break;
+    case CMD_WIFI:     wifiPageBack(); break;
     case CMD_SEEK:     v3sSeekDone(); break;
     case CMD_SCAN:     v3sScanLeave(); break;
     case CMD_FREQ:
@@ -1045,7 +1050,7 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
       if(!sleepTimerMinutes()) strlcpy(v, "Off", n);
       else snprintf(v, n, "%u min left", sleepTimerLeft());
       break;
-    case CMD_WIFIMODE:  strlcpy(v, wifiModeDesc[wifiModeIdx], n); break;
+    case CMD_WIFI:      strlcpy(v, wifiModeDesc[wifiModeIdx], n); break;
     case CMD_UTCOFFSET:
       snprintf(v, n, "%s %s", utcOffsets[utcOffsetIdx].desc, utcOffsets[utcOffsetIdx].city);
       break;
@@ -1189,6 +1194,7 @@ void v3sListHeader(uint16_t cmd, char *title, size_t size, uint8_t *icon)
   if(cmd == CMD_STATION) { t = "My Station"; *icon = VI_PERSON; }
   else if(cmd == CMD_POWER) { t = powerName[v3sPowerItem]; *icon = v3sPowerItems[v3sPowerItem].icon; }
   else if(cmd == CMD_MEMORY) { t = v3sMemCatName[v3sMemCat]; *icon = VI_MEMORY; }
+  else if(cmd == CMD_WIFIMODE) { t = "Wi-Fi mode"; *icon = VI_WIFI; }
   else for(int page = 0; page < PG_COUNT; page++)
     for(int i = 0; i < v3sPages[page].count; i++)
     {
