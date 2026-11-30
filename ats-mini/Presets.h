@@ -31,7 +31,6 @@ struct Preset
   uint8_t  band;
   uint8_t  mode;       // FM, LSB, USB, AM
   uint8_t  dig;        // FT8_DIG_*
-  int8_t   stepIdx;    // -1: keep the band's
   int8_t   bwIdx;      // -1: keep the band's
   uint8_t  category;   // PresetCategory
   uint16_t id;         // Built-ins only: stable across firmware versions
@@ -44,7 +43,7 @@ struct __attribute__((packed)) PresetOverride
 {
   uint8_t  flags;
   uint8_t  mode;
-  int8_t   stepIdx;
+  int8_t   unusedStep;  // Was the tuning step: kept for the record layout
   int8_t   bwIdx;
   uint32_t freqHz;
   char     name[PRESET_NAME_LEN];
@@ -54,7 +53,7 @@ struct __attribute__((packed)) PresetOverride
 struct __attribute__((packed)) MemoryExtra
 {
   uint32_t stamp;      // Hash of the Memory it belongs to
-  int8_t   stepIdx;
+  int8_t   unusedStep;  // Was the tuning step: kept for the record layout
   int8_t   bwIdx;
   char     name[PRESET_NAME_LEN];
   uint8_t  dig;        // FT8_DIG_* + 1, 0: not stored. Last: older records end before it
@@ -87,7 +86,7 @@ void presetFormatName(char *buf, size_t len, uint32_t freqHz, uint8_t mode, uint
 extern MemoryExtra memoryExtras[];
 
 // Call after memories[slot] holds its new value
-void memorySetExtra(int slot, const char *name, int8_t stepIdx, int8_t bwIdx, int dig = -1);
+void memorySetExtra(int slot, const char *name, int8_t bwIdx, int dig = -1);
 void memoryClearExtra(int slot);
 // The extra record of the slot, NULL when it has none
 const MemoryExtra *memoryExtra(int slot);

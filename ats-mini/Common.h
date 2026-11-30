@@ -73,7 +73,7 @@ typedef struct
   uint16_t minimumFreq;   // Minimum frequency of the band
   uint16_t maximumFreq;   // Maximum frequency of the band
   uint16_t currentFreq;   // Default frequency or current frequency
-  int8_t currentStepIdx;  // Default frequency step
+  uint8_t spacingKhz;     // AM channel spacing, for the chip seek and the band scan
   int8_t bandwidthIdx;    // Index of the table bandwidthFM, bandwidthAM or bandwidthSSB;
 } Band;
 

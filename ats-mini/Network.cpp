@@ -165,7 +165,6 @@ static const struct { const char *path; const char *action; } REMOTE_ALLOWED[] =
   { "/api/scan", NULL },
   { REMOTE_CONTROL, "tune" },
   { REMOTE_CONTROL, "freq" },
-  { REMOTE_CONTROL, "step" },
   { REMOTE_CONTROL, "band" },
   { REMOTE_CONTROL, "mode" },
   { REMOTE_CONTROL, "dig_mode" },
@@ -1216,11 +1215,11 @@ static void webKeepDigital(bool wasDigital)
 // The same frequency and mode is never stored twice, and a full list is never overwritten.
 // "over" is the web editor rewriting the slot it names (the page asks first)
 static void saveWebMemory(String name, const String &slotStr, const String &hzStr,
-                          const String &modeStr, const String &bandStr, const String &tune, bool over)
+                          const String &modeStr, const String &bandStr, const String &bwStr, bool over)
 {
   bool imported = hzStr.length() > 0;
   Memory m = {};
-  int stepIdx, bwIdx;
+  int bwIdx;
   if (imported) {
     m.freq = strtoul(hzStr.c_str(), NULL, 10);
     m.mode = constrain(modeStr.toInt(), 0, 255);
@@ -1234,14 +1233,11 @@ static void saveWebMemory(String name, const String &slotStr, const String &hzSt
         m.band = presetBand(m.freq, m.mode, PRESET_MEMORY);
     }
     if (m.band >= getTotalBands() || !isMemoryInBand(&bands[m.band], &m)) return;
-    int comma = tune.indexOf(',');   // "step,bandwidth", -1: none
-    stepIdx = comma > 0 ? constrain(tune.toInt(), -1, 127) : -1;
-    bwIdx = comma > 0 ? constrain(tune.substring(comma + 1).toInt(), -1, 127) : -1;
+    bwIdx = bwStr.length() ? constrain(bwStr.toInt(), -1, 127) : -1;   // -1: none
   } else {
     m.freq = freqToHz(currentFrequency, currentMode) + currentBFO;
     m.band = bandIdx;
     m.mode = currentMode;
-    stepIdx = bands[bandIdx].currentStepIdx;
     bwIdx = bands[bandIdx].bandwidthIdx;
   }
 
@@ -1274,20 +1270,18 @@ static void saveWebMemory(String name, const String &slotStr, const String &hzSt
   int dig = imported ? -1 : ft8GetDigitalMode();
   const MemoryExtra *x = memoryExtra(slot);
   if (imported && x && memories[slot].freq == m.freq && memories[slot].mode == m.mode) dig = (int)x->dig - 1;
-  memoryPut(slot, m, name.c_str(), stepIdx, bwIdx, dig);
+  memoryPut(slot, m, name.c_str(), bwIdx, dig);
 }
 
 // Overwrite a built-in preset, with the current station when no hz is given. An empty name
 // keeps the one it has
-static void savePreset(int idx, String name, const String &hzStr, const String &modeStr, const String &tune)
+static void savePreset(int idx, String name, const String &hzStr, const String &modeStr, const String &bwStr)
 {
   uint32_t hz = strtoul(hzStr.c_str(), NULL, 10);
   if (hzStr.length() && !hz) return;
-  int comma = tune.indexOf(',');   // "step,bandwidth", -1: keep the band's
   name.trim();
   presetSave(idx, name.c_str(), hz, constrain(modeStr.toInt(), 0, 255),
-             comma > 0 ? constrain(tune.toInt(), -1, 127) : -1,
-             comma > 0 ? constrain(tune.substring(comma + 1).toInt(), -1, 127) : -1);
+             bwStr.length() ? constrain(bwStr.toInt(), -1, 127) : -1);   // -1: keep the band's
 }
 
 static void runControlAction(const ControlRequest &cr)
@@ -1526,10 +1520,6 @@ static void runControlAction(const ControlRequest &cr)
         doBandwidth(0);
         prefsRequestSave(SAVE_CUR_BAND);
       }
-    } else if (action == "step") {
-      int d = getParamStr("val").toInt();
-      doStep(d ? d : 1);
-      prefsRequestSave(SAVE_CUR_BAND);
     } else if (action == "agc") {
       int d = getParamStr("val").toInt();
       doAgc(d ? d : 1);
@@ -1631,7 +1621,7 @@ static void runControlAction(const ControlRequest &cr)
       }
     } else if (action == "bookmark_save") {
       saveWebMemory(getParamStr("name"), getParamStr("slot"), getParamStr("hz"),
-                    getParamStr("mode"), getParamStr("band"), getParamStr("tune"), getParamStr("over") == "1");
+                    getParamStr("mode"), getParamStr("band"), getParamStr("bw_idx"), getParamStr("over") == "1");
     } else if (action == "bookmark_del") {
       int slot = getParamStr("slot").toInt();
       if (slot >= 0 && slot < getTotalMemories()) {
@@ -1647,7 +1637,7 @@ static void runControlAction(const ControlRequest &cr)
         if (presetTune(idx)) prefsRequestSave(SAVE_ALL);
       }
       else if (action == "preset_save")
-        savePreset(idx, getParamStr("name"), getParamStr("hz"), getParamStr("mode"), getParamStr("tune"));
+        savePreset(idx, getParamStr("name"), getParamStr("hz"), getParamStr("mode"), getParamStr("bw_idx"));
       else if (action == "preset_del") presetDelete(idx);
       else if (action == "preset_reset") presetOverrideReset(id);
 #if !defined(BOARD_V3S)
@@ -1756,14 +1746,14 @@ class PresetList
       memListFreq(freq, sizeof(freq), p.freqHz, m, b);
       len = snprintf(text, sizeof(text),
         "%s{\"name\":\"%s\",\"freq\":\"%s\",\"unit\":\"%s\",\"freq_hz\":%lu,\"band_id\":%u,\"band\":\"%s\",\"mode_id\":%u,\"mode\":\"%s\","
-        "\"dig\":\"%s\",\"step\":%d,\"bw\":%d,\"cat\":\"%s\",\"builtin\":%s,\"slot\":%d,"
+        "\"dig\":\"%s\",\"bw\":%d,\"cat\":\"%s\",\"builtin\":%s,\"slot\":%d,"
         "\"id\":%u,\"edited\":%s,\"deleted\":%s,\"note\":\"%s\"}",
         first ? "" : ",", name, freq, memListUnit(p.freqHz, b), (unsigned long)p.freqHz, b, bands[b].bandName, m, bandModeDesc[m],
         p.dig == FT8_DIG_FT8 ? "FT8" : p.dig == FT8_DIG_FT4 ? "FT4" :
 #if defined(BOARD_V3S)
         p.dig == FT8_DIG_RTTY ? "RTTY" : p.dig == FT8_DIG_SSTV ? "SSTV" : p.dig == FT8_DIG_CW ? "CWD" :
 #endif
-        "", p.stepIdx, p.bwIdx,
+        "", p.bwIdx,
         presetCategoryName[p.category], slot < 0 ? "true" : "false", slot,
         slot < 0 ? p.id : 0, p.flags & PRESET_EDITED ? "true" : "false",
         p.flags & PRESET_DELETED ? "true" : "false", p.note ? p.note : "");
@@ -1788,7 +1778,6 @@ class PresetList
         p.band = memories[i].band;
         p.mode = memories[i].mode;
         p.dig = x && x->dig ? x->dig - 1 : FT8_DIG_OFF;
-        p.stepIdx = x ? x->stepIdx : -1;
         p.bwIdx = x ? x->bwIdx : -1;
         p.category = PRESET_MEMORY;
         p.id = 0;
@@ -1976,7 +1965,7 @@ static int buildStatusJson(char *json, size_t cap)
     "{\"freq_khz\":\"%s\",\"raw_freq\":%u,\"unit\":\"%s\",\"band\":\"%s\",\"band_id\":%d,"
     "\"band_min\":%u,\"band_max\":%u,"
     "\"mode\":\"%s\",\"mode_id\":%u,\"dig_mode\":%u,\"bfo\":%d,\"cal\":%d,\"usb_offset\":%d,\"lsb_offset\":%d,"
-    "\"bw\":\"%s\",\"bw_idx\":%d,\"step\":\"%s\","
+    "\"bw\":\"%s\",\"bw_idx\":%d,"
     "\"agc\":%d,\"att_db\":%d,\"avc\":%d,\"softmute\":%d,\"squelch\":%u,"
     "\"rssi\":%u,\"snr\":%u,\"s_level\":%d,\"stereo\":%s,"
     "\"station\":\"%s\",\"rds_text\":\"%s\",\"local_time\":\"%s\",\"utc_off\":%d,\"vbat\":%.2f,"
@@ -1989,7 +1978,7 @@ static int buildStatusJson(char *json, size_t cap)
     freqStr, (unsigned int)currentFrequency, unit, getCurrentBand()->bandName, bandIdx,
     (unsigned int)getCurrentBand()->minimumFreq, (unsigned int)getCurrentBand()->maximumFreq,
     ft8GetDisplayModeDesc(), (unsigned int)currentMode, (unsigned int)ft8GetDigitalMode(), (int)currentBFO, cal, (int)usbOffsetHz, (int)lsbOffsetHz,
-    getCurrentBandwidth()->desc, (int)bands[bandIdx].bandwidthIdx, getCurrentStep()->desc,
+    getCurrentBandwidth()->desc, (int)bands[bandIdx].bandwidthIdx,
     (int)agcIdx, (int)agcNdx, (int)curAvc, (int)curSm, (unsigned int)currentSquelch,
     rssi, snr, getStrength(rssi), isStereo ? "true" : "false",
     stName, rdsTxt, tStr, getCurrentUTCOffset() * 15, batteryMonitor(),

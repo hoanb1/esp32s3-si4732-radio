@@ -80,7 +80,7 @@ const char *memListUnit(uint32_t freqHz, uint8_t band)
   return(freqUnitIsMhz(band, freqHz / 1000) ? "MHz" : "kHz");
 }
 
-void memoryPut(int slot, Memory m, const char *name, int8_t stepIdx, int8_t bwIdx, int dig)
+void memoryPut(int slot, Memory m, const char *name, int8_t bwIdx, int dig)
 {
   if(slot < 0 || slot >= getTotalMemories()) return;
   char longName[PRESET_NAME_LEN];
@@ -88,7 +88,7 @@ void memoryPut(int slot, Memory m, const char *name, int8_t stepIdx, int8_t bwId
   jsonBlank(longName);
   presetCopyName(m.name, sizeof(m.name), longName);
   memories[slot] = m;
-  memorySetExtra(slot, longName, stepIdx, bwIdx, dig);
+  memorySetExtra(slot, longName, bwIdx, dig);
   prefsRequestSave(SAVE_MEMORIES, true);
 }
 
@@ -104,16 +104,15 @@ void memorySaveStation(int slot)
     memoryName(slot, name, sizeof(name));
   else
     presetFormatName(name, sizeof(name), m.freq, m.mode, m.band, ft8GetDigitalMode());
-  memoryPut(slot, m, name, bands[bandIdx].currentStepIdx, bands[bandIdx].bandwidthIdx, ft8GetDigitalMode());
+  memoryPut(slot, m, name, bands[bandIdx].bandwidthIdx, ft8GetDigitalMode());
 }
 
 void memoryRename(int slot, const char *name)
 {
   if(slot < 0 || slot >= getTotalMemories() || !memories[slot].freq || !name[0]) return;
   const MemoryExtra *x = memoryExtra(slot);
-  int8_t stepIdx = x ? x->stepIdx : -1;
   int8_t bwIdx = x ? x->bwIdx : -1;
-  memoryPut(slot, memories[slot], name, stepIdx, bwIdx, x ? (int)x->dig - 1 : -1);
+  memoryPut(slot, memories[slot], name, bwIdx, x ? (int)x->dig - 1 : -1);
 }
 
 void memoryDelete(int slot)
@@ -136,7 +135,7 @@ static bool presetRecall(int idx, bool digital)
   textDig = ft8IsTextDig(p.dig);     // No dial of its own: tuned as stored
 #endif
   // An unedited FT8/FT4 dial also starts its decoder
-  if(digital && p.dig != FT8_DIG_OFF && !textDig && p.stepIdx < 0 && p.bwIdx < 0)
+  if(digital && p.dig != FT8_DIG_OFF && !textDig && p.bwIdx < 0)
   {
     ft8TuneBandDigitalFreq(p.band, p.dig);
     return(true);
@@ -149,19 +148,18 @@ static bool presetRecall(int idx, bool digital)
   // A voice preset does not keep the CW filter the band was left on
   if(bwIdx < 0 && (p.mode == LSB || p.mode == USB) && !bands[p.band].bandwidthIdx)
     bwIdx = getDefaultBwIdx(p.mode);
-  return(tuneToMemory(&m, p.stepIdx, bwIdx, digital ? p.dig : FT8_DIG_OFF));
+  return(tuneToMemory(&m, bwIdx, digital ? p.dig : FT8_DIG_OFF));
 }
 
 bool presetTune(int idx) { return(presetRecall(idx, true)); }
 bool presetPreview(int idx) { return(presetRecall(idx, false)); }
 
 static void presetStore(const Preset &p, uint8_t flags, const char *name,
-                        uint32_t freqHz, uint8_t mode, int stepIdx, int bwIdx)
+                        uint32_t freqHz, uint8_t mode, int bwIdx)
 {
   PresetOverride o = {};
   o.flags   = flags;
   o.mode    = mode;
-  o.stepIdx = stepIdx;
   o.bwIdx   = bwIdx;
   o.freqHz  = freqHz;
   char longName[PRESET_NAME_LEN];
@@ -171,7 +169,7 @@ static void presetStore(const Preset &p, uint8_t flags, const char *name,
   presetOverrideSet(p.id, o);
 }
 
-bool presetSave(int idx, const char *name, uint32_t freqHz, uint8_t mode, int stepIdx, int bwIdx)
+bool presetSave(int idx, const char *name, uint32_t freqHz, uint8_t mode, int bwIdx)
 {
   if(idx < 0 || idx >= builtinPresetCount()) return(false);
   Preset p;
@@ -180,7 +178,6 @@ bool presetSave(int idx, const char *name, uint32_t freqHz, uint8_t mode, int st
   {
     freqHz  = freqToHz(currentFrequency, currentMode) + currentBFO;
     mode    = currentMode;
-    stepIdx = bands[bandIdx].currentStepIdx;
     bwIdx   = bands[bandIdx].bandwidthIdx;
   }
   if(!freqHz || mode >= getTotalModes()) return(false);
@@ -189,7 +186,7 @@ bool presetSave(int idx, const char *name, uint32_t freqHz, uint8_t mode, int st
   m.mode = mode;
   m.band = presetBand(freqHz, mode, p.category);
   if(!isMemoryInBand(&bands[m.band], &m)) return(false);
-  presetStore(p, PRESET_EDITED, name[0] ? name : p.name, freqHz, mode, stepIdx, bwIdx);
+  presetStore(p, PRESET_EDITED, name[0] ? name : p.name, freqHz, mode, bwIdx);
   return(true);
 }
 
@@ -199,7 +196,7 @@ void presetRename(int idx, const char *name)
   Preset p;
   builtinPreset(idx, &p);
   if(p.flags & PRESET_DELETED) return;
-  presetStore(p, PRESET_EDITED, name, p.freqHz, p.mode, p.stepIdx, p.bwIdx);
+  presetStore(p, PRESET_EDITED, name, p.freqHz, p.mode, p.bwIdx);
 }
 
 void presetDelete(int idx)
@@ -207,5 +204,5 @@ void presetDelete(int idx)
   if(idx < 0 || idx >= builtinPresetCount()) return;
   Preset p;
   builtinPreset(idx, &p);
-  presetStore(p, p.flags | PRESET_DELETED, p.name, p.freqHz, p.mode, p.stepIdx, p.bwIdx);
+  presetStore(p, p.flags | PRESET_DELETED, p.name, p.freqHz, p.mode, p.bwIdx);
 }

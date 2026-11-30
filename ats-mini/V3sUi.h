@@ -60,7 +60,7 @@ enum V3sElement
   V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY,
   V3E_SEEK_DOWN, V3E_FREQ, V3E_SEEK_UP,        // The Seek buttons are gone (see V3E_SCALE)
   V3E_MODE, V3E_BAND, V3E_STEREO,
-  V3E_STEP, V3E_BW, V3E_AGC,                   // Consecutive: the info tiles
+  V3E_STEP_GONE, V3E_BW, V3E_AGC,              // BW and AGC, consecutive: the info tiles
   V3E_STATION, V3E_SIGNAL,
   V3E_MEMORY, V3E_SCAN, V3E_MENU,              // Memory: a button in decoder modes, else the station line
   V3E_MORE,                                    // Decoder modes: the settings of the content area
@@ -94,7 +94,7 @@ V3sWifiState v3sWifiIcon(V3sIconId icon, int x, int y, int size);
 // Battery outline at (x, y), w x h, with the charge level; percent < 0: charging
 void v3sBattery(int x, int y, int w, int h, int percent);
 void v3sStatusBar();                                  // Top bar of the main screen
-void v3sInfoPanel();                                  // Step, BW, AGC, Scan and Menu
+void v3sInfoPanel();                                  // BW, AGC, Scan and Menu
 void v3sModeBand(int modeX, int dy = 0);              // Mode and Band elements, from modeX
 void v3sDecoderButtons();                             // Memory, Scan and Menu of the decoder modes
 void v3sFrequency(uint8_t hl, bool compact = false, int dy = 0);  // compact: in the decoder row

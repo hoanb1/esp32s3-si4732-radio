@@ -42,7 +42,6 @@ static const V3sItem v3sRootItems[] =
 };
 static const V3sItem v3sReceiverItems[] =
 {
-  {"Step", VI_STEPS, ACT_EDIT, CMD_STEP},
   {"Bandwidth", VI_BANDWIDTH, ACT_EDIT, CMD_BANDWIDTH},
   {"AGC/ATT", VI_AGC, ACT_EDIT, CMD_AGC},
   {"Squelch", VI_SQUELCH, ACT_EDIT, CMD_SQUELCH},
@@ -244,7 +243,7 @@ static bool v3sIsEditor(uint16_t cmd)
 {
   switch(cmd)
   {
-    case CMD_MODE: case CMD_BAND: case CMD_AGC: case CMD_BANDWIDTH: case CMD_STEP:
+    case CMD_MODE: case CMD_BAND: case CMD_AGC: case CMD_BANDWIDTH:
     case CMD_SOFTMUTE: case CMD_AVC: case CMD_SQUELCH: case CMD_FT8VIEW: case CMD_BRT: case CMD_CAL:
     case CMD_RDS: case CMD_UTCOFFSET: case CMD_FM_REGION: case CMD_THEME:
     case CMD_SCROLL: case CMD_SLEEP: case CMD_SLEEPMODE: case CMD_PSKR: case CMD_WIFIMODE: case CMD_PPM:
@@ -271,7 +270,6 @@ static int32_t v3sEditGet(uint16_t cmd)
     case CMD_BRT:       return(currentBrt);
     case CMD_PPM:       return(ssbPpmCal10);
     case CMD_CAL:       return(calIdx == CAL_LSB ? lsbOffsetHz : usbOffsetHz);
-    case CMD_STEP:      return(bands[bandIdx].currentStepIdx);
     case CMD_BANDWIDTH: return(bands[bandIdx].bandwidthIdx);
     case CMD_AGC:       return(currentMode == FM ? FmAgcIdx : isSSB() ? SsbAgcIdx : AmAgcIdx);
     case CMD_AVC:       return(isSSB() ? SsbAvcIdx : AmAvcIdx);
@@ -338,7 +336,6 @@ static void v3sEditRestore(uint16_t cmd, int32_t v)
     case CMD_BRT:       currentBrt = v; doBrt(0); break;
     case CMD_PPM:       ssbPpmCal10 = v; doPpm(0); ssbPpmDirty = v3sEdit.ppmDirty; break;
     case CMD_CAL:       setSsbOffset(calIdx == CAL_LSB, v); break;
-    case CMD_STEP:      bands[bandIdx].currentStepIdx = v; doStep(0); break;
     case CMD_BANDWIDTH: bands[bandIdx].bandwidthIdx = v; doBandwidth(0); break;
     case CMD_AGC:
       if(currentMode == FM) FmAgcIdx = v; else if(isSSB()) SsbAgcIdx = v; else AmAgcIdx = v;
@@ -572,7 +569,7 @@ void v3sEditSync()
   // The menu always opens on its first row
   if(currentCmd == CMD_MENU && (v3sLastCmd == CMD_NONE || v3sLastCmd == CMD_TABS || v3sLastCmd == CMD_FREQ))
     v3sIdx[PG_ROOT] = 0;
-  if(currentCmd != CMD_STEP && currentCmd != CMD_BANDWIDTH && currentCmd != CMD_AGC &&
+  if(currentCmd != CMD_BANDWIDTH && currentCmd != CMD_AGC &&
      currentCmd != CMD_MODE && currentCmd != CMD_BAND) v3sTile = false;
 
   if(currentCmd == CMD_NONE || currentCmd == CMD_TABS)
@@ -702,7 +699,7 @@ static const char *v3sItemOff(const V3sItem &it)
   bool digital = isDigitalMode();
   bool edit = it.act == ACT_EDIT;
 
-  if(edit && (it.arg == CMD_STEP || it.arg == CMD_BANDWIDTH || it.arg == CMD_AGC || it.arg == CMD_SQUELCH))
+  if(edit && (it.arg == CMD_BANDWIDTH || it.arg == CMD_AGC || it.arg == CMD_SQUELCH))
     return(digital ? "decoder on" : nullptr);
   if(it.act == ACT_PAGE && it.arg == PG_DSP)
     return(digital ? "decoder on" : currentMode == FM ? "AM/SSB only" : nullptr);
@@ -796,7 +793,7 @@ static bool v3sEditClick(uint16_t cmd)
   if(cmd == CMD_ABOUT) return(true);
   if(cmd == CMD_UPDATE) { if(!updPageClick()) v3sShowPage(PG_SYSTEM); return(true); }
 
-  // Tune: a push opens the digit (step) selector and confirms it
+  // Tune: a push opens the digit selector and confirms it
   if(cmd == CMD_FREQ) { v3sDigitSel = !v3sDigitSel; return(true); }
   if(cmd == CMD_SEEK) { v3sSeekDone(); return(true); }
   if(cmd == CMD_CONTENT) { v3sContentDone(); return(true); }
@@ -931,7 +928,6 @@ static int v3sChoiceCount(uint16_t cmd)
     case CMD_BAND:      return(getTotalBands());
     case CMD_AGC:       return((currentMode == FM ? FM_AGC_MAX : isSSB() ? SSB_AGC_MAX : AM_AGC_MAX) + 1);
     case CMD_BANDWIDTH: return(getLastBandwidth(currentMode) + 1);
-    case CMD_STEP:      return(getLastStep(currentMode) + 1);
     case CMD_FT8VIEW:   return(ITEM_COUNT(v3sViewDesc));
     case CMD_FREQUNIT:  return(ITEM_COUNT(v3sUnitDesc));
     case CMD_POWER:     return(powerChoices(v3sPowerItem));
@@ -983,7 +979,6 @@ static void v3sChoiceName(uint16_t cmd, int i, V3sRow &r)
       else { snprintf(r.name, sizeof(r.name), "Att %02d", i - 1); return; }
       break;
     case CMD_BANDWIDTH: name = bandwidths[currentMode][i].desc; break;
-    case CMD_STEP:      name = steps[currentMode][i].desc; break;
     case CMD_FT8VIEW:   name = v3sViewDesc[i]; break;
     case CMD_FREQUNIT:  name = v3sUnitDesc[i]; break;
     case CMD_RDS:       name = rdsMode[i].desc; break;
@@ -1057,7 +1052,6 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
     case CMD_MODE:      strlcpy(v, modeMenuDesc[getModeMenuIdx()], n); break;
     case CMD_BAND:      strlcpy(v, bands[bandIdx].bandName, n); break;
     case CMD_FT8VIEW:   strlcpy(v, v3sViewDesc[min((int)ft8GetViewMode(), 3)], n); break;
-    case CMD_STEP:      strlcpy(v, getCurrentStep()->desc, n); break;
     case CMD_BANDWIDTH: strlcpy(v, getCurrentBandwidth()->desc, n); break;
     case CMD_AGC:       if(!agcIdx) strlcpy(v, "AGC on", n); else snprintf(v, n, "Att %02d", agcNdx); break;
     case CMD_SQUELCH:
@@ -1111,7 +1105,7 @@ static bool v3sOptTurn(uint16_t cmd, int &enc)
   int pos = v3sOptCursor < 0 ? 0 : v3sOptCursor > 0 ? n + 1 : idx + 1;
 
   pos += raw ? enc : scrollDirection * enc;
-  if(cmd == CMD_STEP || cmd == CMD_FREQUNIT) pos = constrain(pos, 0, n + 1);
+  if(cmd == CMD_FREQUNIT) pos = constrain(pos, 0, n + 1);
   else pos = (pos % (n + 2) + n + 2) % (n + 2);
 
   v3sOptCursor = !pos ? -1 : pos > n ? 1 : 0;
@@ -1215,13 +1209,6 @@ void v3sListHeader(uint16_t cmd, char *title, size_t size, uint8_t *icon)
     uint8_t page = v3sPageOf(cmd);
     *icon = v3sPages[page].icon;
     if(!v3sMemTitle(page, title, size)) strlcpy(title, v3sPages[page].title, size);
-    return;
-  }
-
-  if(cmd == CMD_STEP)
-  {
-    snprintf(title, size, "Step - %s%s", currentMode == FM ? "FM" : isSSB() ? "SSB" : "AM", isSSB() ? " (Hz)" : "");
-    *icon = VI_STEPS;
     return;
   }
 

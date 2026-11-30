@@ -19,7 +19,6 @@
 #define CMD_VOLUME    0x1100 // |
 #define CMD_AGC       0x1200 // |
 #define CMD_BANDWIDTH 0x1300 // |
-#define CMD_STEP      0x1400 // |
 #define CMD_MODE      0x1500 // |
 #define CMD_MENU      0x1600 // |
 #define CMD_SOFTMUTE  0x1700 // |
@@ -81,13 +80,6 @@ typedef struct
 
 typedef struct
 {
-  int step;         // Step
-  const char *desc; // Step description
-  uint8_t spacing;  // Seek spacing
-} Step;
-
-typedef struct
-{
   uint8_t mode;     // Combination of RDS_* values
   const char *desc; // Mode description
 } RDSMode;
@@ -120,7 +112,7 @@ int getTotalMemories();
 Band *getCurrentBand();
 uint8_t getFreqInputPos();
 int getFreqInputStep();
-const Step *getCurrentStep();
+int getTuningStep();
 const Bandwidth *getCurrentBandwidth();
 uint8_t getRDSMode();
 
@@ -136,14 +128,13 @@ void doBandwidth(int16_t enc);
 void doVolume(int16_t enc);
 void doBrt(int16_t enc);
 void doCal(int16_t enc);
-void doStep(int16_t enc);
 void doMode(int16_t enc);
 void doBand(int16_t enc);
 void changeBand(int idx, bool drawLoadingSSB, bool autoDigital = true);   // autoDigital: a dial frequency turns FT8/FT4 on
 void changeMode(uint8_t mode, bool cw, bool drawLoadingSSB);   // FM, LSB, USB, AM
 void changeDigitalMode(uint8_t dig);                           // FT8_DIG_*
 bool memoryDeletePending(uint8_t idx);   // second push deletes this slot
-bool tuneToMemory(const Memory *memory, int stepIdx = -1, int bwIdx = -1, int dig = -1);
+bool tuneToMemory(const Memory *memory, int bwIdx = -1, int dig = -1);
 uint8_t getDefaultBwIdx(uint8_t mode);
 
 #if defined(BOARD_V3S)

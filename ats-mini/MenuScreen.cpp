@@ -238,44 +238,6 @@ static void drawScan()
   v3sFooter("move", sel == 0 ? "back" : sel == count + 1 ? "scan" : sel == count + 2 ? "exit" : "actions", "back");
 }
 
-// The step list of AM and SSB is long and its names are short: three columns
-static void drawStepGrid()
-{
-  int size = v3sListSize(CMD_STEP);
-  int sel = v3sListSel(CMD_STEP);
-  char title[24], right[16];
-  uint8_t icon;
-
-  v3sListHeader(CMD_STEP, title, sizeof(title), &icon);
-  listCounter(right, sizeof(right), sel, size);
-  v3sHeader(icon, title, right, V3C_MUTED);
-
-  int rows = (size + 2) / 3;
-  int first = constrain(sel / 3 - 1, 0, max(0, rows - 3));
-  for(int i = first * 3 ; i < size && i < first * 3 + 9 ; i++)
-  {
-    int x = 8 + (i % 3) * 103;
-    int y = 32 + (i / 3 - first) * 39;
-    V3sRow row;
-    v3sListRow(CMD_STEP, i, row);
-    bool focus = i == sel;
-    bool saved = row.flags & V3ROW_SAVED;
-    uint16_t color = focus ? V3C_BG : saved ? V3C_GOOD : V3C_TEXT;
-
-    if(saved && !focus)
-    {
-      spr.fillSmoothRoundRect(x, y, 98, 34, 6, V3C_GOOD, V3C_BG);
-      spr.fillSmoothRoundRect(x + 2, y + 2, 94, 30, 5, V3C_PANEL, V3C_GOOD);
-    }
-    else spr.fillSmoothRoundRect(x, y, 98, 34, 6, focus ? V3C_LIME : V3C_PANEL, V3C_BG);
-
-    if(saved) v3sIcon(VI_CHECK, x + 6, y + 9, color);
-    v3sText(x + 49, y + 22, row.name, VF_13X, color, V3_CENTER, saved ? 54 : 90);
-  }
-
-  v3sFooter("preview", !sel ? "back" : sel == size - 1 ? "exit" : "OK", "back");
-}
-
 static void drawNumber(const V3sNumber &n)
 {
   // Only the calibration editors have an explicit save; the rest persist silently
@@ -391,7 +353,7 @@ void drawV3sOverlay()
 
   if(cmd == CMD_VOLUME) hint = "Turn: level - Push: OK - Hold: back";
   else if(cmd == CMD_FREQ) hint = v3sDigitSel ? "Turn: digit - Push: OK - Hold: back"
-                                              : "Turn: tune - Push: step - Hold: back";
+                                              : "Turn: tune - Push: digit - Hold: back";
   else if(cmd == CMD_SEEK) hint = "Turn: next station - Push: done - Hold: back";
   else if(cmd == CMD_CONTENT)
     hint = ft8GetDigitalMode() == FT8_DIG_SSTV ? "Turn: image - Push: done" :
@@ -421,7 +383,6 @@ bool drawV3sMenu()
   else if(cmd == CMD_SCAN) drawScan();
   else if(cmd == CMD_WIFI) wifiPageDraw();
   else if(cmd == CMD_UPDATE) updPageDraw();
-  else if(cmd == CMD_STEP && currentMode != FM) drawStepGrid();
   else if(v3sIsList(cmd) && (cmd != CMD_STATION || stationEditInList())) drawList(cmd);
   else if(v3sNumberInfo(cmd, number)) drawNumber(number);
   else if(cmd == CMD_STATION) drawStationEdit();   // a field is open

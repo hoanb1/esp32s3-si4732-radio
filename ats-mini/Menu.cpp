@@ -44,37 +44,37 @@ int bandIdx = 0;
 // Do not forget to update the bands table in the manual.md
 Band bands[] =
 {
-  {"VHF",  FM_BAND_TYPE, FM,   6400, 10800, 10390, 2, 0},
+  {"VHF",  FM_BAND_TYPE, FM,   6400, 10800, 10390, 100, 0},
   // All band. LW, MW and SW (from 150kHz to 30MHz)
-  {"ALL",  SW_BAND_TYPE, AM,    150, 30000, 15000, 1, 4},
-  {"11M",  SW_BAND_TYPE, AM,  25600, 26100, 25850, 1, 4},
-  {"13M",  SW_BAND_TYPE, AM,  21500, 21900, 21650, 1, 4},
-  {"15M",  SW_BAND_TYPE, AM,  18900, 19100, 18950, 1, 4},
-  {"16M",  SW_BAND_TYPE, AM,  17400, 18100, 17650, 1, 4},
-  {"19M",  SW_BAND_TYPE, AM,  15100, 15900, 15450, 1, 4},
-  {"22M",  SW_BAND_TYPE, AM,  13500, 13900, 13650, 1, 4},
-  {"25M",  SW_BAND_TYPE, AM,  11000, 13000, 11850, 1, 4},
-  {"31M",  SW_BAND_TYPE, AM,   9000, 11000,  9650, 1, 4},
-  {"41M",  SW_BAND_TYPE, AM,   7000,  9000,  7300, 1, 4},
-  {"49M",  SW_BAND_TYPE, AM,   5000,  7000,  6000, 1, 4},
-  {"60M",  SW_BAND_TYPE, AM,   4000,  5100,  4950, 1, 4},
-  {"75M",  SW_BAND_TYPE, AM,   3500,  4000,  3950, 1, 4},
-  {"90M",  SW_BAND_TYPE, AM,   3000,  3500,  3300, 1, 4},
-  {"MW3",  MW_BAND_TYPE, AM,   1700,  3500,  2500, 1, 4},
-  {"MW2",  MW_BAND_TYPE, AM,    495,  1701,   783, 2, 4},
-  {"MW1",  MW_BAND_TYPE, AM,    150,  1800,   810, 3, 4},
-  {"160M", MW_BAND_TYPE, USB,  1800,  2000,  1840, 5, 5},
-  {"80M",  SW_BAND_TYPE, USB,  3500,  4000,  3573, 5, 5},
-  {"40M",  SW_BAND_TYPE, USB,  7000,  7300,  7074, 5, 5},
-  {"30M",  SW_BAND_TYPE, USB, 10000, 10200, 10136, 5, 5},
-  {"20M",  SW_BAND_TYPE, USB, 14000, 14400, 14074, 5, 5},
-  {"17M",  SW_BAND_TYPE, USB, 18000, 18200, 18100, 5, 5},
-  {"15M",  SW_BAND_TYPE, USB, 21000, 21500, 21074, 5, 5},
-  {"12M",  SW_BAND_TYPE, USB, 24800, 25000, 24915, 5, 5},
-  {"10M",  SW_BAND_TYPE, USB, 28000, 29700, 28074, 5, 5},
+  {"ALL",  SW_BAND_TYPE, AM,    150, 30000, 15000,   5, 4},
+  {"11M",  SW_BAND_TYPE, AM,  25600, 26100, 25850,   5, 4},
+  {"13M",  SW_BAND_TYPE, AM,  21500, 21900, 21650,   5, 4},
+  {"15M",  SW_BAND_TYPE, AM,  18900, 19100, 18950,   5, 4},
+  {"16M",  SW_BAND_TYPE, AM,  17400, 18100, 17650,   5, 4},
+  {"19M",  SW_BAND_TYPE, AM,  15100, 15900, 15450,   5, 4},
+  {"22M",  SW_BAND_TYPE, AM,  13500, 13900, 13650,   5, 4},
+  {"25M",  SW_BAND_TYPE, AM,  11000, 13000, 11850,   5, 4},
+  {"31M",  SW_BAND_TYPE, AM,   9000, 11000,  9650,   5, 4},
+  {"41M",  SW_BAND_TYPE, AM,   7000,  9000,  7300,   5, 4},
+  {"49M",  SW_BAND_TYPE, AM,   5000,  7000,  6000,   5, 4},
+  {"60M",  SW_BAND_TYPE, AM,   4000,  5100,  4950,   5, 4},
+  {"75M",  SW_BAND_TYPE, AM,   3500,  4000,  3950,   5, 4},
+  {"90M",  SW_BAND_TYPE, AM,   3000,  3500,  3300,   5, 4},
+  {"MW3",  MW_BAND_TYPE, AM,   1700,  3500,  2500,   5, 4},
+  {"MW2",  MW_BAND_TYPE, AM,    495,  1701,   783,   9, 4},
+  {"MW1",  MW_BAND_TYPE, AM,    150,  1800,   810,  10, 4},
+  {"160M", MW_BAND_TYPE, USB,  1800,  2000,  1840,   5, 5},
+  {"80M",  SW_BAND_TYPE, USB,  3500,  4000,  3573,   5, 5},
+  {"40M",  SW_BAND_TYPE, USB,  7000,  7300,  7074,   5, 5},
+  {"30M",  SW_BAND_TYPE, USB, 10000, 10200, 10136,   5, 5},
+  {"20M",  SW_BAND_TYPE, USB, 14000, 14400, 14074,   5, 5},
+  {"17M",  SW_BAND_TYPE, USB, 18000, 18200, 18100,   5, 5},
+  {"15M",  SW_BAND_TYPE, USB, 21000, 21500, 21074,   5, 5},
+  {"12M",  SW_BAND_TYPE, USB, 24800, 25000, 24915,   5, 5},
+  {"10M",  SW_BAND_TYPE, USB, 28000, 29700, 28074,   5, 5},
   // https://www.hfunderground.com/wiki/CB
   // Also see MIN_CB_FREQUENCY and MAX_CB_FREQUENCY
-  {"CB",   SW_BAND_TYPE, AM,  25000, 28000, 27135, 0, 4},
+  {"CB",   SW_BAND_TYPE, AM,  25000, 28000, 27135,   1, 4},
 };
 
 int getTotalBands() { return(ITEM_COUNT(bands)); }
@@ -89,16 +89,15 @@ Band *getCurrentBand() { return(&bands[bandIdx]); }
 #define MENU_FT8VIEW      2
 #define MENU_FT8CLEAR     3
 #define MENU_VOLUME       4
-#define MENU_STEP         5
-#define MENU_SEEK         6
-#define MENU_SCAN         7
-#define MENU_MEMORY       8
-#define MENU_SQUELCH      9
-#define MENU_BW          10
-#define MENU_AGC_ATT     11
-#define MENU_AVC         12
-#define MENU_SOFTMUTE    13
-#define MENU_SETTINGS    14
+#define MENU_SEEK         5
+#define MENU_SCAN         6
+#define MENU_MEMORY       7
+#define MENU_SQUELCH      8
+#define MENU_BW           9
+#define MENU_AGC_ATT     10
+#define MENU_AVC         11
+#define MENU_SOFTMUTE    12
+#define MENU_SETTINGS    13
 
 int8_t menuIdx = MENU_VOLUME;
 
@@ -109,7 +108,6 @@ static const char *menu[] =
   "View",
   "Clear Log",
   "Volume",
-  "Step",
   "Seek",
   "Scan",
   "Memory",
@@ -132,7 +130,6 @@ static bool menuAvailable(int idx)
     case MENU_FT8VIEW:
     case MENU_FT8CLEAR: return(isDigitalMode() && ft8GetDigitalMode() != FT8_DIG_SSTV &&
                                !ft8IsTextDig(ft8GetDigitalMode()));
-    case MENU_STEP:
     case MENU_SEEK:
     case MENU_SCAN:
     case MENU_SQUELCH:
@@ -374,77 +371,23 @@ static const char *wifiModeDesc[] =
 { "Off", "AP Only", "AP+Connect", "Connect", "Sync Only" };
 
 //
-// Step Menu
+// Tuning step: always the finest one, 10 kHz on FM and 1 kHz elsewhere. In Hz on SSB,
+// where the digit selector also goes down to 10 Hz
 //
-
-// FM (kHz * 10)
-static const Step fmSteps[] =
-{
-  {   1, "10k",   1 },
-  {   5, "50k",   5 },
-  {  10, "100k", 10 },
-  {  20, "200k", 20 },
-  { 100, "1M",   10 },
-};
-
-// SSB (Hz)
-static const Step ssbSteps[] =
-{
-  {    10, "10",  1  },
-  {    25, "25",  1  },
-  {    50, "50",  1  },
-  {   100, "100", 1  },
-  {   500, "500", 1  },
-  {  1000, "1k",  1  },
-  {  5000, "5k",  5  },
-  {  9000, "9k",  9  },
-  { 10000, "10k", 10 },
-};
-
-// AM (kHz)
-static const Step amSteps[] =
-{
-  {    1, "1k",    1 },
-  {    5, "5k",    5 },
-  {    9, "9k",    9 },
-  {   10, "10k",  10 },
-  {   50, "50k",  10 },
-  {  100, "100k", 10 },
-  { 1000, "1M",   10 },
-};
-
-static const Step *steps[4] = { fmSteps, ssbSteps, ssbSteps, amSteps };
-static const uint8_t defaultStepIdx[4] = { 2, 5, 5, 1 };
-
-static int getLastStep(int mode)
-{
-  switch(mode)
-  {
-    case FM:  return(LAST_ITEM(fmSteps));
-    case LSB: return(LAST_ITEM(ssbSteps));
-    case USB: return(LAST_ITEM(ssbSteps));
-    case AM:  return(LAST_ITEM(amSteps));
-  }
-
-  return(0);
-}
-
-const Step *getCurrentStep()
-{
-  uint8_t idx = bands[bandIdx].currentStepIdx > getLastStep(currentMode) ? defaultStepIdx[currentMode] : bands[bandIdx].currentStepIdx;
-  return(&steps[currentMode][idx]);
-}
+int getTuningStep() { return(isSSB() ? 1000 : 1); }
 
 static uint8_t freqInputPos = 0;
 
-static uint8_t getDefaultFreqInputPos(int mode, int step)
+// Digit positions are powers of ten, two apart: Hz places in SSB, kHz from 6 in AM,
+// 10 kHz places in FM
+static uint8_t getDigitPos(int mode, int step)
 {
-  return (uint8_t)(log10(step) * 2) + (mode == AM ? 6 : 0);
+  return (uint8_t)log10(step) * 2 + (mode == AM ? 6 : 0);
 }
 
 void resetFreqInputPos()
 {
-  freqInputPos = getDefaultFreqInputPos(currentMode, getCurrentStep()->step);
+  freqInputPos = getDigitPos(currentMode, getTuningStep());
 }
 
 uint8_t getFreqInputPos()
@@ -454,14 +397,12 @@ uint8_t getFreqInputPos()
 
 int getFreqInputStep()
 {
-  return freqInputPos % 2 ?
-    5 * pow(10, (freqInputPos - (currentMode == AM ? 6 : 0) - 1) / 2) :
-            pow(10, (freqInputPos - (currentMode == AM ? 6 : 0)) / 2);
+  return pow(10, (freqInputPos - (currentMode == AM ? 6 : 0)) / 2);
 }
 
 static uint8_t getMinFreqInputPos()
 {
-  return getDefaultFreqInputPos(currentMode, steps[currentMode][0].step);
+  return getDigitPos(currentMode, isSSB() ? 10 : 1);
 }
 
 static uint8_t getMaxFreqInputPos()
@@ -592,7 +533,7 @@ static inline int clamp_range(int v, int enc, int vMin, int vMax)
 
 void doSelectDigit(int16_t enc)
 {
-  freqInputPos = clamp_range(freqInputPos, -enc, getMinFreqInputPos(), getMaxFreqInputPos());
+  freqInputPos = clamp_range(freqInputPos, -2 * enc, getMinFreqInputPos(), getMaxFreqInputPos());
 }
 
 void doVolume(int16_t enc)
@@ -805,7 +746,7 @@ static void recallDigital(uint16_t freq, uint8_t mode, int dig)
   else if(ft8GetDigitalMode() != dig) ft8StartTextMode(dig);
 }
 
-bool tuneToMemory(const Memory *memory, int step, int bw, int dig)
+bool tuneToMemory(const Memory *memory, int bw, int dig)
 {
   uint16_t freq = freqFromHz(memory->freq, memory->mode);
   int bfo = bfoFromHz(memory->freq);
@@ -819,20 +760,19 @@ bool tuneToMemory(const Memory *memory, int step, int bw, int dig)
   // Band must contain frequency and modulation
   if(!isMemoryInBand(&bands[memory->band], memory)) return(false);
 
-  // Step and bandwidth saved with a memory slot, else the caller's (a preset)
+  // Bandwidth saved with a memory slot, else the caller's (a preset)
   const MemoryExtra *extra = memory >= memories && memory <= &memories[LAST_ITEM(memories)] ?
     memoryExtra(memory - memories) : NULL;
-  if(extra) { step = extra->stepIdx; bw = extra->bwIdx; }
+  if(extra) bw = extra->bwIdx;
   if(dig < 0 && extra) dig = (int)extra->dig - 1;
   if(dig < 0 && memory == &newMemory) dig = newMemoryDig;
-  int stepIdx = step >= 0 && step <= getLastStep(memory->mode) ? step : -1;
   int bwIdx = bw >= 0 && bw <= getLastBandwidth(memory->mode) ? bw : -1;
 
   // Must differ from the current band, frequency and modulation
   // FIXME: bands should store frequency in Hz (otherwise sub-kHz
   // digits are lost after a power cycle)
   if(memory->band==bandIdx && freq==bands[bandIdx].currentFreq && memory->mode==bands[bandIdx].bandMode &&
-     (stepIdx<0 || stepIdx==bands[bandIdx].currentStepIdx) && (bwIdx<0 || bwIdx==bands[bandIdx].bandwidthIdx))
+     (bwIdx<0 || bwIdx==bands[bandIdx].bandwidthIdx))
   {
     if(dig >= 0) recallDigital(freq, memory->mode, dig);
     return(true);
@@ -841,14 +781,9 @@ bool tuneToMemory(const Memory *memory, int step, int bw, int dig)
   // Save current band settings
   bands[bandIdx].currentFreq = currentFrequency + currentBFO / 1000;
 
-  // Use default step when changing modes
-  if(bands[memory->band].bandMode != memory->mode)
-    bands[memory->band].currentStepIdx = defaultStepIdx[memory->mode];
-
   // Load frequency and modulation from memory slot
   bands[memory->band].currentFreq = freq;
   bands[memory->band].bandMode    = memory->mode;
-  if(stepIdx>=0) bands[memory->band].currentStepIdx = stepIdx;
   if(bwIdx>=0) bands[memory->band].bandwidthIdx = bwIdx;
 
   // Enable the new band
@@ -904,22 +839,6 @@ static void openMemory()
   // The V3S previews the slot only after noting what to restore on cancel
   doMemory(0);
 #endif
-}
-
-void doStep(int16_t enc)
-{
-  uint8_t idx = bands[bandIdx].currentStepIdx;
-
-  idx = wrap_range(idx, enc, 0, getLastStep(currentMode));
-  bands[bandIdx].currentStepIdx = idx;
-
-  rx.setFrequencyStep(steps[currentMode][idx].step);
-
-  // Set seek spacing
-  if(currentMode==FM)
-    rx.setSeekFmSpacing(steps[currentMode][idx].spacing);
-  else
-    rx.setSeekAmSpacing(steps[currentMode][idx].spacing);
 }
 
 void doAgc(int16_t enc)
@@ -1005,7 +924,6 @@ static void setBandMode(int idx, uint8_t mode)
 {
   if (bands[idx].bandMode == mode) return;
   bands[idx].bandMode = mode;
-  bands[idx].currentStepIdx = defaultStepIdx[mode];
   bands[idx].bandwidthIdx = defaultBwIdx[mode];
 }
 
@@ -1190,7 +1108,6 @@ static void clickMenu(int cmd, bool shortPress)
   {
     case MENU_FT8VIEW:  currentCmd = CMD_FT8VIEW;   break;
     case MENU_FT8CLEAR: ft8ClearTraffic();          break;
-    case MENU_STEP:     currentCmd = CMD_STEP;      break;
     case MENU_SEEK:     currentCmd = CMD_SEEK;      break;
     case MENU_MODE:     currentCmd = CMD_MODE;      break;
     case MENU_BW:       currentCmd = CMD_BANDWIDTH; break;
@@ -1305,13 +1222,6 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     if(v3sOptTurn(cmd, step)) return(true);
     enc = enca = step;
   }
-  // The step list does not wrap
-  if(cmd == CMD_STEP)
-  {
-    int idx = bands[bandIdx].currentStepIdx;
-    doStep(clamp_range(idx, scrollDirection * enc, 0, getLastStep(currentMode)) - idx);
-    return(true);
-  }
   // Auto, kHz or MHz for the current band
   if(cmd == CMD_FREQUNIT)
   {
@@ -1344,7 +1254,6 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
 #else
     case CMD_MODE:      doMode(scrollDirection * enc);break;
 #endif
-    case CMD_STEP:      doStep(scrollDirection * enc);break;
     case CMD_AGC:       doAgc(enc);break;
     case CMD_BANDWIDTH: doBandwidth(scrollDirection * enc);break;
     case CMD_VOLUME:    doVolume(enca);break;
@@ -1431,7 +1340,6 @@ static void clickTabs(uint8_t element)
     case V3E_MODE:    v3sTileOpen(CMD_MODE); break;
     case V3E_BAND:    v3sTileOpen(CMD_BAND); break;
     case V3E_STEREO:  v3sOpenDirect(PG_FM); break;
-    case V3E_STEP:    v3sTileOpen(CMD_STEP); break;
     case V3E_BW:      v3sTileOpen(CMD_BANDWIDTH); break;
     case V3E_AGC:
     case V3E_SIGNAL:  v3sTileOpen(CMD_AGC); break;
@@ -1530,7 +1438,7 @@ void selectBand(uint8_t idx, bool drawLoadingSSB)
   // Check for named frequencies
   identifyFrequency(currentFrequency + currentBFO / 1000);
 
-  // Set default digit position based on the current step
+  // Set default digit position
   resetFreqInputPos();
 
   // Unmute the sound
@@ -1646,27 +1554,6 @@ static void drawMode(int x, int y, int sx)
 
     spr.setTextDatum(MC_DATUM);
     spr.drawString(label, 40+x+(sx/2), 64+y+(i*16), 2);
-  }
-}
-
-static void drawStep(int x, int y, int sx)
-{
-  int count = getLastStep(currentMode) + 1;
-  int idx   = bands[bandIdx].currentStepIdx + count;
-
-  drawCommon(menu[MENU_STEP], x, y, sx, true);
-
-  for(int i=-2 ; i<3 ; i++)
-  {
-    if(i==0) {
-      drawZoomedMenu(steps[currentMode][abs((idx+i)%count)].desc);
-      spr.setTextColor(TH.menu_hl_text, TH.menu_hl_bg);
-    } else {
-      spr.setTextColor(TH.menu_item);
-    }
-
-    spr.setTextDatum(MC_DATUM);
-    spr.drawString(steps[currentMode][abs((idx+i)%count)].desc, 40+x+(sx/2), 64+y+(i*16), 2);
   }
 }
 
@@ -2190,36 +2077,33 @@ static void drawInfo(int x, int y, int sx)
   spr.fillSmoothRoundRect(1+x, 1+y, 76+sx, 110, 4, TH.box_border);
   spr.fillSmoothRoundRect(2+x, 2+y, 74+sx, 108, 4, TH.box_bg);
 
-  spr.drawString("Step:", 6+x, 64+y+(-3*16), 2);
-  spr.drawString(getCurrentStep()->desc, 48+x, 64+y+(-3*16), 2);
-
-  spr.drawString("BW:", 6+x, 64+y+(-2*16), 2);
-  spr.drawString(getCurrentBandwidth()->desc, 48+x, 64+y+(-2*16), 2);
+  spr.drawString("BW:", 6+x, 64+y+(-3*16), 2);
+  spr.drawString(getCurrentBandwidth()->desc, 48+x, 64+y+(-3*16), 2);
 
   if(!agcNdx && !agcIdx)
   {
-    spr.drawString("AGC:", 6+x, 64+y+(-1*16), 2);
-    spr.drawString("On", 48+x, 64+y+(-1*16), 2);
+    spr.drawString("AGC:", 6+x, 64+y+(-2*16), 2);
+    spr.drawString("On", 48+x, 64+y+(-2*16), 2);
   }
   else
   {
     sprintf(text, "%2.2d", agcNdx);
-    spr.drawString("Att:", 6+x, 64+y+(-1*16), 2);
-    spr.drawString(text, 48+x, 64+y+(-1*16), 2);
+    spr.drawString("Att:", 6+x, 64+y+(-2*16), 2);
+    spr.drawString(text, 48+x, 64+y+(-2*16), 2);
   }
 
-  spr.drawString("Vol:", 6+x, 64+y+(0*16), 2);
+  spr.drawString("Vol:", 6+x, 64+y+(-1*16), 2);
   if(muteOn(MUTE_MAIN) || muteOn(MUTE_SQUELCH))
   {
     spr.setTextColor(TH.box_off_text, TH.box_off_bg);
     sprintf(text, muteOn(MUTE_MAIN) ? "Muted" : "%d/sq", volume);
-    spr.drawString(text, 48+x, 64+y+(0*16), 2);
+    spr.drawString(text, 48+x, 64+y+(-1*16), 2);
     spr.setTextColor(TH.box_text);
   }
   else
   {
     spr.setTextColor(TH.box_text);
-    spr.drawNumber(volume, 48+x, 64+y+(0*16), 2);
+    spr.drawNumber(volume, 48+x, 64+y+(-1*16), 2);
   }
 
   // Draw RDS PI code, if present
@@ -2227,12 +2111,12 @@ static void drawInfo(int x, int y, int sx)
   if(piCode && currentMode == FM)
   {
     sprintf(text, "%04X", piCode);
-    spr.drawString("PI:", 6+x, 64+y + (1*16), 2);
-    spr.drawString(text, 48+x, 64+y + (1*16), 2);
+    spr.drawString("PI:", 6+x, 64+y + (0*16), 2);
+    spr.drawString(text, 48+x, 64+y + (0*16), 2);
   }
   else
   {
-    spr.drawString("AVC:", 6+x, 64+y + (1*16), 2);
+    spr.drawString("AVC:", 6+x, 64+y + (0*16), 2);
 
     if(currentMode==FM)
       sprintf(text, "n/a");
@@ -2241,14 +2125,14 @@ static void drawInfo(int x, int y, int sx)
     else
       sprintf(text, "%2.2ddB", AmAvcIdx);
 
-    spr.drawString(text, 48+x, 64+y + (1*16), 2);
+    spr.drawString(text, 48+x, 64+y + (0*16), 2);
   }
 
   // Draw current time
   if(clockGet())
   {
-    spr.drawString("Time:", 6+x, 64+y+(2*16), 2);
-    spr.drawString(clockGet(), 48+x, 64+y+(2*16), 2);
+    spr.drawString("Time:", 6+x, 64+y+(1*16), 2);
+    spr.drawString(clockGet(), 48+x, 64+y+(1*16), 2);
   }
 }
 
@@ -2264,7 +2148,6 @@ void drawSideBar(uint16_t cmd, int x, int y, int sx)
     case CMD_MENU:      drawMenu(x, y, sx);      break;
     case CMD_SETTINGS:  drawSettings(x, y, sx);  break;
     case CMD_MODE:      drawMode(x, y, sx);      break;
-    case CMD_STEP:      drawStep(x, y, sx);      break;
     case CMD_SEEK:      drawSeek(x, y, sx);      break;
     case CMD_SCAN:      drawScan(x, y, sx);      break;
     case CMD_BAND:      drawBand(x, y, sx);      break;

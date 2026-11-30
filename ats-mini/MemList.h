@@ -24,7 +24,7 @@ const char *memListUnit(uint32_t freqHz, uint8_t band);
 
 // Memory slots. Each change is saved
 // dig: the FT8_DIG_* the recall starts, -1: not stored
-void memoryPut(int slot, Memory m, const char *name, int8_t stepIdx, int8_t bwIdx, int dig = -1);
+void memoryPut(int slot, Memory m, const char *name, int8_t bwIdx, int dig = -1);
 // The current station; the slot keeps its name while frequency and mode stay
 void memorySaveStation(int slot);
 void memoryRename(int slot, const char *name);
@@ -34,7 +34,7 @@ void memoryDelete(int slot);
 bool presetTune(int idx);      // Recall, with the digital mode of an FT8/FT4 dial
 bool presetPreview(int idx);   // Receiver only
 // freqHz 0: the current station. An empty name keeps the one it has
-bool presetSave(int idx, const char *name, uint32_t freqHz, uint8_t mode, int stepIdx, int bwIdx);
+bool presetSave(int idx, const char *name, uint32_t freqHz, uint8_t mode, int bwIdx);
 void presetRename(int idx, const char *name);
 void presetDelete(int idx);    // presetOverrideReset() brings it back
 

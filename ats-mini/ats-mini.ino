@@ -478,7 +478,7 @@ void useBand(const Band *band)
 
   if(band->bandMode==FM)
   {
-    rx.setFM(band->minimumFreq, band->maximumFreq, band->currentFreq, getCurrentStep()->step);
+    rx.setFM(band->minimumFreq, band->maximumFreq, band->currentFreq, 1);
     rx.setRefClock(rxRefClockHz());
     rxSetFrequency(band->currentFreq);
     rx.setSeekFmLimits(band->minimumFreq, band->maximumFreq);
@@ -498,7 +498,7 @@ void useBand(const Band *band)
   {
     if(band->bandMode==AM)
     {
-      rx.setAM(band->minimumFreq, band->maximumFreq, band->currentFreq, getCurrentStep()->step);
+      rx.setAM(band->minimumFreq, band->maximumFreq, band->currentFreq, 1);
       rx.setRefClock(rxRefClockHz());
       rxSetFrequency(band->currentFreq);
       // More sensitive seek thresholds
@@ -535,8 +535,9 @@ void useBand(const Band *band)
     rx.setSeekAmLimits(band->minimumFreq, band->maximumFreq);
   }
 
-  // Set step and spacing based on mode (FM, AM, SSB)
-  doStep(0);
+  // Seek moves in channels, coarser than the tuning step
+  if(currentMode == FM) rx.setSeekFmSpacing(10);   // 100 kHz
+  else rx.setSeekAmSpacing(band->spacingKhz);
   // Set softMuteMaxAttIdx based on mode (AM, SSB)
   doSoftMute(0);
   // Set disableAgc and agcNdx values based on mode (FM, AM , SSB)
@@ -688,7 +689,7 @@ bool doSeek(int16_t enc, int16_t enca)
   {
     if(isSSB())
     {
-      updateBFO(currentBFO + enca * getCurrentStep()->step, true);
+      updateBFO(currentBFO + enca * getTuningStep(), true);
     }
     else
     {
@@ -736,7 +737,7 @@ bool doTune(int16_t enc)
   //
   if(isSSB())
   {
-    uint32_t step = getCurrentStep()->step;
+    uint32_t step = getTuningStep();
     uint32_t stepAdjust = (currentFrequency * 1000 + currentBFO) % step;
     step = !stepAdjust? step : enc>0? step - stepAdjust : stepAdjust;
 
@@ -748,13 +749,8 @@ bool doTune(int16_t enc)
   //
   else
   {
-    uint16_t step = getCurrentStep()->step;
-    uint16_t stepAdjust = currentFrequency % step;
-    stepAdjust = (currentMode==FM) && (step==20)? (stepAdjust+10) % step : stepAdjust;
-    step = !stepAdjust? step : enc>0? step - stepAdjust : stepAdjust;
-
     // Tune to a new frequency
-    updateFrequency(currentFrequency + step * enc, true);
+    updateFrequency(currentFrequency + enc, true);
   }
 
   // Clear current station name and information

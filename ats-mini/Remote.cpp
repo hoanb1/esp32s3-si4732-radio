@@ -311,7 +311,7 @@ void remotePrintStatus()
                 ssbOffsetHz(),
                 getCurrentBand()->bandName,
                 bandModeDesc[currentMode],
-                getCurrentStep()->desc,
+                currentMode == FM ? "10k" : "1k",
                 getCurrentBandwidth()->desc,
                 agcIdx,
                 volume,
@@ -377,14 +377,6 @@ int remoteDoCommand(char key)
       break;
     case 'm': // Mode Down
       doMode(-1);
-      event |= REMOTE_PREFS;
-      break;
-    case 'S': // Step Up
-      doStep(1);
-      event |= REMOTE_PREFS;
-      break;
-    case 's': // Step Down
-      doStep(-1);
       event |= REMOTE_PREFS;
       break;
     case 'W': // Bandwidth Up

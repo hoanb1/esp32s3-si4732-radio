@@ -132,7 +132,7 @@ static void scanRange(uint32_t from, uint32_t to)
   if(currentMode == FM) step = 100000;
   else if(isSSB()) step = 1000;   // SSB and CW, measured in AM: whole kHz only
   else if(band->bandType == MW_BAND_TYPE || band->bandType == LW_BAND_TYPE)
-    step = getCurrentStep()->step == 10 ? 10000 : 9000;
+    step = band->spacingKhz == 10 ? 10000 : 9000;
   else step = 5000;
 
   uint32_t lo = band->minimumFreq * unit, hi = band->maximumFreq * unit;

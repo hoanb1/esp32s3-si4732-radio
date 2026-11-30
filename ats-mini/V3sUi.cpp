@@ -239,7 +239,7 @@ static const uint8_t radioRing[] =
 {
   V3E_BACK, V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY,
   V3E_FREQ, V3E_MODE, V3E_BAND, V3E_STEREO,
-  V3E_STEP, V3E_BW, V3E_AGC, V3E_SCAN, V3E_MENU, V3E_STATION, V3E_SIGNAL, V3E_SCALE,
+  V3E_BW, V3E_AGC, V3E_SCAN, V3E_MENU, V3E_STATION, V3E_SIGNAL, V3E_SCALE,
 };
 static const uint8_t decoderRing[] =
 {
@@ -280,6 +280,8 @@ uint8_t v3sFocusVisible(uint8_t e)
   // Memory is the station line in the receiver modes and a button in the decoder modes
   if(i < 0 && (e == V3E_MEMORY || e == V3E_STATION))
     i = ringIndex(ring, count, e == V3E_MEMORY ? V3E_STATION : V3E_MEMORY);
+  // A saved focus on the former Step tile
+  if(i < 0 && e == V3E_STEP_GONE) i = ringIndex(ring, count, V3E_BW);
   // A saved focus on one of the former Seek buttons
   if(i < 0 && (e == V3E_SEEK_DOWN || e == V3E_SEEK_UP)) i = ringIndex(ring, count, V3E_SCALE);
   // Folded controls leave the focus on the content
@@ -388,10 +390,10 @@ void v3sSignalSample(uint8_t level)
 
 static void infoRow(int row, V3sIconId icon, const char *label, const char *value)
 {
-  static const uint16_t tileCmd[3] = { CMD_STEP, CMD_BANDWIDTH, CMD_AGC };
-  int y = 25 + row * 15;
+  static const uint16_t tileCmd[2] = { CMD_BANDWIDTH, CMD_AGC };
+  int y = 30 + row * 20;
   // The tile under the encoder, or the one being edited in place
-  bool focus = focused(V3E_STEP + row);
+  bool focus = focused(V3E_BW + row);
   bool edit = v3sTileEditing() && currentCmd == tileCmd[row];
   if(focus) spr.fillRoundRect(4, y - 2, 74, 15, 4, V3C_LIME);
   if(edit) spr.fillRoundRect(4, y - 2, 74, 15, 4, V3C_AMBER);
@@ -427,12 +429,11 @@ void v3sInfoPanel()
   spr.fillRoundRect(2, 22, 78, 49, 5, V3C_PANEL);
   spr.drawRoundRect(2, 22, 78, 49, 5, V3C_LINE);
 
-  infoRow(0, VI_STEP11, "Step", getCurrentStep()->desc);
-  infoRow(1, VI_BW11, "BW", getCurrentBandwidth()->desc);
+  infoRow(0, VI_BW11, "BW", getCurrentBandwidth()->desc);
 
   if(!agcNdx && !agcIdx) strcpy(buf, "On");
   else snprintf(buf, sizeof(buf), "Att %d", agcNdx);
-  infoRow(2, VI_AGC11, "AGC", buf);
+  infoRow(1, VI_AGC11, "AGC", buf);
 
   // Scan and Menu, under the tiles
   navButton(2, V3E_SCAN, VI_SCAN, 16, "Scan");
@@ -498,7 +499,7 @@ void v3sSignalHistory()
   spr.drawFastHLine(40, 144, SIG_POINTS * 2, V3C_LINE);
 }
 
-// Underline of the selected digit; odd positions (steps of 5) cover two digits.
+// Underline of the selected digit.
 // px, pw: left edge and width of every digit cell, from the right
 static void digitUnderline(uint8_t hl, bool selectOn, const int *px, const int *pw, int count,
                            int pitch, int w, int left, int y, int small)
@@ -507,11 +508,11 @@ static void digitUnderline(uint8_t hl, bool selectOn, const int *px, const int *
   if(hl >= (fm ? 9 : 15)) return;
   // Places count from 10 kHz on FM and from 1 Hz elsewhere: take off the ones not shown
   int lowest = fm ? (mhz ? 0 : -1) : small ? 3 - small : 3;
-  int low = hl / 2 - lowest, high = low + (hl & 1);
+  int low = hl / 2 - lowest;
   if(low < 0) return;
   // Positions past the leftmost digit are its leading zeros
   auto digitX = [&](int d) { return d < count ? px[d] : px[count - 1] - (d - count + 1) * pitch; };
-  int x0 = digitX(high);
+  int x0 = digitX(low);
   int x1 = digitX(low) + (low < count ? pw[low] : w);
   if(x0 < left) x0 = left;
   spr.fillRect(x0, y, x1 - x0, 3, selectOn ? V3C_RED : V3C_LIME);
@@ -677,7 +678,7 @@ static const char *elementTarget(uint8_t e)
   {
     "back", "UTC offset", "network", "sleep timer", "volume", "Wi-Fi", "power",
     "seek", "tune", "seek", "mode", "band", "FM settings",
-    "step", "bandwidth", "AGC", "memory", "AGC",
+    "", "bandwidth", "AGC", "memory", "AGC",
     "memory", "scan", "menu", "settings", "seek", "view",
   };
   if(e == V3E_CONTENT && ft8GetDigitalMode() == FT8_DIG_SSTV) return "images";

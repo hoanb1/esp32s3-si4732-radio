@@ -110,7 +110,7 @@ struct SavedBand
 {
   uint8_t bandMode;       // Band mode (FM, AM, LSB, or USB)
   uint16_t currentFreq;   // Current frequency
-  int8_t currentStepIdx;  // Current frequency step
+  int8_t unusedStep;      // Was the tuning step: kept for the record layout
   int8_t bandwidthIdx;    // Index of the table bandwidthFM, bandwidthAM or bandwidthSSB;
   int16_t usbCal;         // Per-band calibration of 2.33 and older: kept as stored,
   int16_t lsbCal;         // only read once by prefsMigrateSsbCal()
@@ -126,12 +126,11 @@ void prefsSaveBand(uint8_t idx, bool openPrefs)
 
   // Compose preference name and value
   sprintf(name, "Band-%d", idx);
-  // Carry the old calibration fields over unchanged
+  // Carry the unused and the old calibration fields over unchanged
   if(!prefs.isKey(name) || prefs.getBytes(name, &value, sizeof(value)) != sizeof(value))
-    value.usbCal = value.lsbCal = 0;
+    value.unusedStep = value.usbCal = value.lsbCal = 0;
   value.currentFreq    = bands[idx].currentFreq;     // Frequency
   value.bandMode       = bands[idx].bandMode;        // Modulation
-  value.currentStepIdx = bands[idx].currentStepIdx;  // Step
   value.bandwidthIdx   = bands[idx].bandwidthIdx;    // Bandwidth
 
   // Write a preference
@@ -158,7 +157,6 @@ bool prefsLoadBand(uint8_t idx, bool openPrefs)
   {
     bands[idx].currentFreq    = value.currentFreq;    // Frequency
     bands[idx].bandMode       = value.bandMode;       // Modulation
-    bands[idx].currentStepIdx = value.currentStepIdx; // Step
     bands[idx].bandwidthIdx   = value.bandwidthIdx;   // Bandwidth
   }
 

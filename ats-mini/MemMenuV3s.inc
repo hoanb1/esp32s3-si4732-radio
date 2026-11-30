@@ -151,7 +151,7 @@ static void v3sMemPreview()
   if(entry >= 0 && v3sMemCat == PRESET_MEMORY) tuned = tuneToMemory(&memories[memoryIdx]);
   else if(entry >= 0) tuned = presetPreview(presetListAt(v3sMemCat, entry));
   // Back on the station the list was opened on, with its filter (a CW preset narrows it)
-  if(!tuned) tuneToMemory(&newMemory, -1, v3sSnap.bands[newMemory.band].bandwidthIdx);
+  if(!tuned) tuneToMemory(&newMemory, v3sSnap.bands[newMemory.band].bandwidthIdx);
 }
 
 static void v3sMemTurn(int enc)
@@ -349,7 +349,7 @@ static void v3sMemAction(const V3sItem &it)
         memorySaveStation(v3sMemTarget.slot);
         v3sMemDone("Memory saved", true);
       }
-      else if(presetSave(idx, "", 0, 0, -1, -1)) v3sMemDone("Preset saved", true);
+      else if(presetSave(idx, "", 0, 0, -1)) v3sMemDone("Preset saved", true);
       else v3sMemDone("Not allowed here", false);
       break;
     case ACT_SCANSAVE:

@@ -1,0 +1,1 @@
+The tuning Step setting is gone (radio menu, screen tile, web page, serial `S`/`s`). Tuning is always 1 kHz (FM 10 kHz; SSB 1 kHz with digits down to 10 Hz), the digit selector has no half-digit (5) positions, and seek and band scan keep their channel spacing.

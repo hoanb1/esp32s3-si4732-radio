@@ -183,7 +183,7 @@ uint8_t presetBand(uint32_t freqHz, uint8_t mode, uint8_t category)
 
 static void defaultPreset(int idx, Preset *p)
 {
-  p->stepIdx = p->bwIdx = -1;
+  p->bwIdx = -1;
   p->flags = 0;
   p->note = NULL;
 
@@ -234,7 +234,6 @@ void builtinPreset(int idx, Preset *p)
   presetCopyName(p->name, sizeof(p->name), o->name);
   p->freqHz  = o->freqHz;
   p->mode    = o->mode;
-  p->stepIdx = o->stepIdx;
   p->bwIdx   = o->bwIdx;
   if(moved)
   {
@@ -371,13 +370,12 @@ static uint32_t memoryStamp(const Memory &m)
   return(h);
 }
 
-void memorySetExtra(int slot, const char *name, int8_t stepIdx, int8_t bwIdx, int dig)
+void memorySetExtra(int slot, const char *name, int8_t bwIdx, int dig)
 {
   if(slot < 0 || slot >= MEMORY_COUNT) return;
   MemoryExtra &x = memoryExtras[slot];
   memset(&x, 0, sizeof(x));
   x.stamp   = memoryStamp(memories[slot]);
-  x.stepIdx = stepIdx;
   x.bwIdx   = bwIdx;
   x.dig     = dig < 0 ? 0 : dig + 1;
   presetCopyName(x.name, sizeof(x.name), name);
