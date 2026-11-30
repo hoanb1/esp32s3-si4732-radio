@@ -11,6 +11,7 @@
 // Full SSB patch for whole SSBRX full download (0x9D29, 15848 bytes)
 #include "patch_full.h"
 #include "Ota.h"
+#include "PowerSave.h"
 #include <sys/time.h>
 
 extern ButtonTracker pb1;
@@ -259,6 +260,44 @@ void displayInit()
 }
 
 //
+// Backlight and panel off
+//
+void displayOff()
+{
+  ledcWrite(PIN_LCD_BL, 0);
+  drawBands([]() { spr.fillSprite(LCD_BLANK); });
+  tft.writecommand(ST7789_DISPOFF);
+  tft.writecommand(ST7789_SLPIN);
+}
+
+//
+// Panel back on: a full panel init also recovers a panel that no longer accepts data
+//
+void displayOn()
+{
+  displayInit();
+  drawScreen();
+  ledcWrite(PIN_LCD_BL, currentBrt);
+}
+
+bool screenDark()
+{
+  return sleep_on || !powerScreenOn;
+}
+
+// Set while powerSleepNow() asks for CPU sleep whatever the sleep mode
+static bool forceLightSleep = false;
+
+void powerSleepNow()
+{
+  drawMessage("Push knob to wake");
+  delay(2000);
+  forceLightSleep = true;
+  sleepOn(1);
+  forceLightSleep = false;
+}
+
+//
 // Turn sleep on (1) or off (0), or get current status (2)
 //
 bool sleepOn(int x)
@@ -268,16 +307,13 @@ bool sleepOn(int x)
     sleep_on = true;
     // Silence speaker when display is turned off via long-press sleep
     ft8ApplyAudio();
-    ledcWrite(PIN_LCD_BL, 0);
-    drawBands([]() { spr.fillSprite(LCD_BLANK); });
-    tft.writecommand(ST7789_DISPOFF);
-    tft.writecommand(ST7789_SLPIN);
+    displayOff();
 
     // Wait till the button is released to prevent immediate wakeup
     while(pb1.update(digitalRead(ENCODER_PUSH_BUTTON) == LOW).isPressed)
       delay(100);
 
-    if(sleepModeIdx == SLEEP_LIGHT)
+    if(forceLightSleep || sleepModeIdx == SLEEP_LIGHT)
     {
       // Disable WiFi
       netStop();
@@ -295,7 +331,7 @@ bool sleepOn(int x)
         esp_light_sleep_start();
 
         // Waking up here
-        if(currentSleep) break; // Short click is enough to exit from sleep if timeout is enabled
+        if(currentSleep || forceLightSleep) break; // A short click wakes if the timeout is on, or after Power > Sleep
 
 #if defined(BOARD_V3S)
         break;  // Any push wakes: sleep has no hold gesture
@@ -331,10 +367,7 @@ bool sleepOn(int x)
   {
     sleep_on = false;
     Serial.println("[SLEEP] off");
-    // A full panel init also recovers a panel that no longer accepts data after sleep
-    displayInit();
-    drawScreen();
-    ledcWrite(PIN_LCD_BL, currentBrt);
+    if(powerScreenOn) displayOn();
     elapsedSleep = millis();   // a wake from the web restarts the sleep timeout too
     // Restore speaker audio on wake unless explicitly muted
     ft8ApplyAudio();

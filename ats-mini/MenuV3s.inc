@@ -13,11 +13,11 @@ static const char * const v3sUnitDesc[] = { "Auto", "kHz", "MHz" };  // FREQ_UNI
 //
 enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, PG_SLEEP, PG_FM,
        PG_CLEAR, PG_CAL, PG_MEMACT, PG_PREACT, PG_MEMCAT, PG_GROUPSHOW,
-       PG_DELOK, PG_REPOK, PG_RSTOK, PG_TEXT, PG_COUNT };
+       PG_DELOK, PG_REPOK, PG_RSTOK, PG_TEXT, PG_POWER, PG_COUNT };
 
 enum { ACT_PAGE, ACT_EDIT, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
        ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT, ACT_SLEEPNOW,
-       ACT_TEXTREV, ACT_TEXTCLEAR };
+       ACT_TEXTREV, ACT_TEXTCLEAR, ACT_TOGGLE };
 
 struct V3sItem
 {
@@ -74,12 +74,18 @@ static const V3sItem v3sNetworkItems[] =
 };
 static const V3sItem v3sSystemItems[] =
 {
-  {"Power", VI_POWER, ACT_EDIT, CMD_POWER},
+  {"Power", VI_POWER, ACT_PAGE, PG_POWER},
   {"Memory groups", VI_MEMORY, ACT_PAGE, PG_GROUPSHOW},
   {"Calibration", VI_TARGET, ACT_PAGE, PG_CAL},
   {"FM", VI_RDS, ACT_PAGE, PG_FM},
-  {"Sleep now", VI_MOON, ACT_SLEEPNOW, 0},
   {"About", VI_INFO, ACT_ABOUT, 0},
+};
+static const V3sItem v3sPowerItems[] =
+{
+  {"Screen", VI_VIEW, ACT_TOGGLE, POWER_SCREEN},
+  {"Wi-Fi", VI_WIFI, ACT_TOGGLE, POWER_WIFI},
+  {"Speaker", VI_VOLUME, ACT_TOGGLE, POWER_SPEAKER},
+  {"Sleep", VI_MOON, ACT_SLEEPNOW, 0},
 };
 static const V3sItem v3sDspItems[] =
 {
@@ -171,6 +177,7 @@ static const struct
   V3S_PAGE("Replace?", VI_SAVE12, PG_MEMACT, v3sRepItems),
   V3S_PAGE("Restore?", VI_BACK, PG_PREACT, v3sRstItems),
   V3S_PAGE("CW/RTTY", VI_DOWNLOAD, PG_ROOT, v3sTextItems),
+  V3S_PAGE("Power", VI_POWER, PG_SYSTEM, v3sPowerItems),
 };
 static_assert(ITEM_COUNT(v3sPages) == PG_COUNT, "one entry per page");
 
@@ -222,7 +229,6 @@ static bool v3sIsEditor(uint16_t cmd)
     case CMD_SOFTMUTE: case CMD_AVC: case CMD_SQUELCH: case CMD_FT8VIEW: case CMD_BRT: case CMD_CAL:
     case CMD_RDS: case CMD_UTCOFFSET: case CMD_FM_REGION: case CMD_THEME:
     case CMD_SCROLL: case CMD_SLEEP: case CMD_SLEEPMODE: case CMD_PSKR: case CMD_WIFIMODE: case CMD_PPM:
-    case CMD_POWER:
     case CMD_MEMORY: case CMD_FREQUNIT:
       return(true);
     default:
@@ -261,7 +267,6 @@ static int32_t v3sEditGet(uint16_t cmd)
     case CMD_WIFIMODE:  return(wifiModeIdx);
     case CMD_FT8VIEW:   return(ft8GetViewMode());
     case CMD_PSKR:      return(v3sPskrPreview);
-    case CMD_POWER:     return(powerPreview);
     case CMD_FREQUNIT:  return(freqUnitChoice(bandIdx));
     default:            return(0);
   }
@@ -330,7 +335,6 @@ static void v3sEditRestore(uint16_t cmd, int32_t v)
     case CMD_WIFIMODE:  wifiModeIdx = v; break;
     case CMD_FT8VIEW:   ft8SetViewMode(v); break;
     case CMD_PSKR:      v3sPskrPreview = v; break;
-    case CMD_POWER:     powerPreview = v; break;
     case CMD_FREQUNIT:  freqUnitSet(bandIdx, v); break;
   }
 }
@@ -487,7 +491,6 @@ void v3sEditSync()
     v3sOptCursor = 0;
     v3sEdit.parent = v3sIsNav(v3sLastCmd) ? v3sLastCmd : CMD_NONE;
     v3sPskrPreview = pskrEnabled();
-    powerPreview = powerModeIdx;
     v3sEdit.ppmDirty = ssbPpmDirty;
     if(v3sMovesRadio(currentCmd)) v3sSnapshotTake();
     v3sEdit.saved = v3sEdit.shown = v3sEditGet(currentCmd);
@@ -669,8 +672,9 @@ static void v3sActivate()
       break;
     case ACT_SLEEPNOW:
       currentCmd = CMD_NONE;
-      sleepOn(true);
+      powerSleepNow();
       break;
+    case ACT_TOGGLE:  powerSet(it.arg, !powerGet(it.arg)); break;
     default:          v3sMemAction(it); break;
   }
 }
@@ -719,7 +723,6 @@ static bool v3sEditClick(uint16_t cmd)
 
   uint16_t parent = (v3sEdit.cmd == cmd) ? v3sEdit.parent : CMD_NONE;
   if(cmd == CMD_PSKR && v3sPskrPreview != pskrEnabled()) pskrSetEnabled(v3sPskrPreview);
-  if(cmd == CMD_POWER && powerPreview != powerModeIdx) powerSet(powerPreview);
   // Routine settings persist silently; only a calibration save is confirmed
   if(parent != CMD_NONE && (cmd == CMD_PPM || cmd == CMD_CAL)) v3sShowToast(true, cmd);
   v3sEdit.cmd = CMD_NONE;
@@ -812,7 +815,6 @@ static int v3sChoiceCount(uint16_t cmd)
     case CMD_FM_REGION: return(ITEM_COUNT(fmRegions));
     case CMD_THEME:     return(getTotalThemes());
     case CMD_SLEEPMODE: return(ITEM_COUNT(sleepModeDesc));
-    case CMD_POWER:     return(POWER_MODES);
     case CMD_WIFIMODE:  return(ITEM_COUNT(wifiModeDesc));
     case CMD_SCROLL: case CMD_PSKR: return(2);
     default:            return(0);
@@ -866,7 +868,6 @@ static void v3sChoiceName(uint16_t cmd, int i, V3sRow &r)
     case CMD_FM_REGION: name = fmRegions[i].desc; break;
     case CMD_THEME:     name = theme[i].name; break;
     case CMD_SLEEPMODE: name = sleepModeDesc[i]; break;
-    case CMD_POWER:     name = powerModeDesc[i]; break;
     case CMD_WIFIMODE:  name = wifiModeDesc[i]; break;
     case CMD_SCROLL:    name = i ? "Reverse" : "Normal"; break;
     case CMD_PSKR:      name = i ? "On" : "Off"; break;
@@ -889,6 +890,11 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
     if(it.arg == CAL_PPM) v3sPpmText(v, n, ssbPpmCal10);
     else if(it.arg == CAL_AUTO) strlcpy(v, autoCalChoiceName(autoCalChoice()), n);
     else snprintf(v, n, "%+d Hz", it.arg == CAL_LSB ? lsbOffsetHz : usbOffsetHz);
+  }
+  else if(it.act == ACT_TOGGLE)
+  {
+    strlcpy(v, powerGet(it.arg) ? "On" : "Off", n);
+    if(powerGet(it.arg)) r.flags |= V3ROW_GOOD;
   }
   else if(it.act == ACT_TEXTREV) strlcpy(v, textRxReverse() ? "Reverse" : "Normal", n);
   else if(it.act == ACT_EIBI) strlcpy(v, eibiAvailable() ? "loaded" : "not loaded", n);
@@ -936,10 +942,6 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
       if(currentSleep) snprintf(v, n, "%d s", currentSleep); else strlcpy(v, "Off", n);
       break;
     case CMD_SLEEPMODE: strlcpy(v, sleepModeDesc[sleepModeIdx], n); break;
-    case CMD_POWER:
-      strlcpy(v, powerModeDesc[powerModeIdx], n);
-      if(powerModeIdx == POWER_SAVER) r.flags |= V3ROW_GOOD;
-      break;
     case CMD_WIFIMODE:  strlcpy(v, wifiModeDesc[wifiModeIdx], n); break;
     case CMD_UTCOFFSET:
       snprintf(v, n, "%s %s", utcOffsets[utcOffsetIdx].desc, utcOffsets[utcOffsetIdx].city);

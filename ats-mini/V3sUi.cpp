@@ -9,6 +9,7 @@
 #include "V3sUi.h"
 #include "Layout-FT8.h"
 #include "MenuScreen.h"
+#include "PowerSave.h"
 
 #if defined(BOARD_V3S)
 
@@ -170,7 +171,7 @@ static void statusVolume()
   bool on = focus || edit;
   if(on) spr.fillRoundRect(158, 2, 51, 15, 4, edit ? V3C_AMBER : V3C_LIME);
 
-  bool muted = muteOn(MUTE_MAIN) || ft8IsSpeakerMuted();
+  bool muted = muteOn(MUTE_MAIN) || ft8IsSpeakerMuted() || !powerSpeakerOn;
   char buf[12];
   if(muted) strcpy(buf, "Mute");
   else if(muteOn(MUTE_SQUELCH)) snprintf(buf, sizeof(buf), "%d/sq", volume);
@@ -472,7 +473,7 @@ void v3sTabBar()
     // The Volume tab carries the state: mute, or the level while the knob sets it
     bool vol = i == V3_TAB_VOLUME;
     bool digital = ft8GetDigitalMode() != FT8_DIG_OFF;
-    bool muted = vol && (muteOn(MUTE_MAIN) || ft8IsSpeakerMuted());
+    bool muted = vol && (muteOn(MUTE_MAIN) || ft8IsSpeakerMuted() || !powerSpeakerOn);
     bool setting = vol && currentCmd == CMD_VOLUME;
     int level = digital ? ft8GetAdcVolume() : volume;
     char text[12];

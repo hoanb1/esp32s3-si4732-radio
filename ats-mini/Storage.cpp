@@ -339,12 +339,12 @@ void prefsSave(uint32_t items)
     prefs.putShort("UsbOfs",      usbOffsetHz);    // USB offset, Hz
     prefs.putShort("LsbOfs",      lsbOffsetHz);    // LSB offset, Hz
     prefs.putULong64("FreqUnit",  freqUnits);      // kHz/MHz choice per band
-    prefs.putUChar("PowerMode",   powerModeIdx);   // Power mode
-    prefs.putBool("PsValid",      powerSaved.valid);     // Values Normal restores
-    prefs.putUChar("PsWiFi",      powerSaved.wifi);
-    prefs.putUShort("PsBrt",      powerSaved.brt);
-    prefs.putUShort("PsSleep",    powerSaved.sleep);
-    prefs.putUChar("PsSlpMode",   powerSaved.sleepMode);
+    prefs.putBool("PwScreen",     powerScreenOn);  // Power switches
+    prefs.putBool("PwWiFi",       powerWifiOn);
+    prefs.putBool("PwSpk",        powerSpeakerOn);
+    // Keys of the Normal/Saver/Custom power modes, replaced by the switches
+    for(const char *key : { "PowerMode", "PsValid", "PsWiFi", "PsBrt", "PsSleep", "PsSlpMode" })
+      if(prefs.isKey(key)) prefs.remove(key);
 
     // Done with global settings
     prefs.end();
@@ -442,13 +442,24 @@ bool prefsLoad(uint32_t items)
     usbOffsetHz    = prefs.getShort("UsbOfs", usbOffsetHz);     // USB offset, Hz
     lsbOffsetHz    = prefs.getShort("LsbOfs", lsbOffsetHz);     // LSB offset, Hz
     freqUnits      = prefs.getULong64("FreqUnit", freqUnits);   // kHz/MHz choice per band
-    powerModeIdx   = prefs.getUChar("PowerMode", powerModeIdx); // Power mode
-    if(powerModeIdx >= POWER_MODES) powerModeIdx = POWER_NORMAL;
-    powerSaved.valid     = prefs.getBool("PsValid", false);     // Values Normal restores
-    powerSaved.wifi      = prefs.getUChar("PsWiFi", wifiModeIdx);
-    powerSaved.brt       = prefs.getUShort("PsBrt", currentBrt);
-    powerSaved.sleep     = prefs.getUShort("PsSleep", currentSleep);
-    powerSaved.sleepMode = prefs.getUChar("PsSlpMode", sleepModeIdx);
+    powerScreenOn  = prefs.getBool("PwScreen", powerScreenOn);  // Power switches
+    powerWifiOn    = prefs.getBool("PwWiFi", powerWifiOn);
+    powerSpeakerOn = prefs.getBool("PwSpk", powerSpeakerOn);
+    // Older firmware had Normal (0), Saver (1) and Custom (2) modes. What Saver changed and the
+    // user has not changed since goes back to the earlier value; all switches stay on.
+    // The next save removes the old keys
+    if(prefs.isKey("PowerMode"))
+    {
+      if(prefs.getUChar("PowerMode", 0) && prefs.getBool("PsValid", false))
+      {
+        // 40, 20 and Wi-Fi off are what Saver set
+        if(wifiModeIdx == NET_OFF) wifiModeIdx = prefs.getUChar("PsWiFi", wifiModeIdx);
+        if(currentBrt == 40) currentBrt = prefs.getUShort("PsBrt", currentBrt);
+        if(currentSleep == 20) currentSleep = prefs.getUShort("PsSleep", currentSleep);
+        if(sleepModeIdx == SLEEP_LIGHT) sleepModeIdx = prefs.getUChar("PsSlpMode", sleepModeIdx);
+      }
+      prefsRequestSave(SAVE_SETTINGS);
+    }
 
     // Done with global settings
     prefs.end();

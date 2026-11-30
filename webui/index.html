@@ -708,7 +708,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <button class="classic" onclick="sendCtrl('view_toggle')" title="Cycle the LCD layout">Cycle layout</button></div>
     <div class="fr"><span class="lb">Brightness</span><input type="range" id="brtSlider" min="15" max="255" step="5" oninput="T('brtValTxt',this.value)" onchange="sendCtrl('brt',{val:this.value})"><b class="v mono" id="brtValTxt">--</b></div>
     <div class="fr"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-battery"/></svg> Power</span><div class="seg f1">
-      <button id="pwr0" onclick="sendCtrl('power',{val:0})" title="The settings from before Saver">Normal</button><button id="pwr1" onclick="setSaver()" title="Wi-Fi off, sleep after 20 s, dim screen, slower CPU">Saver</button><button id="pwr2" disabled title="Saver settings changed by hand">Custom</button></div></div>
+      <button id="pw_screen" onclick="togglePower('screen')"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg> Screen <b id="pwt_screen">--</b></button><button id="pw_wifi" onclick="togglePower('wifi')"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg> Wi-Fi <b id="pwt_wifi">--</b></button><button id="pw_speaker" onclick="togglePower('speaker')"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg> Speaker <b id="pwt_speaker">--</b></button></div></div>
     <div id="encBox">
     <div class="sub">Encoder remote</div>
     <div class="seg" title="The radio's encoder knob">
@@ -1004,8 +1004,11 @@ function ctlApplied(seq) {
 function ctlSettle(done) {
   for (let i = ctlWait.length - 1; i >= 0; i--) if (done >= ctlWait[i].seq) ctlWait.splice(i, 1)[0].res(true);
 }
-function setSaver() {
-  if (confirm('Saver turns Wi-Fi off, so this page stops working. Turn it back on with the radio knob (Settings > Power). Continue?')) sendCtrl('power', { val: 1 });
+const powerState = {};
+function togglePower(sw) {
+  if (powerState[sw] === undefined) return;
+  if (sw === 'wifi' && powerState[sw] && !confirm('Turn Wi-Fi off? This page stops working. Turn Wi-Fi back on with the radio knob (Menu > System > Power).')) return;
+  sendCtrl('power', { sw, val: powerState[sw] ? 0 : 1 });
 }
 // Resolves once the radio has accepted the request; .applied resolves true when it has been carried out
 async function sendCtrl(action, params = {}) {
@@ -1481,7 +1484,13 @@ function applyStatus(d) {
   T('avcValTxt', d.avc); V('avcSlider', d.avc);
   T('sqlValTxt', d.squelch); V('sqlSlider', d.squelch);
   if (d.softmute !== undefined) { T('smValTxt', d.softmute); V('smSlider', d.softmute); }
-  if (d.power !== undefined) for (let i = 0; i < 3; i++) C('pwr' + i, d.power === i ? 'on' : '');
+  for (const sw of ['screen', 'wifi', 'speaker']) {
+    const on = d[sw + '_on'];
+    if (on === undefined) continue;
+    powerState[sw] = on;
+    C('pw_' + sw, on ? 'on' : '');
+    T('pwt_' + sw, on ? 'On' : 'Off');
+  }
   if (d.brt !== undefined) { T('brtValTxt', d.brt); V('brtSlider', d.brt); }
   if (d.theme_name) { T('themeNameTxt', d.theme_name); T('sumTheme', d.theme_name); applyTheme(d.theme_name); }
   if (d.bw !== undefined) T('sdBw', d.bw);

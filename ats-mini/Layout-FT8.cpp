@@ -1,4 +1,5 @@
 #include "Layout-FT8.h"
+#include "PowerSave.h"
 #include "Json.h"
 #include "DigitalFreqs.h"
 #include "Common.h"
@@ -1681,7 +1682,7 @@ int ft8NearestBand(uint32_t khz) {
 void ft8ApplyAudio() {
   // Auto Cal listens like the decoder does: fixed ADC level, speaker off
   bool digital = autoCalActive() || ft8GetDigitalMode() != FT8_DIG_OFF;
-  bool speaker = !autoCalActive() && !sleepOn() && !muteOn(MUTE_MAIN) && !muteOn(MUTE_SQUELCH) && !ft8SpeakerMuted;
+  bool speaker = !autoCalActive() && !sleepOn() && !muteOn(MUTE_MAIN) && !muteOn(MUTE_SQUELCH) && !ft8SpeakerMuted && powerSpeakerOn;
 
   // The SI4732 keeps producing audio for the ADC whatever the speaker does; MUTE_MAIN/SQUELCH are handled by muteOn().
   // In FT8/FT4 the SI4732 level is fixed for the ADC (at volume <= 36 the audio is below the ADC noise and nothing

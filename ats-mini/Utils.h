@@ -25,6 +25,10 @@ int getStrength(int rssi);
 // Set, reset, toggle, or query switches
 bool sleepOn(int x = 2);
 void displayInit();
+void displayOff();
+void displayOn();
+bool screenDark();      // asleep, or the Screen power switch is off: draw nothing
+void powerSleepNow();   // Power > Sleep: everything off until the knob is pushed
 bool muteOn(uint8_t mode, int x = 2);
 
 // Wall clock functions

@@ -710,7 +710,7 @@ static void doPpm(int16_t enc)
 void doBrt(int16_t enc)
 {
   currentBrt = clamp_range(currentBrt, 5*enc, BRT_MIN, BRT_MAX);
-  if(!sleepOn()) ledcWrite(PIN_LCD_BL, currentBrt);
+  if(!screenDark()) ledcWrite(PIN_LCD_BL, currentBrt);
 }
 
 static void doSleep(int16_t enc)
@@ -734,12 +734,19 @@ static void clickWiFiMode(uint8_t mode, bool shortPress)
   netInit(mode);
 }
 
-// The highlighted power mode, applied when pushed
-static uint8_t powerPreview;
+// Classic Power list: the switches, then Sleep. A push flips the highlighted one
+static uint8_t powerRow;
 
-static void doPowerMode(int16_t enc)
+static void doPower(int16_t enc)
 {
-  powerPreview = wrap_range(powerPreview, enc, 0, POWER_MODES - 1);
+  powerRow = wrap_range(powerRow, enc, 0, POWER_SWITCHES);
+}
+
+static void clickPower()
+{
+  currentCmd = CMD_NONE;
+  if(powerRow < POWER_SWITCHES) powerSet(powerRow, !powerGet(powerRow));
+  else powerSleepNow();
 }
 
 static void doRDSMode(int16_t enc)
@@ -1210,7 +1217,7 @@ static void clickSettings(int cmd, bool shortPress)
       break;
     case MENU_STATION:    currentCmd = CMD_STATION; stationEditStart(); break;
     case MENU_PSKR:       currentCmd = CMD_PSKR;      break;
-    case MENU_POWER:      currentCmd = CMD_POWER; powerPreview = powerModeIdx; break;
+    case MENU_POWER:      currentCmd = CMD_POWER; powerRow = 0; break;
     case MENU_ABOUT:      currentCmd = CMD_ABOUT;     break;
 
     case MENU_LOADEIBI:
@@ -1295,7 +1302,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_ABOUT:     doAbout(enc);break;
     case CMD_STATION:   stationEditRotate(enc);break;
     case CMD_PSKR:      pskrSetEnabled(!pskrEnabled());break;
-    case CMD_POWER:     doPowerMode(scrollDirection * enc);break;
+    case CMD_POWER:     doPower(scrollDirection * enc);break;
     case CMD_FT8VIEW:   doFt8View(scrollDirection * enc);break;
     default:            return(false);
   }
@@ -1373,7 +1380,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_MEMORY:   clickMemory(memoryIdx, shortPress);break;
     case CMD_WIFIMODE: clickWiFiMode(wifiModeIdx, shortPress);break;
     case CMD_STATION:  stationEditClick();break;
-    case CMD_POWER:    currentCmd = CMD_NONE; powerSet(powerPreview); break;
+    case CMD_POWER:    clickPower(); break;
     case CMD_AUTOCAL:  autoCalMenuClick();break;
     case CMD_CALMENU:  clickCalibration();break;
     case CMD_PPM:
@@ -1682,7 +1689,9 @@ static void drawPower(int x, int y, int sx)
 
   for(int i=-1 ; i<2 ; i++)
   {
-    const char *s = powerModeDesc[(powerPreview + POWER_MODES + i) % POWER_MODES];
+    int row = (powerRow + POWER_SWITCHES + 1 + i) % (POWER_SWITCHES + 1);
+    char s[16] = "Sleep";
+    if(row < POWER_SWITCHES) snprintf(s, sizeof(s), "%s: %s", powerName[row], powerGet(row) ? "On" : "Off");
     if(i==0) {
       drawZoomedMenu(s);
       spr.setTextColor(TH.menu_hl_text, TH.menu_hl_bg);
@@ -2160,7 +2169,7 @@ static void drawInfo(int x, int y, int sx)
 //
 void drawSideBar(uint16_t cmd, int x, int y, int sx)
 {
-  if(sleepOn()) return;
+  if(screenDark()) return;
 
   switch(cmd)
   {
