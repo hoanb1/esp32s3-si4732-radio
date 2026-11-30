@@ -29,11 +29,21 @@ static void drawSignalRow()
     if(!strcmp(name, "FT8")) name = "FT8 dial";
     else if(!strcmp(name, "SSTV")) name = "SSTV dial";
   }
-  v3sIcon(VI_TOWER13, 83, 94, *name ? V3C_TEXT : V3C_OFF);
-  int w = *name ? v3sText(99, 105, name, VF_13X, V3C_TEXT, V3_LEFT, 218) : 0;
+  // This line leads to Memory: without a station name it says so
+  int w;
+  if(*name)
+  {
+    v3sIcon(VI_TOWER13, 83, 94, V3C_TEXT);
+    w = v3sText(99, 105, name, VF_13X, V3C_TEXT, V3_LEFT, 218);
+  }
+  else
+  {
+    v3sIcon(VI_MEM14, 83, 93, V3C_MUTED);
+    w = v3sText(99, 105, "Memory", VF_11B, V3C_MUTED);
+  }
   const char *rds = rdsLine();
   if(*rds && 317 - (99 + w + 8) > 30)
-    v3sText(317, 105, rds, VF_11B, V3C_MUTED, V3_RIGHT, 317 - (99 + w + (w ? 8 : 0)));
+    v3sText(317, 105, rds, VF_11B, V3C_MUTED, V3_RIGHT, 317 - (99 + w + 8));
 
   if(strength <= 10) snprintf(buf, sizeof(buf), "S%d", strength - 1);
   else snprintf(buf, sizeof(buf), "+%d", (strength - 10) * 10);
@@ -92,7 +102,7 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
 
   uint32_t dialFreq = isSSB()? (currentFrequency + currentBFO/1000) : currentFrequency;
 
-  // Scan graph and status messages take the place of the scale and the tabs
+  // Scan graph and status messages take the place of the history and the scale
   if(currentCmd == CMD_SCAN)
   {
     spr.fillRect(0, 124, 320, 46, V3C_BG);
@@ -105,8 +115,9 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
   }
   else
   {
+    v3sSignalHistory();
     v3sDial(dialFreq);
-    v3sTabBar();
+    v3sFocusHint();
   }
 }
 

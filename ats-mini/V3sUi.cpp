@@ -186,8 +186,7 @@ static const uint8_t radioRing[] =
 {
   V3E_BACK, V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY,
   V3E_SEEK_DOWN, V3E_FREQ, V3E_SEEK_UP, V3E_MODE, V3E_BAND, V3E_STEREO,
-  V3E_STEP, V3E_BW, V3E_AGC, V3E_STATION, V3E_SIGNAL,
-  V3E_MEMORY, V3E_SCAN, V3E_MENU,
+  V3E_STEP, V3E_BW, V3E_AGC, V3E_SCAN, V3E_MENU, V3E_STATION, V3E_SIGNAL,
 };
 static const uint8_t decoderRing[] =
 {
@@ -225,6 +224,9 @@ uint8_t v3sFocusVisible(uint8_t e)
   int count;
   const uint8_t *ring = focusRing(count);
   int i = ringIndex(ring, count, e);
+  // Memory is the station line on the radio screen and a tab on the decoder screens
+  if(i < 0 && (e == V3E_MEMORY || e == V3E_STATION))
+    i = ringIndex(ring, count, e == V3E_MEMORY ? V3E_STATION : V3E_MEMORY);
   if(i < 0) return V3E_MENU;
   while(!elementShown(ring[i])) i--;   // Back, the first, is always there
   return ring[i];
@@ -317,7 +319,7 @@ void v3sStatusBar()
 }
 
 // Signal history, newest last
-#define SIG_POINTS 68
+#define SIG_POINTS 137
 static uint8_t sigHistory[SIG_POINTS];
 
 void v3sSignalSample(uint8_t level)
@@ -341,11 +343,29 @@ static void infoRow(int row, V3sIconId icon, const char *label, const char *valu
   v3sText(76, y + 9, value, VF_115X, on ? V3C_BG : V3C_TEXT, V3_RIGHT, 76 - 22 - w);
 }
 
+// A button of the radio screen: icon over its label, focused by the knob
+static void navButton(int x, uint8_t element, V3sIconId icon, int size, const char *label)
+{
+  bool focus = focused(element);
+  if(focus)
+  {
+    spr.fillRoundRect(x, 74, 38, 48, 7, V3C_TEXT);
+    spr.fillRoundRect(x + 2, 76, 34, 44, 5, V3C_LIME);
+  }
+  else
+  {
+    spr.fillRoundRect(x, 74, 38, 48, 7, V3C_PANEL);
+    spr.drawRoundRect(x, 74, 38, 48, 7, V3C_LINE);
+  }
+  v3sIcon(icon, x + 19 - size / 2, 90 - size / 2, focus ? V3C_BG : V3C_LIME);
+  v3sText(x + 19, 114, label, VF_11X, focus ? V3C_BG : V3C_TEXT, V3_CENTER);
+}
+
 void v3sInfoPanel()
 {
   char buf[16];
-  spr.fillRoundRect(2, 22, 78, 100, 5, V3C_PANEL);
-  spr.drawRoundRect(2, 22, 78, 100, 5, V3C_LINE);
+  spr.fillRoundRect(2, 22, 78, 49, 5, V3C_PANEL);
+  spr.drawRoundRect(2, 22, 78, 49, 5, V3C_LINE);
 
   infoRow(0, VI_STEP11, "Step", getCurrentStep()->desc);
   infoRow(1, VI_BW11, "BW", getCurrentBandwidth()->desc);
@@ -354,15 +374,23 @@ void v3sInfoPanel()
   else snprintf(buf, sizeof(buf), "Att %d", agcNdx);
   infoRow(2, VI_AGC11, "AGC", buf);
 
-  spr.drawFastHLine(6, 70, 70, V3C_LINE);
-  v3sText(6, 81, "Signal", VF_10B, V3C_MUTED);
+  // Scan and Menu, under the tiles
+  navButton(2, V3E_SCAN, VI_SCAN, 16, "Scan");
+  navButton(42, V3E_MENU, VI_MENU14, 14, "Menu");
+}
+
+// Signal history, across the screen under the S-meter row
+void v3sSignalHistory()
+{
+  spr.fillRoundRect(2, 124, 316, 22, 5, V3C_PANEL);
+  v3sText(7, 139, "Signal", VF_10B, V3C_MUTED);
   for(int i = 0 ; i < SIG_POINTS ; i++)
   {
-    int h = sigHistory[i] * 34 / 64;
-    if(h > 34) h = 34;
-    if(h > 0) spr.drawFastVLine(8 + i, 119 - h, h, V3C_LIME);
+    int h = sigHistory[i] * 18 / 64;
+    if(h > 18) h = 18;
+    if(h > 0) spr.fillRect(40 + i * 2, 144 - h, 2, h, V3C_LIME);
   }
-  spr.drawFastHLine(8, 119, SIG_POINTS, V3C_LINE);
+  spr.drawFastHLine(40, 144, SIG_POINTS * 2, V3C_LINE);
 }
 
 // The "<" and ">" Seek buttons beside the frequency, focused by the knob like a tile
@@ -483,7 +511,7 @@ void v3sFrequency(uint8_t hl)
 
 void v3sDial(uint32_t freq)
 {
-  spr.fillRect(0, 124, 320, 23, V3C_PANEL);
+  spr.fillRect(0, 147, 320, 23, V3C_PANEL);
 
   const Band *band = getCurrentBand();
   uint32_t minUnit = band->minimumFreq / 10;
@@ -496,7 +524,7 @@ void v3sDial(uint32_t freq)
     if(unit < (int32_t)minUnit || unit > (int32_t)maxUnit || x < 0 || x >= 320) continue;
 
     bool major = !(unit % 5);
-    spr.drawFastVLine(x, 125, major ? 7 : 4, major ? V3C_MUTED : V3C_TICK);
+    spr.drawFastVLine(x, 148, major ? 7 : 4, major ? V3C_MUTED : V3C_TICK);
     if(major)
     {
       char label[12];
@@ -506,12 +534,12 @@ void v3sDial(uint32_t freq)
       else snprintf(label, sizeof(label), "%ld.%02ld", (long)(unit / 100), (long)(unit % 100));
       bool centre = x > 152 && x < 168;
       if(x > 12 && x < 308)
-        v3sText(x, 143, label, centre ? VF_105X : VF_105B, centre ? V3C_TEXT : V3C_MUTED, V3_CENTER);
+        v3sText(x, 166, label, centre ? VF_105X : VF_105B, centre ? V3C_TEXT : V3C_MUTED, V3_CENTER);
     }
   }
 
-  spr.fillTriangle(154, 124, 166, 124, 160, 130, V3C_NEEDLE);
-  spr.fillRect(159, 128, 2, 6, V3C_NEEDLE);
+  spr.fillTriangle(154, 147, 166, 147, 160, 153, V3C_NEEDLE);
+  spr.fillRect(159, 151, 2, 6, V3C_NEEDLE);
 }
 
 // Tab shown as active: the one that leads to the current command
@@ -543,9 +571,38 @@ static const char *elementTarget(uint8_t e)
   return e < V3E_COUNT ? names[e] : "";
 }
 
+// While the knob moves: the Back pill, or what a push opens, over the strip above
+// the dial (radio screen) or the tabs (decoder screens)
+void v3sFocusHint()
+{
+  if(currentCmd != CMD_TABS) return;
+  bool digital = ft8GetDigitalMode() != FT8_DIG_OFF;
+  bool back = v3sTabFocus == V3E_BACK;
+  if(!back && !v3sTabHint) return;
+
+  // Say what the knob does now
+  spr.fillRect(0, 124, 320, 23, V3C_PANEL);
+  if(back)
+  {
+    // The Back row of the focus ring, drawn like a focused tab
+    spr.fillRoundRect(1, 126, 62, 20, 10, V3C_TEXT);
+    spr.fillRoundRect(3, 128, 58, 16, 8, V3C_LIME);
+    v3sText(32, 140, "Back", VF_11X, V3C_BG, V3_CENTER);
+    v3sText(200, 140, digital ? "Push: back - Hold: back" : "Push: back", VF_115X, V3C_TEXT, V3_CENTER);
+  }
+  else
+  {
+    char hint[48];
+    snprintf(hint, sizeof(hint), "%s - Push: %s", digital ? "Hold: back" : "Turn: move",
+             elementTarget(v3sTabFocus));
+    v3sText(160, 140, hint, VF_115X, V3C_TEXT, V3_CENTER);
+  }
+}
+
 void v3sTabBar()
 {
-  // The decoder screens have no speaker, so Volume is a tab there
+  // Decoder screens only (the radio screen has no tab bar). They have no speaker,
+  // so Volume is a tab there
   static const struct { uint8_t element; V3sIconId icon; const char *label; } tabs[] =
   {
     { V3E_VOLUME, VI_VOL14,  "Volume" },
@@ -553,10 +610,7 @@ void v3sTabBar()
     { V3E_SCAN,   VI_SCAN,   "Scan" },
     { V3E_MENU,   VI_MENU14, "Menu" },
   };
-  bool digital = ft8GetDigitalMode() != FT8_DIG_OFF;
-  // CW/RTTY show the radio screen while tuned
-  bool decoder = digital && !(ft8IsTextDig(ft8GetDigitalMode()) && currentCmd == CMD_FREQ);
-  int first = decoder ? 0 : 1, count = ITEM_COUNT(tabs) - first, tw = 320 / count;
+  int count = ITEM_COUNT(tabs), tw = 320 / count;
 
   spr.fillRect(0, 147, 320, 23, V3C_BG);
   spr.drawFastHLine(0, 147, 320, V3C_LINE);
@@ -564,31 +618,11 @@ void v3sTabBar()
   bool knob = currentCmd == CMD_TABS;
   uint8_t active = knob ? v3sTabFocus : activeTab();
 
-  bool back = knob && v3sTabFocus == V3E_BACK;
-  if(back || (knob && v3sTabHint))
-  {
-    // Say what the knob does now
-    spr.fillRect(0, 124, 320, 23, V3C_PANEL); // The whole dial strip
-    if(back)
-    {
-      // The Back row of the focus ring, drawn like a focused tab
-      spr.fillRoundRect(1, 126, 62, 20, 10, V3C_TEXT);
-      spr.fillRoundRect(3, 128, 58, 16, 8, V3C_LIME);
-      v3sText(32, 140, "Back", VF_11X, V3C_BG, V3_CENTER);
-      v3sText(200, 140, digital ? "Push: back - Hold: back" : "Push: back", VF_115X, V3C_TEXT, V3_CENTER);
-    }
-    else
-    {
-      char hint[48];
-      snprintf(hint, sizeof(hint), "%s - Push: %s", digital ? "Hold: back" : "Turn: move",
-               elementTarget(v3sTabFocus));
-      v3sText(160, 140, hint, VF_115X, V3C_TEXT, V3_CENTER);
-    }
-  }
+  v3sFocusHint();
 
   for(int i = 0 ; i < count ; i++)
   {
-    const auto &tab = tabs[first + i];
+    const auto &tab = tabs[i];
     int x = i * tw;
     bool on = tab.element == active;
     if(on && knob)
