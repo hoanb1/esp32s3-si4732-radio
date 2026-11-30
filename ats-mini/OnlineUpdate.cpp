@@ -23,8 +23,11 @@
 #define UPD_REDIRECTS     5
 #define UPD_URL_MAX       200
 #define UPD_TLS_PSRAM_MIN 512           // bytes: TLS blocks from this size come from PSRAM
-#define UPD_TLS_RECORD    16384         // but a record buffer stays internal
-#define UPD_TLS_HEADROOM  20480         // if this much internal RAM is left after it
+#define UPD_TLS_RECORD    16384         // but the receive record buffer is internal RAM,
+#define UPD_TLS_RESERVE   17408         // set aside before connecting (it asks for about 16.7 KB)
+#define UPD_TLS_HEADROOM  12288         // internal RAM that must be left for the rest of the job
+#define UPD_TRIES         3             // of a connection or a download that broke off
+#define UPD_RETRY_MS      3000
 
 // Part of every image built for this board. An image without it is refused after the download,
 // whatever its manifest says (the chip alone does not tell ESP32-S3 boards apart)
@@ -279,6 +282,57 @@ static const char *readManifest(const char *body, const char *base)
   return why;
 }
 
+// The prebuilt mbedTLS allocates from internal RAM only, where the two record buffers of a TLS
+// connection do not fit (mbedtls_ssl_setup -0x7F00), so blocks of some size go to PSRAM. The
+// receive buffer must not: the hardware AES decrypts in it by DMA, and from PSRAM that needs
+// internal bounce buffers ("esp-aes: Failed to allocate memory") or hangs the memory bus
+// (watchdog reset). Internal RAM runs short and fragments while the radio works, so its block
+// is set aside before a job connects and lent to one connection after the other
+static void *tlsReserve;
+static volatile bool tlsReserveLent;
+
+static void *tlsCalloc(size_t n, size_t size)
+{
+  const uint32_t internal = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT, psram = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+  size_t bytes = n * size;
+  if (size && n > SIZE_MAX / size) return NULL;
+  if (bytes >= UPD_TLS_RECORD && bytes <= UPD_TLS_RESERVE) {
+    portENTER_CRITICAL(&updLock);
+    bool lend = tlsReserve && !tlsReserveLent;
+    if (lend) tlsReserveLent = true;
+    portEXIT_CRITICAL(&updLock);
+    if (lend) return memset(tlsReserve, 0, bytes);
+  }
+  bool inside = bytes < UPD_TLS_PSRAM_MIN;
+  void *p = heap_caps_calloc(n, size, inside ? internal : psram);
+  if (!p) p = heap_caps_calloc(n, size, inside ? psram : internal);
+  return p;
+}
+
+static void tlsFree(void *p)
+{
+  if (p && p == tlsReserve) tlsReserveLent = false;
+  else heap_caps_free(p);   // also whatever the old allocator handed out
+}
+
+// Takes the receive buffer for a job over HTTPS. False if internal RAM cannot carry it
+static bool tlsPrepare(const char *url)
+{
+  if (strncmp(url, "https://", 8)) return true;
+  if (!tlsReserve) tlsReserve = heap_caps_malloc(UPD_TLS_RESERVE, MALLOC_CAP_INTERNAL | MALLOC_CAP_DMA | MALLOC_CAP_8BIT);
+  size_t left = heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  Serial.printf("[UPD] Internal RAM: %u free, receive buffer %s\r\n", (unsigned)left, tlsReserve ? "set aside" : "does not fit");
+  return tlsReserve && left >= UPD_TLS_HEADROOM;
+}
+
+static void tlsRelease()
+{
+  if (!tlsReserve || tlsReserveLent) return;
+  void *p = tlsReserve;
+  tlsReserve = NULL;
+  heap_caps_free(p);
+}
+
 static void checkTask(void *)
 {
   char url[UPD_URL_MAX + 160];
@@ -286,7 +340,16 @@ static void checkTask(void *)
   Serial.printf("[UPD] Checking %s\r\n", url);
 
   char *body = (char *)ps_malloc(UPD_MANIFEST_MAX);
-  const char *why = body ? fetchManifest(url, body, UPD_MANIFEST_MAX) : "No memory";
+  const char *why = !body ? "No memory" : !tlsPrepare(url) ? "Low memory" : NULL;
+  for (int tries = 1; !why; tries++) {
+    why = fetchManifest(url, body, UPD_MANIFEST_MAX);
+    // Only a connection that failed is worth another try
+    if (!why || tries == UPD_TRIES || (strcmp(why, "No connection") && strcmp(why, "No answer"))) break;
+    Serial.printf("[UPD] %s, trying again\r\n", why);
+    vTaskDelay(pdMS_TO_TICKS(UPD_RETRY_MS));
+    why = NULL;
+  }
+  tlsRelease();
   if (!why) why = readManifest(body, url);
   free(body);
   if (why) fail(why);
@@ -375,7 +438,17 @@ static void installTask(void *)
   // Modem sleep slows the download to a crawl
   wifi_ps_type_t sleep = WiFi.getSleep();
   WiFi.setSleep(WIFI_PS_NONE);
-  const char *why = download();
+  const char *why = tlsPrepare(imageUrl) ? NULL : "Low memory";
+  for (int tries = 1; !why; tries++) {
+    why = download();
+    // A broken connection starts over; a wrong image would only fail again
+    if (!why || tries == UPD_TRIES || strcmp(why, "Download failed")) break;
+    Serial.printf("[UPD] %s, trying again\r\n", why);
+    vTaskDelay(pdMS_TO_TICKS(UPD_RETRY_MS));
+    info.percent = 0;
+    why = NULL;
+  }
+  tlsRelease();
   if (why) {
     WiFi.setSleep(sleep);
     fail(why);
@@ -405,26 +478,9 @@ static bool claim(uint8_t state, uint8_t from)
   return ok;
 }
 
-// The prebuilt mbedTLS allocates from internal RAM only, where the two 16 KB record buffers of
-// a TLS connection do not fit (mbedtls_ssl_setup -0x7F00), so blocks of some size go to PSRAM.
-// The receive buffer (the first record buffer asked for) must not: the hardware AES decrypts in
-// it by DMA, and from PSRAM that hung the memory bus during a download (watchdog reset).
-// Both kinds are released by heap_caps_free, as is whatever the old allocator handed out
-static void *tlsCalloc(size_t n, size_t size)
-{
-  const uint32_t internal = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT, psram = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
-  size_t bytes = n * size;
-  if (size && n > SIZE_MAX / size) return NULL;
-  bool inside = bytes < UPD_TLS_PSRAM_MIN ||
-                (bytes >= UPD_TLS_RECORD && heap_caps_get_free_size(internal) >= bytes + UPD_TLS_HEADROOM);
-  void *p = heap_caps_calloc(n, size, inside ? internal : psram);
-  if (!p) p = heap_caps_calloc(n, size, inside ? psram : internal);
-  return p;
-}
-
 static bool start(uint8_t state, uint8_t from, TaskFunction_t task)
 {
-  mbedtls_platform_set_calloc_free(tlsCalloc, heap_caps_free);
+  mbedtls_platform_set_calloc_free(tlsCalloc, tlsFree);
   if (updBusy()) return false;
   if (WiFi.status() != WL_CONNECTED) { fail("No Wi-Fi"); return false; }
   if (!claim(state, from)) return false;
