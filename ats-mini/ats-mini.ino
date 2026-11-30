@@ -877,7 +877,7 @@ bool processRssiSnr()
 static bool v3sRestSync()
 {
   if(sleepOn() && currentCmd == CMD_TABS) currentCmd = CMD_NONE;
-  else if(!sleepOn() && currentCmd == CMD_NONE && ft8GetDigitalMode() == FT8_DIG_OFF) v3sTabsFocus();
+  else if(!sleepOn() && currentCmd == CMD_NONE) v3sTabsFocus();
   else return false;
   return true;
 }
@@ -1013,31 +1013,13 @@ void loop()
       switch(currentCmd)
       {
         case CMD_NONE:
-          // FT8/FT4 sit on a fixed dial frequency: the knob flips between the decoder views
-#if defined(BOARD_V3S)
-          // SSTV: the knob browses the live image and the saved ones
-          if(ft8GetDigitalMode() == FT8_DIG_SSTV)
-          {
-            sstvBrowse(encCount > 0 ? 1 : -1);
-            needRedraw = true;
-            break;
-          }
-          // CW/RTTY: the knob scrolls the decoded text, turning left goes back
-          if(ft8IsTextDig(ft8GetDigitalMode()))
-          {
-            textRxScroll(encCount > 0 ? -1 : 1);
-            needRedraw = true;
-            break;
-          }
-#endif
-          if(ft8GetDigitalMode() != FT8_DIG_OFF)
-          {
-            ft8SetViewMode(ft8GetViewMode() + (encCount > 0 ? 1 : FT8_VIEW_COUNT - 1));
-            needRedraw = true;
-            break;
-          }
 #if defined(BOARD_V3S)
           // The knob only changes what has the focus: it never tunes from here
+          break;
+        case CMD_CONTENT:
+          v3sContentTurn(encCount > 0 ? 1 : -1);
+          v3sIdleLeft = 10;
+          needRedraw = true;
           break;
         case CMD_SCAN:
           // Moves in the list of the stations found
@@ -1045,6 +1027,13 @@ void loop()
           needRedraw = true;
           break;
 #else
+          // FT8/FT4 sit on a fixed dial frequency: the knob flips between the decoder views
+          if(ft8GetDigitalMode() != FT8_DIG_OFF)
+          {
+            ft8SetViewMode(ft8GetViewMode() + (encCount > 0 ? 1 : FT8_VIEW_COUNT - 1));
+            needRedraw = true;
+            break;
+          }
           // fall through
         case CMD_SCAN:
 #endif
@@ -1116,7 +1105,7 @@ void loop()
       {
         longPressUsed = true;
         if(sleepOn()) sleepOn(false);
-        else if(currentCmd != CMD_NONE && !(currentCmd == CMD_TABS && ft8GetDigitalMode() == FT8_DIG_OFF))
+        else if(currentCmd != CMD_NONE && currentCmd != CMD_TABS)
           v3sBack();
         needRedraw = true;
         elapsedSleep = elapsedCommand = currentTime = millis();
@@ -1232,23 +1221,24 @@ void loop()
   if(currentCmd != CMD_FREQ) v3sDigitSel = false;
   if(v3sToastExpired()) needRedraw = true;
   needRedraw |= wifiPageTick();
-  // Unused tabs: the focus returns to the last used tab. The decoder screens take
-  // the knob back for their views
+  // Unused focus returns to the last used element
   if(currentCmd == CMD_TABS && !pb1st.isPressed && (long)(currentTime - elapsedCommand) >= V3S_TABS_TIMEOUT)
   {
     uint8_t focus = v3sTabFocus;
-    if(ft8GetDigitalMode() == FT8_DIG_OFF) v3sTabsFocus();
-    else currentCmd = CMD_NONE;
-    needRedraw |= currentCmd != CMD_TABS || v3sTabFocus != focus;
+    v3sTabsFocus();
+    needRedraw |= v3sTabFocus != focus;
   }
 
-  // The seek mode ends after the same idle time as the focus
-  if(currentCmd == CMD_SEEK)
+  // A decoder stopped from elsewhere (web, serial) takes its content area with it
+  if(currentCmd == CMD_CONTENT && ft8GetDigitalMode() == FT8_DIG_OFF) v3sContentDone();
+
+  // The seek and content modes end after the same idle time as the focus
+  if(currentCmd == CMD_SEEK || currentCmd == CMD_CONTENT)
   {
     long idle = max((long)(currentTime - elapsedCommand), 0L);
     if(idle >= V3S_TABS_TIMEOUT && !pb1st.isPressed)
     {
-      v3sSeekDone();
+      if(currentCmd == CMD_SEEK) v3sSeekDone(); else v3sContentDone();
       elapsedCommand = currentTime;
       needRedraw = true;
     }
@@ -1304,7 +1294,7 @@ void loop()
     // Volume and Tune have their own, shorter timeout above
     if(currentCmd != CMD_VOLUME && currentCmd != CMD_FREQ && !v3sEditDirty() && !(currentCmd == CMD_STATION && stationEditDirty()))
 #endif
-    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_STATION && currentCmd != CMD_RENAME && currentCmd != CMD_AUTOCAL)
+    if(currentCmd != CMD_NONE && currentCmd != CMD_SEEK && currentCmd != CMD_CONTENT && currentCmd != CMD_SCAN && currentCmd != CMD_MEMORY && currentCmd != CMD_STATION && currentCmd != CMD_RENAME && currentCmd != CMD_AUTOCAL)
 #if defined(BOARD_V3S)
     if(currentCmd != CMD_WIFI)
 #endif

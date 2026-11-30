@@ -259,13 +259,31 @@ static void scanSweep()
   rx.setMaxDelaySetFrequency(TUNE_DELAY_DEFAULT);
 }
 
+// The decoder paused for the sweep, and its speaker switch
+static uint8_t pausedDig = FT8_DIG_OFF;
+static bool pausedMuted;
+
+static void resumeDecoder()
+{
+  if(pausedDig == FT8_DIG_OFF) return;
+  ft8SetDigitalMode(pausedDig);
+  ft8SetSpeakerMuted(pausedMuted);
+  pausedDig = FT8_DIG_OFF;
+}
+
 bool bandScanTick()
 {
   if(!pending) return(false);
-  if(bandScanBlocked()) { pending = false; return(false); }
-  // A decoder is stopped first. The sweep starts on the next pass, once the
+  if(bandScanBlocked()) { pending = false; resumeDecoder(); return(false); }
+  // A decoder pauses first. The sweep starts on the next pass, once the
   // decoders have let go of the audio
-  if(ft8GetDigitalMode() != FT8_DIG_OFF) { v3sStopDecoder(); return(false); }
+  if(ft8GetDigitalMode() != FT8_DIG_OFF)
+  {
+    pausedDig = ft8GetDigitalMode();
+    pausedMuted = ft8IsSpeakerMuted();
+    ft8SetDigitalMode(FT8_DIG_OFF);
+    return(false);
+  }
 
   uint16_t prevCmd = currentCmd;
 
@@ -283,6 +301,7 @@ bool bandScanTick()
   findPeaks();
   info.rev++;
   running = false;
+  resumeDecoder();
 
   // Knob turns made during the sweep are dropped
   consumeEncoderCounts();

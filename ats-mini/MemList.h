@@ -23,7 +23,8 @@ void memListFreq(char *out, size_t size, uint32_t freqHz, uint8_t mode, uint8_t 
 const char *memListUnit(uint32_t freqHz, uint8_t band);
 
 // Memory slots. Each change is saved
-void memoryPut(int slot, Memory m, const char *name, int8_t stepIdx, int8_t bwIdx);
+// dig: the FT8_DIG_* the recall starts, -1: not stored
+void memoryPut(int slot, Memory m, const char *name, int8_t stepIdx, int8_t bwIdx, int dig = -1);
 // The current station; the slot keeps its name while frequency and mode stay
 void memorySaveStation(int slot);
 void memoryRename(int slot, const char *name);

@@ -29,7 +29,8 @@
 #define CMD_SCAN      0x1B00 // |
 #define CMD_SQUELCH   0x1C00 // |
 #define CMD_FT8VIEW   0x1D00 // |
-#define CMD_TABS      0x1E00 //-+ V3S: the encoder moves along the bottom tabs
+#define CMD_TABS      0x1E00 // | V3S: the encoder moves along the screen elements
+#define CMD_CONTENT   0x1F00 //-+ V3S: the encoder moves in the decoder's content area
 #define CMD_SETTINGS  0x2000 //-SETTINGS MODE starts here
 #define CMD_BRT       0x2100 // |
 #define CMD_CAL       0x2200 // |
@@ -141,7 +142,7 @@ void changeBand(int idx, bool drawLoadingSSB, bool autoDigital = true);   // aut
 void changeMode(uint8_t mode, bool cw, bool drawLoadingSSB);   // FM, LSB, USB, AM
 void changeDigitalMode(uint8_t dig);                           // FT8_DIG_*
 bool memoryDeletePending(uint8_t idx);   // second push deletes this slot
-bool tuneToMemory(const Memory *memory, int stepIdx = -1, int bwIdx = -1);
+bool tuneToMemory(const Memory *memory, int stepIdx = -1, int bwIdx = -1, int dig = -1);
 uint8_t getDefaultBwIdx(uint8_t mode);
 
 #if defined(BOARD_V3S)

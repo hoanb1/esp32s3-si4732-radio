@@ -371,7 +371,7 @@ static uint32_t memoryStamp(const Memory &m)
   return(h);
 }
 
-void memorySetExtra(int slot, const char *name, int8_t stepIdx, int8_t bwIdx)
+void memorySetExtra(int slot, const char *name, int8_t stepIdx, int8_t bwIdx, int dig)
 {
   if(slot < 0 || slot >= MEMORY_COUNT) return;
   MemoryExtra &x = memoryExtras[slot];
@@ -379,6 +379,7 @@ void memorySetExtra(int slot, const char *name, int8_t stepIdx, int8_t bwIdx)
   x.stamp   = memoryStamp(memories[slot]);
   x.stepIdx = stepIdx;
   x.bwIdx   = bwIdx;
+  x.dig     = dig < 0 ? 0 : dig + 1;
   presetCopyName(x.name, sizeof(x.name), name);
 }
 

@@ -43,8 +43,13 @@ void ft8Init();
 // Called from main loop() to process completed 160ms ADC blocks and run automatic 15s slot decode
 bool ft8TickWaterfall();
 
+#ifdef BOARD_V3S
+// The decoder's content area of the main screen, between the frequency row and the dial scale
+void ft8DrawContent(const char *statusLine = 0);
+#else
 // Draw FT8 UI layout on the 320x170 sprite
 void drawLayoutFT8(const char *statusLine1 = 0, const char *statusLine2 = 0);
+#endif
 
 // Trigger test decode using internal 15s WebSDR PCM vector (websdr_test1_pcm)
 void ft8RunTestDecode();

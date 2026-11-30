@@ -80,7 +80,7 @@ const char *memListUnit(uint32_t freqHz, uint8_t band)
   return(freqUnitIsMhz(band, freqHz / 1000) ? "MHz" : "kHz");
 }
 
-void memoryPut(int slot, Memory m, const char *name, int8_t stepIdx, int8_t bwIdx)
+void memoryPut(int slot, Memory m, const char *name, int8_t stepIdx, int8_t bwIdx, int dig)
 {
   if(slot < 0 || slot >= getTotalMemories()) return;
   char longName[PRESET_NAME_LEN];
@@ -88,7 +88,7 @@ void memoryPut(int slot, Memory m, const char *name, int8_t stepIdx, int8_t bwId
   jsonBlank(longName);
   presetCopyName(m.name, sizeof(m.name), longName);
   memories[slot] = m;
-  memorySetExtra(slot, longName, stepIdx, bwIdx);
+  memorySetExtra(slot, longName, stepIdx, bwIdx, dig);
   prefsRequestSave(SAVE_MEMORIES, true);
 }
 
@@ -104,7 +104,7 @@ void memorySaveStation(int slot)
     memoryName(slot, name, sizeof(name));
   else
     presetFormatName(name, sizeof(name), m.freq, m.mode, m.band, ft8GetDigitalMode());
-  memoryPut(slot, m, name, bands[bandIdx].currentStepIdx, bands[bandIdx].bandwidthIdx);
+  memoryPut(slot, m, name, bands[bandIdx].currentStepIdx, bands[bandIdx].bandwidthIdx, ft8GetDigitalMode());
 }
 
 void memoryRename(int slot, const char *name)
@@ -113,7 +113,7 @@ void memoryRename(int slot, const char *name)
   const MemoryExtra *x = memoryExtra(slot);
   int8_t stepIdx = x ? x->stepIdx : -1;
   int8_t bwIdx = x ? x->bwIdx : -1;
-  memoryPut(slot, memories[slot], name, stepIdx, bwIdx);
+  memoryPut(slot, memories[slot], name, stepIdx, bwIdx, x ? (int)x->dig - 1 : -1);
 }
 
 void memoryDelete(int slot)
@@ -133,7 +133,7 @@ static bool presetRecall(int idx, bool digital)
   if(p.flags & PRESET_DELETED) return(false);
   bool textDig = false;
 #if defined(BOARD_V3S)
-  textDig = ft8IsTextDig(p.dig);     // Tuned as stored, then the decoder starts
+  textDig = ft8IsTextDig(p.dig);     // No dial of its own: tuned as stored
 #endif
   // An unedited FT8/FT4 dial also starts its decoder
   if(digital && p.dig != FT8_DIG_OFF && !textDig && p.stepIdx < 0 && p.bwIdx < 0)
@@ -149,11 +149,7 @@ static bool presetRecall(int idx, bool digital)
   // A voice preset does not keep the CW filter the band was left on
   if(bwIdx < 0 && (p.mode == LSB || p.mode == USB) && !bands[p.band].bandwidthIdx)
     bwIdx = getDefaultBwIdx(p.mode);
-  bool ok = tuneToMemory(&m, p.stepIdx, bwIdx);
-#if defined(BOARD_V3S)
-  if(ok && digital && textDig) ft8StartTextMode(p.dig);
-#endif
-  return(ok);
+  return(tuneToMemory(&m, p.stepIdx, bwIdx, digital ? p.dig : FT8_DIG_OFF));
 }
 
 bool presetTune(int idx) { return(presetRecall(idx, true)); }

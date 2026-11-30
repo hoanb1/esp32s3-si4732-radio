@@ -51,7 +51,7 @@ enum V3sIconId
 
 enum V3sAlign { V3_LEFT, V3_CENTER, V3_RIGHT };
 
-// Everything on the radio and decoder screens that the knob can focus. Each piece
+// Everything on the main screen, in any mode, that the knob can focus. Each piece
 // of information is also the way to its function. The order of the knob is in
 // V3sUi.cpp. Saved as numbers: append only
 enum V3sElement
@@ -62,9 +62,10 @@ enum V3sElement
   V3E_MODE, V3E_BAND, V3E_STEREO,
   V3E_STEP, V3E_BW, V3E_AGC,                   // Consecutive: the info tiles
   V3E_STATION, V3E_SIGNAL,
-  V3E_MEMORY, V3E_SCAN, V3E_MENU,              // Scan and Menu; Memory: decoder tab only
-  V3E_DECODER,                                 // Status row of the decoder screens
+  V3E_MEMORY, V3E_SCAN, V3E_MENU,              // Memory: a button in decoder modes, else the station line
+  V3E_MORE,                                    // Decoder modes: the settings of the content area
   V3E_SCALE,                                   // Dial scale: seek
+  V3E_CONTENT,                                 // Decoder modes: the content area takes the knob
   V3E_COUNT
 };
 
@@ -94,10 +95,11 @@ V3sWifiState v3sWifiIcon(V3sIconId icon, int x, int y, int size);
 void v3sBattery(int x, int y, int w, int h, int percent);
 void v3sStatusBar();                                  // Top bar of the main screen
 void v3sInfoPanel();                                  // Step, BW, AGC, Scan and Menu
-void v3sFrequency(uint8_t hl);                        // Dial frequency
+void v3sModeBand(int modeX);                          // Mode and Band elements, from modeX
+void v3sDecoderButtons();                             // Memory, Scan and Menu of the decoder modes
+void v3sFrequency(uint8_t hl, bool compact = false);  // Dial frequency; compact: in the decoder row
 void v3sDial(uint32_t freq);                          // Tuning scale
 void v3sSignalHistory();                              // Signal strength over time
-void v3sTabBar();                                     // Bottom tabs of the decoder screens
 void v3sFocusHint();                                  // What the knob does, while it moves
 void v3sMessage(const char *msg);       // Busy message box
 void v3sSignalSample(uint8_t level);                  // One point of the signal history

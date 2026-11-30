@@ -455,7 +455,7 @@ static void v3sMemSlotRow(int slot, V3sRow &r)
   r.icon = VI_MEMORY;
   if(!m.freq) { snprintf(r.name, sizeof(r.name), "%02d - - - empty", slot + 1); return; }
   const MemoryExtra *x = memoryExtra(slot);
-  v3sMemStation(r, m.freq, m.mode, m.band, FT8_DIG_OFF, x ? x->bwIdx : -1, slot);
+  v3sMemStation(r, m.freq, m.mode, m.band, x && x->dig ? x->dig - 1 : FT8_DIG_OFF, x ? x->bwIdx : -1, slot);
   memoryName(slot, r.value, sizeof(r.value));
 }
 
