@@ -83,8 +83,9 @@ void v3sSeek(int dir);                   // Next station down or up
 // Screens (MenuScreen.cpp)
 void v3sHeader(uint8_t icon, const char *title, const char *right = "", uint16_t color = V3C_MUTED);
 void v3sFooter(const char *turn, const char *push, const char *hold);   // nullptr: no such action
-bool v3sTileEditing();              // An info tile of the main screen is being edited
+bool v3sTileEditing();              // A value on the main screen is being edited in place
 void v3sTileOpen(uint16_t cmd);
+void v3sTileConfirm();
 bool v3sMemEditing();               // A push on a memory row opens its actions
 void drawV3sOverlay();
 bool drawV3sMenu();                      // false: currentCmd has no V3S screen

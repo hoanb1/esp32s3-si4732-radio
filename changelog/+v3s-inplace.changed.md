@@ -1,0 +1,1 @@
+V3S: Mode and Band are changed in place on the radio screen, like Step, BW, AGC and Volume: turn to change, a click or 2 s idle keeps the value, hold restores it (Volume keeps it). A click no longer mutes in Volume; turning up unmutes.

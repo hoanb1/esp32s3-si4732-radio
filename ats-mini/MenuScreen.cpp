@@ -387,7 +387,7 @@ void drawV3sOverlay()
   uint16_t cmd = currentCmd;
   const char *hint = nullptr;
 
-  if(cmd == CMD_VOLUME) hint = "Turn: level - Push: mute - Hold: back";
+  if(cmd == CMD_VOLUME) hint = "Turn: level - Push: OK - Hold: back";
   else if(cmd == CMD_FREQ) hint = v3sDigitSel ? "Turn: digit - Push: OK - Hold: back"
                                               : "Turn: tune - Push: step - Hold: back";
   else if(cmd == CMD_SEEK) hint = "Seek - Turn: direction - Push: mode - Hold: back";

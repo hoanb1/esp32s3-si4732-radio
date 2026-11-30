@@ -5,6 +5,7 @@
 #include "Draw.h"
 #include "Layout-FT8.h"
 #include "V3sUi.h"
+#include "MenuScreen.h"
 
 #if defined(BOARD_V3S)
 
@@ -76,13 +77,20 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
 
   // Mode and band badges, FM stereo
   const char *mode = ft8GetDisplayModeDesc();
-  spr.fillRoundRect(84, 22, 34, 16, 4, V3C_LIME);
+  // Amber while the knob changes them in place
+  bool modeEdit = v3sTileEditing() && currentCmd == CMD_MODE;
+  bool bandEdit = v3sTileEditing() && currentCmd == CMD_BAND;
+  spr.fillRoundRect(84, 22, 34, 16, 4, modeEdit ? V3C_AMBER : V3C_LIME);
   v3sText(101, 34, mode, VF_12X, V3C_BG, V3_CENTER);
   const char *bandName = getCurrentBand()->bandName;
   int bw = v3sTextWidth(bandName, VF_11X) + 10;
   if(bw < 40) bw = 40;
-  spr.drawRoundRect(122, 22, bw, 16, 4, V3C_LIME);
-  v3sText(122 + bw / 2, 34, bandName, VF_11X, V3C_LIME, V3_CENTER);
+  if(bandEdit) spr.fillRoundRect(122, 22, bw, 16, 4, V3C_AMBER);
+  else spr.drawRoundRect(122, 22, bw, 16, 4, V3C_LIME);
+  v3sText(122 + bw / 2, 34, bandName, VF_11X, bandEdit ? V3C_BG : V3C_LIME, V3_CENTER);
+  // Countdown to the auto confirm
+  if(modeEdit) spr.fillRect(84, 39, 34 * v3sIdleLeft / 10, 2, V3C_AMBER);
+  if(bandEdit) spr.fillRect(122, 39, bw * v3sIdleLeft / 10, 2, V3C_AMBER);
   v3sFocusRing(V3E_MODE, 82, 20, 38, 20);
   v3sFocusRing(V3E_BAND, 120, 20, bw + 4, 20);
 

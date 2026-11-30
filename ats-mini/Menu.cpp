@@ -602,6 +602,14 @@ void doVolume(int16_t enc)
     return;
   }
   volume = clamp_range(volume, enc, 0, 63);
+#if defined(BOARD_V3S)
+  // A push no longer mutes: turning up brings the sound back
+  if(enc > 0)
+  {
+    if(muteOn(MUTE_MAIN)) muteOn(MUTE_MAIN, false);
+    ft8SetSpeakerMuted(false);
+  }
+#endif
   ft8ApplyAudio();
 }
 
@@ -1072,6 +1080,19 @@ void doMode(int16_t enc)
     changeMode(mIdx == 0 ? LSB : mIdx == 1 ? USB : mIdx == 2 ? AM : FM, false, true);
 }
 
+#if defined(BOARD_V3S)
+// Mode on the radio screen itself: the receiver modes only. The decoders, which
+// have screens of their own, stay in Menu > Mode
+static void doModeInPlace(int16_t enc)
+{
+  static const uint8_t order[] = { FM, AM, LSB, USB, USB };   // The last one is CW
+  bool cw = currentMode == USB && bands[bandIdx].bandwidthIdx == 0;
+  int i = currentMode == FM ? 0 : currentMode == AM ? 1 : currentMode == LSB ? 2 : cw ? 4 : 3;
+  i = wrap_range(i, enc, 0, LAST_ITEM(order));
+  changeMode(order[i], i == LAST_ITEM(order), true);
+}
+#endif
+
 void doSquelch(int16_t enc)
 {
   currentSquelch = clamp_range(currentSquelch, enc, 0, SQUELCH_MAX);
@@ -1273,13 +1294,28 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
   {
     // Menus and list-based options must take scrollDirection into account
     case CMD_MENU:      doMenu(scrollDirection * enc);break;
+#if defined(BOARD_V3S)
+    case CMD_MODE:
+      if(v3sTileEditing()) doModeInPlace(scrollDirection * enc);
+      else doMode(scrollDirection * enc);
+      break;
+#else
     case CMD_MODE:      doMode(scrollDirection * enc);break;
+#endif
     case CMD_STEP:      doStep(scrollDirection * enc);break;
     case CMD_AGC:       doAgc(enc);break;
     case CMD_BANDWIDTH: doBandwidth(scrollDirection * enc);break;
     case CMD_VOLUME:    doVolume(enca);break;
     case CMD_SOFTMUTE:  doSoftMute(enc);break;
+#if defined(BOARD_V3S)
+    case CMD_BAND:
+      // On the radio screen a band never starts a decoder under the knob
+      if(v3sTileEditing()) changeBand(wrap_range(bandIdx, scrollDirection * enc, 0, LAST_ITEM(bands)), true, false);
+      else doBand(scrollDirection * enc);
+      break;
+#else
     case CMD_BAND:      doBand(scrollDirection * enc);break;
+#endif
     case CMD_AVC:       doAvc(enc);break;
     case CMD_FM_REGION: doFmRegion(scrollDirection * enc);break;
     case CMD_SETTINGS:  doSettings(scrollDirection * enc);break;
@@ -1353,10 +1389,13 @@ static void clickTabs(uint8_t element)
       }
       currentCmd = CMD_FREQ;
       break;
-    case V3E_MODE:    currentCmd = CMD_MODE; break;
-    case V3E_BAND:    currentCmd = CMD_BAND; break;
+    // Single values are edited where they are; the decoder screens keep the picker
+    case V3E_MODE:    v3sTileOpen(CMD_MODE); break;
+    case V3E_BAND:
+      if(ft8GetDigitalMode() == FT8_DIG_OFF) v3sTileOpen(CMD_BAND);
+      else currentCmd = CMD_BAND;
+      break;
     case V3E_STEREO:  v3sOpenDirect(PG_FM); break;
-    // The info tiles are edited where they are
     case V3E_STEP:    v3sTileOpen(CMD_STEP); break;
     case V3E_BW:      v3sTileOpen(CMD_BANDWIDTH); break;
     case V3E_AGC:

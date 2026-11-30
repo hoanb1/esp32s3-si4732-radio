@@ -341,6 +341,8 @@ static void infoRow(int row, V3sIconId icon, const char *label, const char *valu
   v3sIcon(icon, 6, y, on ? V3C_BG : V3C_LIME);
   int w = v3sText(20, y + 9, label, VF_10B, on ? V3C_BG : V3C_MUTED);
   v3sText(76, y + 9, value, VF_115X, on ? V3C_BG : V3C_TEXT, V3_RIGHT, 76 - 22 - w);
+  // Countdown to the auto confirm
+  if(edit) spr.fillRect(4, y + 12, 74 * v3sIdleLeft / 10, 1, V3C_TEXT);
 }
 
 // A button of the radio screen: icon over its label, focused by the knob
