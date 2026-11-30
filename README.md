@@ -2,7 +2,7 @@
 
 **Firmware for SI4732 radio receivers on ESP32-S3 and ESP32: FM, AM and SSB, digital-mode decoding and a built-in web page.**
 
-✅ Stable **v2.40** · 🧪 Beta **v2.41-beta.1** (pre-release, not fully tested) · [Changelog](CHANGELOG.md) · [MIT licence](LICENSE)
+🧪 **All versions are beta** · 🌐 Online update: **v2.40** · ✋ Newest, by hand: **v2.41-beta.1** · [Changelog](CHANGELOG.md) · [MIT licence](LICENSE)
 
 [⬇️ **Install**](https://hoan.uk/hardware/amberwave) · [📖 User guide](docs/source/manual.md) · [🔧 Hardware mod](#-hardware-mod-v3s-audio-wire-to-io11) · [⚠️ Cautions](docs/source/cautions.md)
 
@@ -49,7 +49,7 @@ The pinout differs from the original ATS-Mini receiver: check your board against
 |---|---|
 | <img src="docs/source/_static/v3s-lists.png" width="480" alt="Mode and Band drop lists"> | <img src="docs/source/_static/v3s-update.png" width="360" alt="Radio Update page"> |
 
-| 🧪 FT8 (beta) | 🧪 Speaker mute (beta) |
+| 🧪 FT8 (v2.41-beta.1) | 🧪 Speaker mute (v2.41-beta.1) |
 |---|---|
 | <img src="docs/source/_static/v3s-ft8.png" width="360" alt="FT8 screen with the decode list, call signs masked"> | <img src="docs/source/_static/v3s-speaker.png" width="480" alt="Speaker editor: sounding and muted"> |
 
@@ -72,20 +72,22 @@ The pinout differs from the original ATS-Mini receiver: check your board against
 
 Version 2.37 cannot download updates, and the download in versions up to 2.40 can occasionally fail. Check the version afterwards; upload and USB methods are in [Install, update and flash](docs/source/flash.md).
 
-## 🏷️ Stable and beta
+## 🏷️ Versions (all beta)
+
+There is no official or stable release yet.
 
 | | Version | How to get it |
 |---|---|---|
-| ✅ Stable | [**v2.40**](https://github.com/hoanb1/amberwave/releases/tag/v2.40) | hoan.uk installer, online update |
-| 🧪 Beta | [**v2.41-beta.1**](https://github.com/hoanb1/amberwave/releases/tag/v2.41-beta.1), **not fully tested** | By hand (upload or USB), at your own risk |
+| 🌐 Latest beta the radio installs online | [**v2.40**](https://github.com/hoanb1/amberwave/releases/tag/v2.40) | hoan.uk installer, online update |
+| 🧪 Newest beta (manual) | [**v2.41-beta.1**](https://github.com/hoanb1/amberwave/releases/tag/v2.41-beta.1), **not fully tested** | By hand (upload or USB), at your own risk |
 
-The online update and the hoan.uk installer follow only the stable release.
+The online update and the hoan.uk installer do not offer pre-releases such as v2.41-beta.1.
 
-**New in the beta:**
+**New in v2.41-beta.1:**
 
 * FT8/FT4 find the slot timing from the signals when there is no network time.
 * A click on the speaker mutes or unmutes in every mode.
-* A reworked online-update download (for updates started from the beta).
+* A reworked online-update download (for updates started from this version).
 
 How to install it and go back: [Versions and beta](docs/source/versions.md).
 

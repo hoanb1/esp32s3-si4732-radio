@@ -2,7 +2,7 @@
 
 ## Quick guide (V3S)
 
-This guide describes the stable release **v2.40**. Items marked 🧪 are only in the [2.41 beta](versions.md). Read [Notes and caution](cautions.md) first.
+All versions are [beta](versions.md). This guide describes **v2.40**, the latest beta the radio installs online. Items marked 🧪 are only in the newest, manually installed beta (2.41). Read [Notes and caution](cautions.md) first.
 
 ![V3S radio screen](_static/v3s-main.png)
 
@@ -35,7 +35,7 @@ The mode leads: **Band** offers only the bands the current mode can use (VHF onl
 
 ### 🔊 Speaker
 
-| | Stable v2.40 | 🧪 2.41 beta |
+| | v2.40 (online) | 🧪 2.41 beta (manual) |
 |---|---|---|
 | Click the speaker, turn | Change the volume | Change the volume |
 | Mute | Turn down to 0 | Click again (every mode, FT8 too), or turn down to 0 |
@@ -72,7 +72,7 @@ V3S needs the [audio wire to IO11](mods.md#v3s-audio-wire-to-io11) (see there fo
 1. Click **Mode**, choose **FT8** or **FT4**. The radio tunes the dial frequency of the band.
 2. Click the decode area, turn to change the view (list, waterfall, map). **⋯** holds the settings.
 
-| Time source | Stable v2.40 | 🧪 2.41 beta |
+| Time source | v2.40 (online) | 🧪 2.41 beta (manual) |
 |---|---|---|
 | Network (NTP) | Needed: connect to Wi-Fi | Used when there |
 | No network time | Web page: **Set UTC from browser**, or **Sync slot to :00** at the start of a slot | The slot grid is found from the signals |
@@ -85,7 +85,7 @@ V3S needs the [audio wire to IO11](mods.md#v3s-audio-wire-to-io11) (see there fo
 
 ### 🔄 Online update
 
-Needs Wi-Fi with Internet access. It installs the latest **stable** release only.
+Needs Wi-Fi with Internet access. It installs only the release GitHub marks **Latest**, not pre-releases.
 
 * Radio: **Menu → System → Update → Check**, then **Install** and push again to confirm.
 * Web: **Menu → System → Firmware → Online → Check → Install**.
