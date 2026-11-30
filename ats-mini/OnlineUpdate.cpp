@@ -23,6 +23,8 @@
 #define UPD_REDIRECTS     5
 #define UPD_URL_MAX       200
 #define UPD_TLS_PSRAM_MIN 512           // bytes: TLS blocks from this size come from PSRAM
+#define UPD_TLS_RECORD    16384         // but a record buffer stays internal
+#define UPD_TLS_HEADROOM  20480         // if this much internal RAM is left after it
 
 // Part of every image built for this board. An image without it is refused after the download,
 // whatever its manifest says (the chip alone does not tell ESP32-S3 boards apart)
@@ -172,7 +174,12 @@ static const char *fetchManifest(const char *url, char *body, size_t size)
   const char *why = "Too many redirects";
   bool secure = !strncmp(url, "https://", 8);
   for (int hop = 0; hop <= UPD_REDIRECTS; hop++) {
-    if (esp_http_client_open(client, 0) != ESP_OK) { why = "No connection"; break; }
+    esp_err_t err = esp_http_client_open(client, 0);
+    if (err != ESP_OK) {
+      Serial.printf("[UPD] Connect: %s\r\n", esp_err_to_name(err));
+      why = "No connection";
+      break;
+    }
     if (esp_http_client_fetch_headers(client) < 0) { why = "No answer"; break; }
     int status = esp_http_client_get_status_code(client);
     if (status == 301 || status == 302 || status == 303 || status == 307 || status == 308) {
@@ -399,14 +406,20 @@ static bool claim(uint8_t state, uint8_t from)
 }
 
 // The prebuilt mbedTLS allocates from internal RAM only, where the two 16 KB record buffers of
-// a TLS connection do not fit (mbedtls_ssl_setup -0x7F00). Blocks of some size go to PSRAM.
+// a TLS connection do not fit (mbedtls_ssl_setup -0x7F00), so blocks of some size go to PSRAM.
+// The receive buffer (the first record buffer asked for) must not: the hardware AES decrypts in
+// it by DMA, and from PSRAM that hung the memory bus during a download (watchdog reset).
 // Both kinds are released by heap_caps_free, as is whatever the old allocator handed out
 static void *tlsCalloc(size_t n, size_t size)
 {
-  void *p = NULL;
-  if (size && n >= UPD_TLS_PSRAM_MIN / size)
-    p = heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-  return p ? p : heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+  const uint32_t internal = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT, psram = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+  size_t bytes = n * size;
+  if (size && n > SIZE_MAX / size) return NULL;
+  bool inside = bytes < UPD_TLS_PSRAM_MIN ||
+                (bytes >= UPD_TLS_RECORD && heap_caps_get_free_size(internal) >= bytes + UPD_TLS_HEADROOM);
+  void *p = heap_caps_calloc(n, size, inside ? internal : psram);
+  if (!p) p = heap_caps_calloc(n, size, inside ? psram : internal);
+  return p;
 }
 
 static bool start(uint8_t state, uint8_t from, TaskFunction_t task)
