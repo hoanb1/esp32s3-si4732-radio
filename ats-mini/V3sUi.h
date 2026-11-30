@@ -56,7 +56,7 @@ enum V3sAlign { V3_LEFT, V3_CENTER, V3_RIGHT };
 // V3sUi.cpp. Saved as numbers: append only
 enum V3sElement
 {
-  V3E_BACK,                                    // The Back pill, never saved
+  V3E_BACK_GONE,                               // The Back pill is gone
   V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY,
   V3E_SEEK_DOWN, V3E_FREQ, V3E_SEEK_UP,        // The Seek buttons are gone (see V3E_SCALE)
   V3E_MODE, V3E_BAND, V3E_STEREO,

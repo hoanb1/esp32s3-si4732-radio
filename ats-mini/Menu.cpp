@@ -1348,7 +1348,7 @@ static void clickTabs(uint8_t element)
 {
   currentCmd = CMD_NONE;
 
-  if(element != V3E_BACK && element != v3sTabSel)
+  if(element != v3sTabSel)
   {
     v3sTabSel = element;
     prefsRequestSave(SAVE_SETTINGS);

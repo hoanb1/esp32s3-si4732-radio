@@ -235,7 +235,7 @@ static bool elementShown(uint8_t e)
 }
 
 // Order of the knob (docs/design/unified-modes.md): station, reception, finding,
-// Menu, then the status bar and Back. The same in every mode, only the second group
+// Menu, then the status bar. The same in every mode, only the second group
 // differs: the decoder's content stands after Menu, as reaching it folds the controls.
 // The first element must always be shown
 static const uint8_t radioRing[] =
@@ -243,14 +243,14 @@ static const uint8_t radioRing[] =
   V3E_MODE, V3E_BAND, V3E_FREQ, V3E_SCALE,
   V3E_BW, V3E_AGC, V3E_SIGNAL, V3E_STEREO,
   V3E_SCAN, V3E_STATION, V3E_MENU,
-  V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY, V3E_BACK,
+  V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY,
 };
 static const uint8_t decoderRing[] =
 {
   V3E_MODE, V3E_BAND, V3E_FREQ, V3E_SCALE,
   V3E_SCAN, V3E_MEMORY, V3E_MENU,
   V3E_CONTENT, V3E_MORE,
-  V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY, V3E_BACK,
+  V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY,
 };
 
 static const uint8_t *focusRing(int &count)
@@ -681,7 +681,7 @@ static const char *elementTarget(uint8_t e)
 {
   static const char *const names[V3E_COUNT] =
   {
-    "back", "UTC offset", "network", "sleep timer", "volume", "Wi-Fi", "power",
+    "", "UTC offset", "network", "sleep timer", "volume", "Wi-Fi", "power",
     "seek", "tune", "seek", "mode", "band", "FM settings",
     "", "bandwidth", "AGC", "memory", "AGC",
     "memory", "scan", "menu", "settings", "seek", "view",
@@ -691,30 +691,17 @@ static const char *elementTarget(uint8_t e)
   return e < V3E_COUNT ? names[e] : "";
 }
 
-// While the knob moves: the Back pill, or what a push opens, over the strip above the dial
+// While the knob moves: what a push opens, over the strip above the dial
 void v3sFocusHint()
 {
-  if(currentCmd != CMD_TABS) return;
-  bool back = v3sTabFocus == V3E_BACK;
-  if(!back && !v3sTabHint) return;
+  if(currentCmd != CMD_TABS || !v3sTabHint) return;
 
   // Say what the knob does now
   int y = v3sCompact() ? 23 : 0;
   spr.fillRect(0, 124 + y, 320, 23, V3C_PANEL);
-  if(back)
-  {
-    // The Back row of the focus ring
-    spr.fillRoundRect(1, 126 + y, 62, 20, 10, V3C_TEXT);
-    spr.fillRoundRect(3, 128 + y, 58, 16, 8, V3C_LIME);
-    v3sText(32, 140 + y, "Back", VF_11X, V3C_BG, V3_CENTER);
-    v3sText(200, 140 + y, "Push: back", VF_115X, V3C_TEXT, V3_CENTER);
-  }
-  else
-  {
-    char hint[48];
-    snprintf(hint, sizeof(hint), "Turn: move - Push: %s", elementTarget(v3sTabFocus));
-    v3sText(160, 140 + y, hint, VF_115X, V3C_TEXT, V3_CENTER);
-  }
+  char hint[48];
+  snprintf(hint, sizeof(hint), "Turn: move - Push: %s", elementTarget(v3sTabFocus));
+  v3sText(160, 140 + y, hint, VF_115X, V3C_TEXT, V3_CENTER);
 }
 
 #endif // BOARD_V3S

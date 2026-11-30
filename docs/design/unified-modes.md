@@ -30,13 +30,13 @@ In a decoder mode the content area has the screen: under the status bar only a s
 - Folded: FT8/FT4 list 7 messages (5 unfolded), CW/RTTY 7 lines, the SSTV image is 127 px high.
 
 ## Knob order (V3S LCD)
-Turning right walks the ring below and wraps; turning left from Mode reaches Back and the status
-bar first. Hidden elements are skipped.
+Turning right walks the ring below and wraps; turning left from Mode reaches the status bar
+first. Hidden elements are skipped. The main screen has no Back; menus and lists keep theirs.
 
 | Screen | Order |
 |---|---|
-| Radio | Mode, Band, Frequency, Scale (seek), BW, AGC, Signal row, Stereo, Scan, Station (Memory), Menu, Clock, IP, Sleep moon, Speaker, Wi-Fi, Battery, Back |
-| Decoder | Mode, Band, Frequency, Scale (seek), Scan, Memory, Menu, Content, `⋯`, Clock, IP, Sleep moon, Speaker, Wi-Fi, Battery, Back |
+| Radio | Mode, Band, Frequency, Scale (seek), BW, AGC, Signal row, Stereo, Scan, Station (Memory), Menu, Clock, IP, Sleep moon, Speaker, Wi-Fi, Battery |
+| Decoder | Mode, Band, Frequency, Scale (seek), Scan, Memory, Menu, Content, `⋯`, Clock, IP, Sleep moon, Speaker, Wi-Fi, Battery |
 
 - **Station** (Mode, Band, Frequency, Scale): the most used, in reading order; the mode leads
   because it decides which bands are offered. The scale is the other way to tune, so it follows
@@ -48,7 +48,6 @@ bar first. Hidden elements are skipped.
 - **Decoder content** (Content, `⋯`): takes the place after Menu, not after Frequency, because
   reaching it folds the controls; folded, the ring runs Mode, Band, Frequency, Content, `⋯`.
 - **Status bar** (Clock to Battery): left to right as drawn, rarely changed.
-- **Back**: last, one detent left of Mode.
 
 ## Content area
 Only this part differs: the FT8/FT4 table and waterfall, the SSTV image, the CW/RTTY text.

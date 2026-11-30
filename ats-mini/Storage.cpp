@@ -423,7 +423,7 @@ bool prefsLoad(uint32_t items)
     oldTab = prefs.getUChar("Tab5", oldTab);
     if(oldTab < ITEM_COUNT(fromTab)) v3sTabSel = fromTab[oldTab];
     v3sTabSel      = prefs.getUChar("Focus", v3sTabSel);        // Last used screen element
-    if(v3sTabSel == V3E_BACK || v3sTabSel >= V3E_COUNT) v3sTabSel = V3E_MENU;
+    if(v3sTabSel == V3E_BACK_GONE || v3sTabSel >= V3E_COUNT) v3sTabSel = V3E_MENU;
     v3sMemHidden   = prefs.getUShort("MemHide", v3sMemHidden);  // Hidden memory groups
 #endif
     if(themeIdx >= getTotalThemes()) themeIdx = 0;
