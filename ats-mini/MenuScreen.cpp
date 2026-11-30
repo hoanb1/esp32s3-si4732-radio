@@ -393,13 +393,15 @@ void drawV3sOverlay()
   else if(cmd == CMD_FREQ) hint = v3sDigitSel ? "Turn: digit - Push: OK - Hold: back"
                                               : "Turn: tune - Push: step - Hold: back";
   else if(cmd == CMD_SEEK) hint = "Turn: next station - Push: done - Hold: back";
+  else if(cmd == CMD_CONTENT)
+    hint = ft8GetDigitalMode() == FT8_DIG_SSTV ? "Turn: image - Push: done" :
+           ft8IsTextDig(ft8GetDigitalMode()) ? "Turn: scroll - Push: done" : "Turn: view - Push: done";
   else if(v3sTileEditing()) hint = "Turn: change - Push: OK - Hold: back";
 
   if(hint)
   {
-    // The whole strip above the dial; on the decoder screens a thin bar unless
-    // Volume, which covers everything down to the tabs
-    int h = cmd == CMD_VOLUME || ft8GetDigitalMode() == FT8_DIG_OFF ? 23 : 15;
+    // The strip above the dial
+    int h = 23;
     spr.fillRect(0, 124, 320, h, V3C_PANEL);
     v3sText(160, 124 + (h + 7) / 2, hint, VF_10X, V3C_LIME, V3_CENTER, 316);
   }

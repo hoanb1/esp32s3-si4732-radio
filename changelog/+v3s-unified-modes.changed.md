@@ -1,0 +1,1 @@
+V3S: FT8, FT4, SSTV, CW and RTTY are modes of the one radio screen, picked in the Mode element. Memories store the mode, scan pauses and resumes the decoder, and its settings sit behind one "⋯" button.

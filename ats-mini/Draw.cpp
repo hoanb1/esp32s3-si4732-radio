@@ -708,16 +708,18 @@ static void drawScreenContent(const char *statusLine1, const char *statusLine2)
     return;
   }
 
-  // FT8/FT4 always get the decoder screen; listening modes use the chosen radio layout
-  // Tuning with a CW/RTTY decoder on shows the radio screen, with its digit cursor
-  if(ft8GetDigitalMode() != FT8_DIG_OFF && !(ft8IsTextDig(ft8GetDigitalMode()) && currentCmd == CMD_FREQ))
-    drawLayoutFT8(statusLine1, statusLine2);
+  // The V3S has one screen for every mode (drawLayoutDefault). The classic board gives
+  // FT8/FT4 their own screen; listening modes use the chosen radio layout
 #if !defined(BOARD_V3S)
+  if(ft8GetDigitalMode() != FT8_DIG_OFF)
+    drawLayoutFT8(statusLine1, statusLine2);
   else if(uiLayoutIdx == UI_SMETER)
     drawLayoutSmeter(statusLine1, statusLine2);
-#endif
   else
     drawLayoutDefault(statusLine1, statusLine2);
+#else
+  drawLayoutDefault(statusLine1, statusLine2);
+#endif
 
 #if defined(BOARD_V3S)
   drawV3sOverlay();

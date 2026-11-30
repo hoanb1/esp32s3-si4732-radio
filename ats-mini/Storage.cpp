@@ -249,8 +249,12 @@ bool prefsLoadMemory(uint8_t idx, bool openPrefs)
 
   memoryClearExtra(idx);
   sprintf(name, "MemX-%d", idx);
-  if(prefs.isKey(name) && prefs.getBytes(name, &memoryExtras[idx], sizeof(memoryExtras[idx])) != sizeof(memoryExtras[idx]))
-    memoryClearExtra(idx);
+  if(prefs.isKey(name))
+  {
+    // A record written before the mode was stored is one byte shorter
+    size_t n = prefs.getBytes(name, &memoryExtras[idx], sizeof(memoryExtras[idx]));
+    if(n != sizeof(memoryExtras[idx]) && n != sizeof(memoryExtras[idx]) - 1) memoryClearExtra(idx);
+  }
 
   // Done with memory preferences
   if(openPrefs) prefs.end();

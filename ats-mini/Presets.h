@@ -57,6 +57,7 @@ struct __attribute__((packed)) MemoryExtra
   int8_t   stepIdx;
   int8_t   bwIdx;
   char     name[PRESET_NAME_LEN];
+  uint8_t  dig;        // FT8_DIG_* + 1, 0: not stored. Last: older records end before it
 };
 
 // Auto Cal choices (BPM, WWV)
@@ -86,7 +87,7 @@ void presetFormatName(char *buf, size_t len, uint32_t freqHz, uint8_t mode, uint
 extern MemoryExtra memoryExtras[];
 
 // Call after memories[slot] holds its new value
-void memorySetExtra(int slot, const char *name, int8_t stepIdx, int8_t bwIdx);
+void memorySetExtra(int slot, const char *name, int8_t stepIdx, int8_t bwIdx, int dig = -1);
 void memoryClearExtra(int slot);
 // The extra record of the slot, NULL when it has none
 const MemoryExtra *memoryExtra(int slot);

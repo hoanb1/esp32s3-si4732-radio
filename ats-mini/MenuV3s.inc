@@ -14,12 +14,13 @@ static const char * const v3sUnitDesc[] = { "Auto", "kHz", "MHz" };  // FREQ_UNI
 enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, PG_FM,
        PG_CLEAR, PG_CAL, PG_MEMACT, PG_PREACT, PG_MEMCAT, PG_GROUPSHOW,
        PG_DELOK, PG_REPOK, PG_RSTOK, PG_TEXT, PG_POWER,
-       PG_SCANACT, PG_SCANSLOT, PG_SCANREP, PG_COUNT };
+       PG_SCANACT, PG_SCANSLOT, PG_SCANREP, PG_SSTV, PG_COUNT };
 
 enum { ACT_PAGE, ACT_EDIT, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
        ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT,
        ACT_TEXTREV, ACT_TEXTCLEAR, ACT_POWER,
-       ACT_SCANSAVE, ACT_SCANNAME, ACT_SCANSLOT, ACT_SCANCLOSE, ACT_UPDATE };
+       ACT_SCANSAVE, ACT_SCANNAME, ACT_SCANSLOT, ACT_SCANCLOSE,
+       ACT_SSTVBROWSE, ACT_SSTVLIVE, ACT_UPDATE };
 
 struct V3sItem
 {
@@ -35,8 +36,6 @@ static const V3sItem v3sRootItems[] =
   {"Mode", VI_MODE, ACT_EDIT, CMD_MODE},
   {"Sleep Timer", VI_MOON, ACT_EDIT, CMD_SLEEPTIMER},
   {"Receiver", VI_BANDWIDTH, ACT_PAGE, PG_RECEIVER},
-  {"FT8", VI_DOWNLOAD, ACT_PAGE, PG_FT8},
-  {"CW/RTTY", VI_DOWNLOAD, ACT_PAGE, PG_TEXT},
   {"Display", VI_SUN, ACT_PAGE, PG_DISPLAY},
   {"Network and Time", VI_GLOBE, ACT_PAGE, PG_NETWORK},
   {"System", VI_GEAR, ACT_PAGE, PG_SYSTEM},
@@ -60,6 +59,11 @@ static const V3sItem v3sTextItems[] =
 {
   {"Reverse", VI_SEEK, ACT_TEXTREV, 0},
   {"Clear Text", VI_CLEAR, ACT_TEXTCLEAR, 0},
+};
+static const V3sItem v3sSstvItems[] =
+{
+  {"Browse images", VI_IMAGE14, ACT_SSTVBROWSE, 0},
+  {"Live image", VI_PLAY, ACT_SSTVLIVE, 0},
 };
 static const V3sItem v3sDisplayItems[] =
 {
@@ -190,6 +194,7 @@ static const struct
   V3S_PAGE("Station", VI_MEMORY, PG_ROOT, v3sScanActItems),
   V3S_PAGE("Save to slot", VI_SAVE12, PG_SCANACT, v3sScanSlotItems),
   V3S_PAGE("Replace?", VI_SAVE12, PG_SCANSLOT, v3sScanRepItems),
+  V3S_PAGE("SSTV", VI_IMAGE14, PG_ROOT, v3sSstvItems),
 };
 static_assert(ITEM_COUNT(v3sPages) == PG_COUNT, "one entry per page");
 
@@ -429,14 +434,6 @@ void v3sScanDone()
   v3sScanPos = 1;
 }
 
-// Digital decoders hold the receiver: scanning ends them
-void v3sStopDecoder()
-{
-  if(ft8GetDigitalMode() == FT8_DIG_OFF) return;
-  digitalOff();
-  prefsRequestSave(SAVE_ALL);
-}
-
 static void v3sScanStart()
 {
   if(!bandScanRequest(0, 0, false)) v3sNote(bandScanBlocked() ? bandScanBlocked() : "Busy", false);
@@ -444,7 +441,6 @@ static void v3sScanStart()
 
 static void v3sScanOpen()
 {
-  v3sStopDecoder();
   currentCmd = CMD_SCAN;
   // Results of this band are shown again, the Rescan row measures anew
   if(bandScanCurrent() && !bandScanInfo().cancelled) v3sScanDone();
@@ -502,6 +498,22 @@ void v3sSeek(int dir)
   consumeEncoderCounts();
   seekStop = false;
   prefsRequestSave(SAVE_CUR_BAND);
+}
+
+// The knob in the content area: FT8/FT4 views, SSTV images, CW/RTTY scrolling
+void v3sContentTurn(int dir)
+{
+  uint8_t dig = ft8GetDigitalMode();
+  if(dig == FT8_DIG_SSTV) sstvBrowse(dir);
+  else if(ft8IsTextDig(dig)) textRxScroll(-dir);
+  else if(dig != FT8_DIG_OFF) ft8SetViewMode(ft8GetViewMode() + (dir > 0 ? 1 : FT8_VIEW_COUNT - 1));
+}
+
+// Gives the knob back; the focus stays on the content area
+void v3sContentDone()
+{
+  v3sTabFocus = V3E_CONTENT;
+  currentCmd = sleepOn() ? CMD_NONE : CMD_TABS;
 }
 
 // Leaves the seek mode of the scale; the focus stays on it
@@ -666,6 +678,13 @@ static void v3sOpenDirect(uint8_t page)
   v3sOpenPage(page);
 }
 
+// The settings behind the "..." element of the decoder that runs
+static void v3sMoreOpen()
+{
+  uint8_t dig = ft8GetDigitalMode();
+  v3sOpenDirect(dig == FT8_DIG_SSTV ? PG_SSTV : ft8IsTextDig(dig) ? PG_TEXT : PG_FT8);
+}
+
 // One level up; the parent keeps the row that opened the page
 static void v3sPageUp(uint8_t page)
 {
@@ -734,6 +753,15 @@ static void v3sActivate()
       v3sShowPage(PG_FT8);
       v3sNote("Log cleared", true);
       break;
+    case ACT_SSTVBROWSE:
+      v3sTabFocus = V3E_CONTENT;
+      v3sIdleLeft = 10;
+      currentCmd = CMD_CONTENT;
+      break;
+    case ACT_SSTVLIVE:
+      while(sstvViewIndex()) sstvBrowse(1);
+      currentCmd = CMD_NONE;
+      break;
     case ACT_TEXTREV: textRxSetReverse(!textRxReverse()); break;
     case ACT_TEXTCLEAR:
       textRxClear();
@@ -771,6 +799,7 @@ static bool v3sEditClick(uint16_t cmd)
   // Tune: a push opens the digit (step) selector and confirms it
   if(cmd == CMD_FREQ) { v3sDigitSel = !v3sDigitSel; return(true); }
   if(cmd == CMD_SEEK) { v3sSeekDone(); return(true); }
+  if(cmd == CMD_CONTENT) { v3sContentDone(); return(true); }
   if(cmd == CMD_SCAN) { v3sScanClick(); return(true); }
 
   // The volume applies at once; a push confirms and the focus stays on the speaker
@@ -854,6 +883,7 @@ void v3sBack()
     case CMD_UPDATE:   v3sShowPage(PG_SYSTEM); break;
     case CMD_WIFI:     wifiPageBack(); break;
     case CMD_SEEK:     v3sSeekDone(); break;
+    case CMD_CONTENT:  v3sContentDone(); break;
     case CMD_SCAN:     v3sScanLeave(); break;
     case CMD_FREQ:
       if(v3sDigitSel) v3sDigitSel = false;

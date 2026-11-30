@@ -1207,7 +1207,8 @@ static bool handleScanControl(AsyncWebServerRequest *request)
 // that would change the mode and mute the speaker without being asked
 static void webKeepDigital(bool wasDigital)
 {
-  if (wasDigital) ft8CheckFrequencyDigitalMode(currentFrequency, currentMode);
+  // FT8/FT4 follow each other's dials; off USB the decoder ends
+  if (wasDigital && currentMode == USB) ft8CheckFrequencyDigitalMode(currentFrequency, currentMode);
   else ft8SetDigitalMode(FT8_DIG_OFF);
 }
 
@@ -1269,7 +1270,11 @@ static void saveWebMemory(String name, const String &slotStr, const String &hzSt
                      imported ? FT8_DIG_OFF : ft8GetDigitalMode());
     name = generated;
   }
-  memoryPut(slot, m, name.c_str(), stepIdx, bwIdx);
+  // The current station stores its mode; an edit keeps it while frequency and mode stay
+  int dig = imported ? -1 : ft8GetDigitalMode();
+  const MemoryExtra *x = memoryExtra(slot);
+  if (imported && x && memories[slot].freq == m.freq && memories[slot].mode == m.mode) dig = (int)x->dig - 1;
+  memoryPut(slot, m, name.c_str(), stepIdx, bwIdx, dig);
 }
 
 // Overwrite a built-in preset, with the current station when no hz is given. An empty name
@@ -1756,7 +1761,7 @@ class PresetList
         first ? "" : ",", name, freq, memListUnit(p.freqHz, b), (unsigned long)p.freqHz, b, bands[b].bandName, m, bandModeDesc[m],
         p.dig == FT8_DIG_FT8 ? "FT8" : p.dig == FT8_DIG_FT4 ? "FT4" :
 #if defined(BOARD_V3S)
-        p.dig == FT8_DIG_RTTY ? "RTTY" :
+        p.dig == FT8_DIG_RTTY ? "RTTY" : p.dig == FT8_DIG_SSTV ? "SSTV" : p.dig == FT8_DIG_CW ? "CWD" :
 #endif
         "", p.stepIdx, p.bwIdx,
         presetCategoryName[p.category], slot < 0 ? "true" : "false", slot,
@@ -1782,7 +1787,7 @@ class PresetList
         p.freqHz = memories[i].freq;
         p.band = memories[i].band;
         p.mode = memories[i].mode;
-        p.dig = FT8_DIG_OFF;
+        p.dig = x && x->dig ? x->dig - 1 : FT8_DIG_OFF;
         p.stepIdx = x ? x->stepIdx : -1;
         p.bwIdx = x ? x->bwIdx : -1;
         p.category = PRESET_MEMORY;

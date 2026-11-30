@@ -16,6 +16,7 @@
 #include "MenuScreen.h"
 #include "WifiPage.h"
 #include "UpdatePage.h"
+#include "SstvRx.h"
 #include "Ft8Tx.h"
 #include "Storage.h"
 #include "PerfMon.h"
@@ -599,6 +600,8 @@ void doVolume(int16_t enc)
   // In FT8/FT4 the knob sets the decoder level on GPIO34 (the same value the web slider shows);
   // turning it up also switches the speaker on, the speaker is otherwise off by default
   if(isDigitalMode()) {
+    // Turning down past the bottom mutes, as turning to 0 does elsewhere
+    if(enc < 0 && ft8GetAdcVolume() <= 36) ft8SetSpeakerMuted(true);
     ft8SetAdcManual(clamp_range(ft8GetAdcVolume(), enc, 36, 63));
     if(enc > 0) ft8SetSpeakerMuted(false);
     return;
@@ -787,7 +790,22 @@ uint8_t doAbout(int16_t enc)
   return aboutScreen;
 }
 
-bool tuneToMemory(const Memory *memory, int step, int bw)
+// Memory and the station the list was opened on
+static int8_t newMemoryDig = -1;
+
+// The decoder a recalled station asks for; dig < 0: not stored, FT8/FT4 follow the dial
+static void recallDigital(uint16_t freq, uint8_t mode, int dig)
+{
+  if(dig < 0)
+  {
+    ft8SetDigitalMode(FT8_DIG_OFF);
+    ft8CheckFrequencyDigitalMode(freq, mode);
+  }
+  else if(dig == FT8_DIG_OFF || mode != USB) ft8SetDigitalMode(FT8_DIG_OFF);
+  else if(ft8GetDigitalMode() != dig) ft8StartTextMode(dig);
+}
+
+bool tuneToMemory(const Memory *memory, int step, int bw, int dig)
 {
   uint16_t freq = freqFromHz(memory->freq, memory->mode);
   int bfo = bfoFromHz(memory->freq);
@@ -805,6 +823,8 @@ bool tuneToMemory(const Memory *memory, int step, int bw)
   const MemoryExtra *extra = memory >= memories && memory <= &memories[LAST_ITEM(memories)] ?
     memoryExtra(memory - memories) : NULL;
   if(extra) { step = extra->stepIdx; bw = extra->bwIdx; }
+  if(dig < 0 && extra) dig = (int)extra->dig - 1;
+  if(dig < 0 && memory == &newMemory) dig = newMemoryDig;
   int stepIdx = step >= 0 && step <= getLastStep(memory->mode) ? step : -1;
   int bwIdx = bw >= 0 && bw <= getLastBandwidth(memory->mode) ? bw : -1;
 
@@ -813,7 +833,10 @@ bool tuneToMemory(const Memory *memory, int step, int bw)
   // digits are lost after a power cycle)
   if(memory->band==bandIdx && freq==bands[bandIdx].currentFreq && memory->mode==bands[bandIdx].bandMode &&
      (stepIdx<0 || stepIdx==bands[bandIdx].currentStepIdx) && (bwIdx<0 || bwIdx==bands[bandIdx].bandwidthIdx))
+  {
+    if(dig >= 0) recallDigital(freq, memory->mode, dig);
     return(true);
+  }
 
   // Save current band settings
   bands[bandIdx].currentFreq = currentFrequency + currentBFO / 1000;
@@ -834,8 +857,8 @@ bool tuneToMemory(const Memory *memory, int step, int bw)
   // Update BFO if present in memory slot
   if(bfo) updateBFO(bfo);
 
-  // Synchronize digital mode (FT8/FT4 vs Voice) and LCD layout with Web UI
-  ft8CheckFrequencyDigitalMode(freq, memory->mode);
+  // The stored mode decides which decoder runs
+  recallDigital(freq, memory->mode, dig);
 
   return(true);
 }
@@ -876,6 +899,7 @@ static void openMemory()
   newMemory.freq  = freqToHz(currentFrequency, currentMode) + currentBFO;
   newMemory.mode  = currentMode;
   newMemory.band  = bandIdx;
+  newMemoryDig    = ft8GetDigitalMode();
 #if !defined(BOARD_V3S)
   // The V3S previews the slot only after noting what to restore on cancel
   doMemory(0);
@@ -1000,6 +1024,15 @@ void changeBand(int idx, bool drawLoadingSSB, bool autoDigital)
       ft8TuneBandDigitalFreq(idx, dig);
       return;
     }
+#ifdef BOARD_V3S
+    // The mode stays: any band but FM keeps its decoder
+    if (idx != VHF_BAND_IDX) {
+      setBandMode(idx, USB);
+      selectBand(idx, drawLoadingSSB);
+      ft8StartTextMode(dig);
+      return;
+    }
+#endif
     digitalOff();
   }
 
@@ -1068,10 +1101,8 @@ void changeDigitalMode(uint8_t dig)
   ft8TuneBandDigitalFreq(idx, dig);
 }
 
-void doMode(int16_t enc)
+static void setModeIdx(int mIdx)
 {
-  int mIdx = wrap_range(getModeMenuIdx(), enc, 0, LAST_ITEM(modeMenuDesc));
-
   if (mIdx == 3 || mIdx == 4)
     changeDigitalMode(mIdx == 4 ? FT8_DIG_FT4 : FT8_DIG_FT8);
 #ifdef BOARD_V3S
@@ -1086,16 +1117,21 @@ void doMode(int16_t enc)
     changeMode(mIdx == 0 ? LSB : mIdx == 1 ? USB : mIdx == 2 ? AM : FM, false, true);
 }
 
+void doMode(int16_t enc)
+{
+  setModeIdx(wrap_range(getModeMenuIdx(), enc, 0, LAST_ITEM(modeMenuDesc)));
+}
+
 #if defined(BOARD_V3S)
-// Mode on the radio screen itself: the receiver modes only. The decoders, which
-// have screens of their own, stay in Menu > Mode
+// Mode on the screen itself: the receiver modes, then the decoder modes
 static void doModeInPlace(int16_t enc)
 {
-  static const uint8_t order[] = { FM, AM, LSB, USB, USB };   // The last one is CW
-  bool cw = currentMode == USB && bands[bandIdx].bandwidthIdx == 0;
-  int i = currentMode == FM ? 0 : currentMode == AM ? 1 : currentMode == LSB ? 2 : cw ? 4 : 3;
-  i = wrap_range(i, enc, 0, LAST_ITEM(order));
-  changeMode(order[i], i == LAST_ITEM(order), true);
+  // Entries of modeMenuDesc: FM AM LSB USB CW FT8 FT4 SSTV, CW text, RTTY
+  static const uint8_t order[] = { 9, 2, 0, 1, 6, 3, 4, 5, 7, 8 };
+  static_assert(ITEM_COUNT(order) == ITEM_COUNT(modeMenuDesc), "every mode in place");
+  int i = 0, current = getModeMenuIdx();
+  while(i < LAST_ITEM(order) && order[i] != current) i++;
+  setModeIdx(order[wrap_range(i, enc, 0, LAST_ITEM(order))]);
 }
 #endif
 
@@ -1387,22 +1423,10 @@ static void clickTabs(uint8_t element)
       v3sIdleLeft = 10;
       currentCmd = CMD_SEEK;
       break;
-    case V3E_FREQ:
-      // Leaves FT8/FT4/SSTV; the knob then tunes, digit by digit. The CW/RTTY
-      // decoders stay on and go on decoding while the radio is tuned
-      if(ft8GetDigitalMode() != FT8_DIG_OFF && !ft8IsTextDig(ft8GetDigitalMode()))
-      {
-        digitalOff();
-        prefsRequestSave(SAVE_ALL);
-      }
-      currentCmd = CMD_FREQ;
-      break;
-    // Single values are edited where they are; the decoder screens keep the picker
+    case V3E_FREQ:    currentCmd = CMD_FREQ; break;
+    // Single values are edited where they are
     case V3E_MODE:    v3sTileOpen(CMD_MODE); break;
-    case V3E_BAND:
-      if(ft8GetDigitalMode() == FT8_DIG_OFF) v3sTileOpen(CMD_BAND);
-      else currentCmd = CMD_BAND;
-      break;
+    case V3E_BAND:    v3sTileOpen(CMD_BAND); break;
     case V3E_STEREO:  v3sOpenDirect(PG_FM); break;
     case V3E_STEP:    v3sTileOpen(CMD_STEP); break;
     case V3E_BW:      v3sTileOpen(CMD_BANDWIDTH); break;
@@ -1412,18 +1436,17 @@ static void clickTabs(uint8_t element)
     case V3E_MEMORY:  openMemory(); break;
     case V3E_SCAN:    v3sScanOpen(); break;
     case V3E_MENU:    currentCmd = CMD_MENU; break;
-    case V3E_DECODER: v3sOpenDirect(PG_FT8); break;
+    case V3E_MORE:    v3sMoreOpen(); break;
+    case V3E_CONTENT:
+      v3sIdleLeft = 10;
+      currentCmd = CMD_CONTENT;
+      break;
   }
 }
 
 void v3sTabsFocus()
 {
-  // Tune leaves the FT8/SSTV screens and Scan ends any decoder: never start
-  // there, so that two quick pushes cannot stop one
-  uint8_t dig = ft8GetDigitalMode();
-  bool leaves = dig != FT8_DIG_OFF &&
-                (v3sTabSel == V3E_SCAN || (v3sTabSel == V3E_FREQ && !ft8IsTextDig(dig)));
-  v3sTabFocus = leaves ? (uint8_t)V3E_MENU : v3sFocusVisible(v3sTabSel);
+  v3sTabFocus = v3sFocusVisible(v3sTabSel);
   currentCmd = CMD_TABS;
 }
 #endif

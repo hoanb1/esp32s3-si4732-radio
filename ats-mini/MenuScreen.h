@@ -77,7 +77,6 @@ void v3sScanMove(int enc);
 int  v3sScanSel();
 int  v3sScanPitch();                      // Hz the dial sits below a scanned signal
 void v3sScanDone();                      // a sweep ended
-void v3sStopDecoder();                   // ends FT8, SSTV, CW and RTTY
 void v3sSeek(int dir);                   // Next station down or up
 
 // Screens (MenuScreen.cpp)
@@ -87,6 +86,8 @@ bool v3sTileEditing();              // A value on the main screen is being edite
 void v3sTileOpen(uint16_t cmd);
 void v3sTileConfirm();
 void v3sSeekDone();                 // Leaves the seek mode of the dial scale
+void v3sContentTurn(int dir);        // The knob in the decoder's content area
+void v3sContentDone();
 bool v3sMemEditing();               // A push on a memory row opens its actions
 void drawV3sOverlay();
 bool drawV3sMenu();                      // false: currentCmd has no V3S screen
