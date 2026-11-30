@@ -378,6 +378,8 @@ static bool v3sIsNav(uint16_t cmd)
 static void v3sMemPreview();
 static void v3sNote(const char *msg, bool good);
 static void v3sShowPage(uint8_t page);
+// A page opened from the radio screen, whose Back leads there
+static uint8_t v3sDirectPage = PG_COUNT;
 
 // Band scan list: 0 Back, 1..n stations, n+1 Rescan, n+2 Exit
 static int v3sScanPos = 0;
@@ -451,7 +453,7 @@ static void v3sScanOpen()
 // Back from the scan page leads to its tab
 static void v3sScanLeave()
 {
-  v3sTabFocus = V3_TAB_SCAN;
+  v3sTabFocus = V3E_SCAN;
   currentCmd = CMD_TABS;
 }
 
@@ -557,7 +559,11 @@ void v3sEditSync()
     v3sIdx[PG_ROOT] = 0;
   if(currentCmd != CMD_STEP && currentCmd != CMD_BANDWIDTH && currentCmd != CMD_AGC) v3sTile = false;
 
-  if(currentCmd == CMD_NONE || currentCmd == CMD_TABS) v3sMemEdit = false;
+  if(currentCmd == CMD_NONE || currentCmd == CMD_TABS)
+  {
+    v3sMemEdit = false;
+    v3sDirectPage = PG_COUNT;
+  }
 
   v3sLastCmd = currentCmd;
 }
@@ -642,10 +648,17 @@ static void v3sOpenPage(uint8_t page)
   v3sShowPage(page);
 }
 
+static void v3sOpenDirect(uint8_t page)
+{
+  v3sDirectPage = page;
+  v3sOpenPage(page);
+}
+
 // One level up; the parent keeps the row that opened the page
 static void v3sPageUp(uint8_t page)
 {
-  if(page == PG_MEMACT || page == PG_PREACT || page == PG_MEMCAT) openMemory();
+  if(page == v3sDirectPage) currentCmd = CMD_NONE;
+  else if(page == PG_MEMACT || page == PG_PREACT || page == PG_MEMCAT) openMemory();
   else if(page == PG_DELOK || page == PG_REPOK || page == PG_RSTOK) v3sShowPage(v3sMemActPage());
   else if(page == PG_ROOT) currentCmd = CMD_NONE;
   else v3sShowPage(v3sPages[page].parent);
@@ -826,8 +839,8 @@ void v3sBack()
       break;
     case CMD_RENAME:   v3sShowPage(v3sMemActPage()); break;
     case CMD_VOLUME:
-      // The volume is set in place: hold hands the knob back to the tabs
-      v3sTabFocus = V3_TAB_VOLUME;
+      // The volume is set in place: hold hands the knob back to the screen
+      v3sTabFocus = V3E_VOLUME;
       currentCmd = CMD_TABS;
       break;
     case CMD_AUTOCAL:
