@@ -8,7 +8,7 @@
 
 void ft8MapAdd(const char *msg, int snr);   // one decoded message
 void ft8MapClear();
-void ft8MapDraw(int y0);                    // 320 px wide, ft8MapHeight() rows from y0
-int ft8MapHeight();
+void ft8MapDraw(int y0, int height);        // 320 px wide, height rows from y0
+int ft8MapHeight();                         // rows of the stored map, drawn unscaled
 
 #endif

@@ -142,29 +142,35 @@ static int mapX(float lon, float centerLon) {
   return ((x % FT8MAP_W) + FT8MAP_W) % FT8MAP_W;
 }
 
+static int mapH = FT8MAP_H;   // Rows on screen: the stored map is scaled to them
+
 static int mapY(float lat, int y0) {
-  int y = (int)((FT8MAP_NORTH - lat) * (FT8MAP_H / (FT8MAP_NORTH - FT8MAP_SOUTH)));
-  return y0 + constrain(y, 0, FT8MAP_H - 1);
+  int y = (int)((FT8MAP_NORTH - lat) * (mapH / (FT8MAP_NORTH - FT8MAP_SOUTH)));
+  return y0 + constrain(y, 0, mapH - 1);
 }
 
 static void drawLand(int y0, float centerLon) {
   const uint16_t pixel[4] = { MAP_SEA, MAP_LAND, MAP_COAST, MAP_BORDER };
   // Source column shown at screen x = 0
   int shift = ((int)lroundf(centerLon * (FT8MAP_W / 360.0f)) % FT8MAP_W + FT8MAP_W) % FT8MAP_W;
-  spr.fillRect(0, y0, FT8MAP_W, FT8MAP_H, MAP_SEA);
-  for (int y = 0; y < FT8MAP_H; y++) {
+  spr.fillRect(0, y0, FT8MAP_W, mapH, MAP_SEA);
+  for (int y = 0; y < mapH; y++) {
 #ifndef BOARD_V3S
     int yb = y0 + y - sprBandY;
     if (yb < 0 || yb >= SPR_BAND_H) continue;
 #endif
-    const uint8_t *row = FT8MAP_BITS + y * (FT8MAP_W / 4);
+    // The stored rows this one stands for: a shrunk map must not lose its coast lines
+    int from = y * FT8MAP_H / mapH, to = max(from + 1, (y + 1) * FT8MAP_H / mapH);
     int start = 0, last = 0;
     for (int x = 0; x <= FT8MAP_W; x++) {
       int v = 0;
       if (x < FT8MAP_W) {
         int sx = x + shift;
         if (sx >= FT8MAP_W) sx -= FT8MAP_W;
-        v = (pgm_read_byte(row + (sx >> 2)) >> ((sx & 3) * 2)) & 3;
+        for (int r = from; r < to; r++) {
+          const uint8_t *row = FT8MAP_BITS + r * (FT8MAP_W / 4);
+          v = max(v, (pgm_read_byte(row + (sx >> 2)) >> ((sx & 3) * 2)) & 3);
+        }
       }
       if (v != last || x == FT8MAP_W) {
         if (last) spr.drawFastHLine(start, y0 + y, x - start, pixel[last]);
@@ -218,7 +224,8 @@ static void mapLabel(int x, int y, const char *text, uint16_t color, bool right 
 #endif
 }
 
-void ft8MapDraw(int y0) {
+void ft8MapDraw(int y0, int height) {
+  mapH = height;
   float homeLat = 0, homeLon = 0;
   bool hasHome = gridPos(ft8TxGrid(), &homeLat, &homeLon);
   float centerLon = hasHome ? homeLon : 0;
@@ -266,13 +273,13 @@ void ft8MapDraw(int y0) {
     snprintf(text, sizeof(text), "%s %+d", s.call, s.snr);
     // The label goes right of the dot, or left of it near the right edge, and stays inside the map
     bool left = x > FT8MAP_W - 90;
-    mapLabel(left ? x - 8 : x + 8, constrain(y - 6, y0, y0 + FT8MAP_H - 27), text, MAP_TEXT, left);
+    mapLabel(left ? x - 8 : x + 8, constrain(y - 6, y0, y0 + mapH - 27), text, MAP_TEXT, left);
     if (hasHome) {
       snprintf(text, sizeof(text), "%d km", distanceKm(homeLat, homeLon, s.lat, s.lon));
-      mapLabel(FT8MAP_W - 1, y0 + FT8MAP_H - 13, text, MAP_PATH, true);
+      mapLabel(FT8MAP_W - 1, y0 + mapH - 13, text, MAP_PATH, true);
     }
   }
   snprintf(text, sizeof(text), "%u stations / 15 min", stationCount);
-  mapLabel(1, y0 + FT8MAP_H - 13, text, MAP_TEXT);
+  mapLabel(1, y0 + mapH - 13, text, MAP_TEXT);
   if (!hasHome) mapLabel(1, y0 + 1, "Set your grid in Station", MAP_HOME);
 }

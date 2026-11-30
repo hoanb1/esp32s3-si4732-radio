@@ -2433,7 +2433,8 @@ void ft8DrawContent(const char *statusLine) {
     if (!message) textDrawStatus();
     textDrawBody();
   } else if (map) {
-    ft8MapDraw(bottom - 1 - ft8MapHeight());
+    if (!message) ft8DrawSlotRow();
+    ft8MapDraw(63 + ftDy, bottom - 1 - (63 + ftDy));
   } else {
     if (!message) ft8DrawSlotRow();
     if (ft8ViewMode == FT8_VIEW_SPLIT) {
@@ -2658,7 +2659,7 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
     if (ft8TrafficCount) ft8DrawMessages(123, FT_BODY_Y + 1, 197, FT_ROWS, false);
     else ft8DrawIdle(221, FT_BODY_Y + 23);
   } else if (ft8ViewMode == FT8_VIEW_MAP) {
-    ft8MapDraw(FT_BODY_Y);
+    ft8MapDraw(FT_BODY_Y, ft8MapHeight());
   } else if (ft8ViewMode == FT8_VIEW_WATERFALL) {
     ft8DrawSpectrum(0, 320, FT_BODY_Y, FT_BODY_Y + 32);
     ft8DrawWaterfall(0, 320, FT_BODY_Y + 33, (FT_BOT_Y - FT_BODY_Y - 33) / 3, 3);
