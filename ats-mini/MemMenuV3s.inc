@@ -230,18 +230,80 @@ static void v3sMemDone(const char *msg, bool good)
   v3sNote(msg, good);
 }
 
+// The memory holding the station on air, -1 if none
+static int v3sMemFind()
+{
+  uint32_t freq = freqToHz(currentFrequency, currentMode) + currentBFO;
+  for(int i = 0 ; i < getTotalMemories() ; i++)
+    if(memories[i].freq == freq && memories[i].mode == currentMode) return(i);
+  return(-1);
+}
+
 // Note naming the memory that already holds the current station, nullptr if none
 static const char *v3sMemDuplicate()
 {
   static char msg[32];
-  uint32_t freq = freqToHz(currentFrequency, currentMode) + currentBFO;
-  for(int i = 0 ; i < getTotalMemories() ; i++)
-    if(memories[i].freq == freq && memories[i].mode == currentMode)
-    {
-      snprintf(msg, sizeof(msg), "Already saved in slot %d", i + 1);
-      return(msg);
-    }
-  return(nullptr);
+  int slot = v3sMemFind();
+  if(slot < 0) return(nullptr);
+  snprintf(msg, sizeof(msg), "Already saved in slot %d", slot + 1);
+  return(msg);
+}
+
+// Scan list actions: the name typed for a station that is not saved yet
+static char v3sScanName[PRESET_NAME_LEN];
+
+// Back to the scan list after saving or renaming
+static void v3sScanDoneWith(const char *msg)
+{
+  currentCmd = CMD_SCAN;
+  v3sNote(msg, true);
+}
+
+static void v3sScanStore()
+{
+  int slot = v3sMemTarget.slot;
+  memorySaveStation(slot);
+  if(v3sScanName[0]) memoryRename(slot, v3sScanName);
+  char msg[24];
+  snprintf(msg, sizeof(msg), "Saved to memory %02d", slot + 1);
+  v3sScanDoneWith(msg);
+}
+
+// The slot page starts on the first empty memory
+static void v3sScanPickSlot()
+{
+  int slot = 0;
+  while(slot < getTotalMemories() - 1 && memories[slot].freq) slot++;
+  v3sOpenPage(PG_SCANSLOT);
+  v3sIdx[PG_SCANSLOT] = slot;
+}
+
+// A saved station is renamed in place, a new one is named before its slot is picked
+static void v3sScanNameStart()
+{
+  char name[PRESET_NAME_LEN];
+  int slot = v3sMemFind();
+  if(slot >= 0) memoryName(slot, name, sizeof(name));
+  else presetFormatName(name, sizeof(name), freqToHz(currentFrequency, currentMode) + currentBFO,
+                        currentMode, bandIdx, ft8GetDigitalMode());
+  nameEditStart(name);
+  currentCmd = CMD_RENAME;
+}
+
+static void v3sScanNamed()
+{
+  char name[PRESET_NAME_LEN];
+  bool changed = nameEditResult(name, sizeof(name));
+  int slot = v3sMemFind();
+  if(slot >= 0)
+  {
+    if(!changed) { currentCmd = CMD_SCAN; return; }
+    memoryRename(slot, name);
+    v3sScanDoneWith("Renamed");
+    return;
+  }
+  strlcpy(v3sScanName, changed ? name : "", sizeof(v3sScanName));
+  v3sScanPickSlot();
 }
 
 static void v3sMemAction(const V3sItem &it)
@@ -281,6 +343,7 @@ static void v3sMemAction(const V3sItem &it)
         presetOverrideReset(v3sMemTarget.id);
         v3sMemDone("Default restored", true);
       }
+      else if(it.arg == ACT_SCANSLOT) v3sScanStore();
       else if(!v3sMemTarget.preset)
       {
         memorySaveStation(v3sMemTarget.slot);
@@ -289,6 +352,20 @@ static void v3sMemAction(const V3sItem &it)
       else if(presetSave(idx, "", 0, 0, -1, -1)) v3sMemDone("Preset saved", true);
       else v3sMemDone("Not allowed here", false);
       break;
+    case ACT_SCANSAVE:
+      v3sScanName[0] = '\0';
+      v3sScanPickSlot();
+      break;
+    case ACT_SCANNAME: v3sScanNameStart(); break;
+    case ACT_SCANSLOT:
+      v3sMemTarget.preset = false;
+      v3sMemTarget.slot = it.arg;
+      // Only an empty slot is filled without asking
+      if(memories[it.arg].freq) v3sOpenPage(PG_SCANREP);
+      else if(const char *dup = v3sMemDuplicate()) v3sNote(dup, false);
+      else v3sScanStore();
+      break;
+    case ACT_SCANCLOSE: currentCmd = CMD_SCAN; break;
     case ACT_MEMCAT:
       v3sMemCat = it.arg;
       v3sMemCursor = MEM_ENTRY;
@@ -352,6 +429,7 @@ static void v3sMemHold()
 
 static void v3sMemRename()
 {
+  if(v3sPage == PG_SCANACT) { v3sScanNamed(); return; }
   char name[PRESET_NAME_LEN];
   if(!nameEditResult(name, sizeof(name))) { openMemory(); return; }
   if(v3sMemTarget.preset) presetRename(builtinPresetFind(v3sMemTarget.id), name);
@@ -370,6 +448,17 @@ static void v3sMemStation(V3sRow &r, uint32_t freqHz, uint8_t mode, uint8_t band
   snprintf(r.name, sizeof(r.name), "%s%s %s %s", number, freq, memListUnit(freqHz, band), what);
 }
 
+// One memory slot: station and name, or empty
+static void v3sMemSlotRow(int slot, V3sRow &r)
+{
+  const Memory &m = memories[slot];
+  r.icon = VI_MEMORY;
+  if(!m.freq) { snprintf(r.name, sizeof(r.name), "%02d - - - empty", slot + 1); return; }
+  const MemoryExtra *x = memoryExtra(slot);
+  v3sMemStation(r, m.freq, m.mode, m.band, FT8_DIG_OFF, x ? x->bwIdx : -1, slot);
+  memoryName(slot, r.value, sizeof(r.value));
+}
+
 static void v3sMemRow(int pos, V3sRow &r)
 {
   if(!pos)
@@ -382,16 +471,7 @@ static void v3sMemRow(int pos, V3sRow &r)
   }
 
   r.icon = VI_MEMORY;
-  if(v3sMemCat == PRESET_MEMORY)
-  {
-    int slot = pos - 1;
-    const Memory &m = memories[slot];
-    if(!m.freq) { snprintf(r.name, sizeof(r.name), "%02d - - - empty", slot + 1); return; }
-    const MemoryExtra *x = memoryExtra(slot);
-    v3sMemStation(r, m.freq, m.mode, m.band, FT8_DIG_OFF, x ? x->bwIdx : -1, slot);
-    memoryName(slot, r.value, sizeof(r.value));
-    return;
-  }
+  if(v3sMemCat == PRESET_MEMORY) { v3sMemSlotRow(pos - 1, r); return; }
 
   int idx = presetListAt(v3sMemCat, pos - 1);
   if(idx < 0) return;
@@ -433,7 +513,15 @@ static bool v3sMemTitle(uint8_t page, char *title, size_t size)
     strlcpy(title, what, size);
   }
   else if(page == PG_DELOK) snprintf(title, size, "Delete %s?", what);
-  else if(page == PG_REPOK) snprintf(title, size, "Replace %s?", what);
+  else if(page == PG_REPOK || page == PG_SCANREP) snprintf(title, size, "Replace %s?", what);
+  else if(page == PG_SCANACT)
+  {
+    // The station on air
+    uint32_t hz = freqToHz(currentFrequency, currentMode) + currentBFO;
+    char freq[16];
+    memListFreq(freq, sizeof(freq), hz, currentMode, bandIdx);
+    snprintf(title, size, "%s %s", freq, memListUnit(hz, bandIdx));
+  }
   else if(page == PG_RSTOK) snprintf(title, size, "Restore %s?", what);
   else return(false);
   return(true);

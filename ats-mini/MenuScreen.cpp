@@ -232,7 +232,7 @@ static void drawScan()
     v3sText(306, y + 15, value, VF_115B, focus ? color : V3C_MUTED, V3_RIGHT, 140);
   }
 
-  v3sFooter("move", sel == 0 ? "back" : sel == count + 1 ? "scan" : sel == count + 2 ? "exit" : "keep", "back");
+  v3sFooter("move", sel == 0 ? "back" : sel == count + 1 ? "scan" : sel == count + 2 ? "exit" : "actions", "back");
 }
 
 // The step list of AM and SSB is long and its names are short: three columns

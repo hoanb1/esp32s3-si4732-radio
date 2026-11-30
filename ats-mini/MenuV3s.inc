@@ -13,11 +13,13 @@ static const char * const v3sUnitDesc[] = { "Auto", "kHz", "MHz" };  // FREQ_UNI
 //
 enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, PG_FM,
        PG_CLEAR, PG_CAL, PG_MEMACT, PG_PREACT, PG_MEMCAT, PG_GROUPSHOW,
-       PG_DELOK, PG_REPOK, PG_RSTOK, PG_TEXT, PG_POWER, PG_COUNT };
+       PG_DELOK, PG_REPOK, PG_RSTOK, PG_TEXT, PG_POWER,
+       PG_SCANACT, PG_SCANSLOT, PG_SCANREP, PG_COUNT };
 
 enum { ACT_PAGE, ACT_EDIT, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
        ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT,
-       ACT_TEXTREV, ACT_TEXTCLEAR, ACT_POWER };
+       ACT_TEXTREV, ACT_TEXTCLEAR, ACT_POWER,
+       ACT_SCANSAVE, ACT_SCANNAME, ACT_SCANSLOT, ACT_SCANCLOSE };
 
 struct V3sItem
 {
@@ -144,6 +146,17 @@ static const V3sItem v3sDelItems[] = { {"Delete", VI_CLEAR, ACT_MEMCONFIRM, ACT_
 static const V3sItem v3sRepItems[] = { {"Replace", VI_SAVE12, ACT_MEMCONFIRM, ACT_MEMSAVE} };
 static const V3sItem v3sRstItems[] = { {"Restore", VI_BACK, ACT_MEMCONFIRM, ACT_MEMRST} };
 
+// Actions on a station of the scan list; the slot page lists every memory
+static const V3sItem v3sScanActItems[] =
+{
+  {"Save to Memory", VI_SAVE12, ACT_SCANSAVE,  0},
+  {"Name it",        VI_PENCIL, ACT_SCANNAME,  0},
+  {"Close",          VI_BACK,   ACT_SCANCLOSE, 0},
+};
+
+static const V3sItem v3sScanSlotItems[] = { {"", VI_MEMORY, ACT_SCANSLOT, 0} };
+static const V3sItem v3sScanRepItems[] = { {"Replace", VI_SAVE12, ACT_MEMCONFIRM, ACT_SCANSLOT} };
+
 #define V3S_PAGE(title, icon, parent, items) { title, icon, parent, items, ITEM_COUNT(items) }
 static const struct
 {
@@ -173,6 +186,9 @@ static const struct
   V3S_PAGE("Restore?", VI_BACK, PG_PREACT, v3sRstItems),
   V3S_PAGE("CW/RTTY", VI_DOWNLOAD, PG_ROOT, v3sTextItems),
   V3S_PAGE("Power", VI_POWER, PG_SYSTEM, v3sPowerItems),
+  V3S_PAGE("Station", VI_MEMORY, PG_ROOT, v3sScanActItems),
+  V3S_PAGE("Save to slot", VI_SAVE12, PG_SCANACT, v3sScanSlotItems),
+  V3S_PAGE("Replace?", VI_SAVE12, PG_SCANSLOT, v3sScanRepItems),
 };
 static_assert(ITEM_COUNT(v3sPages) == PG_COUNT, "one entry per page");
 
@@ -226,7 +242,7 @@ static bool v3sIsEditor(uint16_t cmd)
     case CMD_SOFTMUTE: case CMD_AVC: case CMD_SQUELCH: case CMD_FT8VIEW: case CMD_BRT: case CMD_CAL:
     case CMD_RDS: case CMD_UTCOFFSET: case CMD_FM_REGION: case CMD_THEME:
     case CMD_SCROLL: case CMD_SLEEP: case CMD_SLEEPMODE: case CMD_PSKR: case CMD_WIFIMODE: case CMD_PPM:
-    case CMD_MEMORY: case CMD_FREQUNIT: case CMD_POWER: case CMD_SLEEPTIMER: case CMD_SCAN:
+    case CMD_MEMORY: case CMD_FREQUNIT: case CMD_POWER: case CMD_SLEEPTIMER:
       return(true);
     default:
       return(false);
@@ -236,7 +252,7 @@ static bool v3sIsEditor(uint16_t cmd)
 // Editors that move the receiver: cancel restores the whole tuning state
 static bool v3sMovesRadio(uint16_t cmd)
 {
-  return(cmd == CMD_MODE || cmd == CMD_BAND || cmd == CMD_MEMORY || cmd == CMD_SCAN);
+  return(cmd == CMD_MODE || cmd == CMD_BAND || cmd == CMD_MEMORY);
 }
 
 static int32_t v3sEditGet(uint16_t cmd)
@@ -245,9 +261,6 @@ static int32_t v3sEditGet(uint16_t cmd)
   {
     case CMD_MODE: case CMD_BAND: case CMD_MEMORY:
       return((int32_t)(currentFrequency ^ (bandIdx << 16) ^ (currentMode << 23) ^ (ft8GetDigitalMode() << 26)));
-    // A scan preview stays on the band and may differ from the old station by the BFO only
-    case CMD_SCAN:
-      return((int32_t)((currentFrequency * 1000UL + currentBFO) ^ ((uint32_t)bandIdx << 26)));
     case CMD_SQUELCH:   return(currentSquelch);
     case CMD_BRT:       return(currentBrt);
     case CMD_PPM:       return(ssbPpmCal10);
@@ -360,7 +373,7 @@ static void v3sEditCancel()
     v3sEditRestore(cmd, v3sEdit.saved);
 }
 
-// Web tuning wins over an open Mode, Band, Memory or Scan screen: it closes without
+// Web tuning wins over an open Mode, Band or Memory screen: it closes without
 // restoring, or a later knob turn and Back would bring the old station (and its decoder) back
 void v3sEditExternal()
 {
@@ -387,29 +400,16 @@ static int v3sScanPos = 0;
 int v3sScanSel() { return(min(v3sScanPos, bandScanPeakCount() + 2)); }
 
 static bool v3sScanTune(int point);
+static void v3sOpenPage(uint8_t page);
 
-// Back on the station the page was opened on
-static void v3sScanRestore()
-{
-  if(v3sEdit.cmd != CMD_SCAN || v3sEditGet(CMD_SCAN) == v3sEdit.saved) return;
-  v3sSnapshotRestore();
-  v3sEdit.shown = v3sEditGet(CMD_SCAN);
-  clearStationInfo();
-  identifyFrequency(currentFrequency + currentBFO / 1000);
-}
-
-// A station row is heard at once; the other rows go back to the old station
+// A station row is tuned at once; the other rows keep the last one
 void v3sScanMove(int enc)
 {
   if(bandScanRunning() || !enc) return;
   int count = bandScanPeakCount(), rows = count + 3;
   v3sScanPos = ((v3sScanSel() + enc) % rows + rows) % rows;
-  if(v3sEdit.cmd != CMD_SCAN) return;
   if(v3sScanPos >= 1 && v3sScanPos <= count && bandScanCurrent())
-  {
-    if(v3sScanTune(bandScanPeak(v3sScanPos - 1))) v3sEdit.shown = v3sEditGet(CMD_SCAN);
-  }
-  else v3sScanRestore();
+    v3sScanTune(bandScanPeak(v3sScanPos - 1));
 }
 
 // How far below a CW signal the dial goes (LSB: above): the 0.5k and 1.0k SSB
@@ -509,14 +509,9 @@ static void v3sScanClick()
 
   if(sel == 0) v3sScanLeave();
   else if(sel == count + 2) currentCmd = CMD_NONE;
-  else if(sel == count + 1) { v3sScanRestore(); v3sScanStart(); }
+  else if(sel == count + 1) v3sScanStart();
   else if(!bandScanCurrent()) v3sNote("Band changed: rescan", false);
-  else if(v3sScanTune(bandScanPeak(sel - 1)))
-  {
-    // Kept: leaving the page no longer goes back
-    v3sEdit.cmd = CMD_NONE;
-    currentCmd = CMD_NONE;
-  }
+  else if(v3sScanTune(bandScanPeak(sel - 1))) v3sOpenPage(PG_SCANACT);
 }
 
 // The Sleep Timer choice that is running
@@ -618,14 +613,22 @@ static void v3sOpenPage(uint8_t page);
 //
 // Pages
 //
-// The Groups page leaves out the hidden groups
+// The Groups page leaves out the hidden groups; the slot page has a row per memory
 static int v3sPageCount(uint8_t page)
 {
+  if(page == PG_SCANSLOT) return(getTotalMemories());
   return(page == PG_MEMCAT ? v3sGroupRows() : v3sPages[page].count);
 }
 
 static const V3sItem &v3sPageItem(uint8_t page, int i)
 {
+  if(page == PG_SCANSLOT)
+  {
+    static V3sItem slot;
+    slot = v3sScanSlotItems[0];
+    slot.arg = i;
+    return(slot);
+  }
   return(v3sPages[page].items[page == PG_MEMCAT ? v3sGroupAt(i) : i]);
 }
 
@@ -643,8 +646,8 @@ static void v3sShowPage(uint8_t page)
 // Enter a page from its parent; confirmations start on the Back row
 static void v3sOpenPage(uint8_t page)
 {
-  bool confirm = page == PG_CLEAR || page == PG_DELOK || page == PG_REPOK || page == PG_RSTOK;
-  v3sIdx[page] = (confirm || page == PG_MEMACT || page == PG_PREACT) ? -1 : 0;
+  bool confirm = page == PG_CLEAR || page == PG_DELOK || page == PG_REPOK || page == PG_RSTOK || page == PG_SCANREP;
+  v3sIdx[page] = (confirm || page == PG_MEMACT || page == PG_PREACT || page == PG_SCANACT) ? -1 : 0;
   v3sShowPage(page);
 }
 
@@ -660,6 +663,7 @@ static void v3sPageUp(uint8_t page)
   if(page == v3sDirectPage) currentCmd = CMD_NONE;
   else if(page == PG_MEMACT || page == PG_PREACT || page == PG_MEMCAT) openMemory();
   else if(page == PG_DELOK || page == PG_REPOK || page == PG_RSTOK) v3sShowPage(v3sMemActPage());
+  else if(page == PG_SCANACT) currentCmd = CMD_SCAN;
   else if(page == PG_ROOT) currentCmd = CMD_NONE;
   else v3sShowPage(v3sPages[page].parent);
 }
@@ -814,7 +818,6 @@ void v3sBack()
   uint16_t cmd = currentCmd;
 
   if(cmd == CMD_MEMORY) { v3sMemHold(); return; }
-  if(cmd == CMD_SCAN) { v3sEditCancel(); v3sScanLeave(); return; }
 
   if(v3sIsEditor(cmd))
   {
@@ -832,12 +835,13 @@ void v3sBack()
   switch(cmd)
   {
     case CMD_ABOUT:    v3sShowPage(PG_SYSTEM); break;
-    case CMD_SEEK:     v3sScanLeave(); break;
+    case CMD_SEEK:
+    case CMD_SCAN:     v3sScanLeave(); break;
     case CMD_FREQ:
       if(v3sDigitSel) v3sDigitSel = false;
       else currentCmd = CMD_NONE;
       break;
-    case CMD_RENAME:   v3sShowPage(v3sMemActPage()); break;
+    case CMD_RENAME:   v3sShowPage(v3sPage); break;   // The actions page that opened it
     case CMD_VOLUME:
       // The volume is set in place: hold hands the knob back to the screen
       v3sTabFocus = V3E_VOLUME;
@@ -1136,6 +1140,7 @@ void v3sListRow(uint16_t cmd, int pos, V3sRow &r)
   if(!pos) { strlcpy(r.name, "Back", sizeof(r.name)); return; }
   if(pos > v3sPageCount(page)) { v3sExitRow(r); return; }
 
+  if(page == PG_SCANSLOT) { v3sMemSlotRow(pos - 1, r); return; }
   const V3sItem &it = v3sPageItem(page, pos - 1);
   bool replace = it.act == ACT_MEMSAVE && page == PG_MEMACT && memories[v3sMemTarget.slot].freq;
   strlcpy(r.name, replace ? "Replace with station" : it.name, sizeof(r.name));
