@@ -6,7 +6,7 @@ This guide describes the stable release **v2.40**. Items marked 🧪 are only in
 
 ![V3S radio screen](_static/v3s-main.png)
 
-*The radio screen (the IP address is replaced by "radio IP").*
+*The radio screen. In the screenshots the IP address is replaced by "radio IP".*
 
 ### 🎛️ Knob and touch
 
@@ -44,6 +44,10 @@ The mode leads: **Band** offers only the bands the current mode can use (VHF onl
 
 On the web page the **Radio speaker** button mutes and unmutes. Muting stops only the speaker: web audio and the decoders keep running.
 
+![Speaker edit: sounding and muted](_static/v3s-speaker.png)
+
+*🧪 Beta: the speaker open (left) and muted by a click (right).*
+
 ### 🔍 Scan
 
 1. Click **Scan**. The current band is swept with the speaker muted.
@@ -75,6 +79,10 @@ V3S needs the [audio wire to IO11](mods.md#v3s-audio-wire-to-io11) (see there fo
 
 🧪 In the beta the FT8 screen shows the state and the correction in seconds: **Scan** (searching: empty slots shift the grid by a quarter slot until stations decode), **Sync** (locked to the signals) or **NTP**. Without NTP it needs stations on the band, and it can take several slots.
 
+![FT8 screen with the decode list](_static/v3s-ft8.png)
+
+*🧪 Beta FT8 screen, searching the slot grid (**Scan +0.0**). Call signs and grid locators are masked.*
+
 ### 🔄 Online update
 
 Needs Wi-Fi with Internet access. It installs the latest **stable** release only.
@@ -83,6 +91,14 @@ Needs Wi-Fi with Internet access. It installs the latest **stable** release only
 * Web: **Menu → System → Firmware → Online → Check → Install**.
 
 Keep the power on until the radio has restarted and for 30 s more. Details, file upload and problems: [Updating over Wi-Fi](flash.md#updating-over-wi-fi-v3s).
+
+### 🌐 Web page
+
+Open the radio's IP address (shown on the radio screen) in a browser on the same network.
+
+![Web page: tuning, volume and memories](_static/web-main.png)
+
+*Top of the web page on a computer; the IP address is replaced by "radio IP".*
 
 ### ⬇️ First install
 
