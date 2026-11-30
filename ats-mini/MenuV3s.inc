@@ -917,6 +917,21 @@ void v3sTileOpen(uint16_t cmd) { currentCmd = cmd; v3sTile = true; }
 // Keeps the value, like a push
 void v3sTileConfirm()       { v3sEditClick(currentCmd); }
 
+// Mode and Band drop a list under their label
+bool v3sDropOpen() { return(v3sTileEditing() && (currentCmd == CMD_MODE || currentCmd == CMD_BAND)); }
+
+int v3sDropSize()
+{
+  return(currentCmd == CMD_MODE ? ITEM_COUNT(modeListOrder) : bandChoiceOf(getTotalBands()));
+}
+
+int v3sDropSel() { return(currentCmd == CMD_MODE ? modeListPos() : bandChoiceOf(bandIdx)); }
+
+const char *v3sDropName(int i)
+{
+  return(currentCmd == CMD_MODE ? modeMenuDesc[modeListOrder[i]] : bands[bandOfChoice(i)].bandName);
+}
+
 //
 // List model
 //

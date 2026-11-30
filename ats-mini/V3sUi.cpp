@@ -445,6 +445,36 @@ void v3sInfoPanel()
   navButton(42, V3E_MENU, VI_MENU14, 14, "Menu");
 }
 
+// Left edge of the Mode and Band labels and their bottom, where the list drops from
+static int dropModeX, dropBandX, dropY;
+
+void v3sDropList()
+{
+  const int rows = 5, rowH = 15, w = 62;
+  int n = v3sDropSize(), sel = v3sDropSel();
+  int shown = min(n, rows);
+  int x = (currentCmd == CMD_MODE ? dropModeX : dropBandX) - 2;
+  int y = dropY;
+
+  spr.fillRoundRect(x, y, w, shown * rowH + 4, 5, V3C_PANEL);
+  spr.drawRoundRect(x, y, w, shown * rowH + 4, 5, V3C_AMBER);
+  for(int row = 0 ; row < shown ; row++)
+  {
+    // A long list scrolls round the choice in the middle, a short one stands still
+    int i = n > rows ? (sel + row - rows / 2 + n) % n : row;
+    int ry = y + 2 + row * rowH;
+    bool on = i == sel;
+    if(on)
+    {
+      spr.fillRoundRect(x + 2, ry, w - 4, rowH, 3, V3C_AMBER);
+      spr.fillTriangle(x + 5, ry + 4, x + 5, ry + 10, x + 8, ry + 7, V3C_BG);
+    }
+    bool far = n > rows && abs(row - rows / 2) > 1;
+    v3sText(x + w / 2 + 3, ry + 12, v3sDropName(i), VF_11X,
+            on ? V3C_BG : far ? V3C_MUTED : V3C_TEXT, V3_CENTER, w - 12);
+  }
+}
+
 void v3sModeBand(int modeX, int dy)
 {
   const char *mode = ft8GetDisplayModeDesc();
@@ -461,7 +491,10 @@ void v3sModeBand(int modeX, int dy)
   if(bandEdit) spr.fillRoundRect(bandX, 22 + dy, bw, 16, 4, V3C_AMBER);
   else spr.drawRoundRect(bandX, 22 + dy, bw, 16, 4, V3C_LIME);
   v3sText(bandX + bw / 2, 34 + dy, bandName, VF_11X, bandEdit ? V3C_BG : V3C_LIME, V3_CENTER);
-  // Countdown to the auto confirm
+  dropModeX = modeX;
+  dropBandX = bandX;
+  dropY = 43 + dy;
+  // Countdown until the list closes
   if(modeEdit) spr.fillRect(modeX, 39 + dy, 34 * v3sIdleLeft / 10, 2, V3C_AMBER);
   if(bandEdit) spr.fillRect(bandX, 39 + dy, bw * v3sIdleLeft / 10, 2, V3C_AMBER);
   v3sFocusRing(V3E_MODE, modeX - 2, 20 + dy, 38, 20);

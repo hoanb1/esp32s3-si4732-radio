@@ -358,7 +358,10 @@ void drawV3sOverlay()
   else if(cmd == CMD_CONTENT)
     hint = ft8GetDigitalMode() == FT8_DIG_SSTV ? "Turn: image - Push: done" :
            ft8IsTextDig(ft8GetDigitalMode()) ? "Turn: scroll - Push: done" : "Turn: view - Push: done";
+  else if(v3sDropOpen()) hint = "Turn: choose - Push: OK - Hold: cancel";
   else if(v3sTileEditing()) hint = "Turn: change - Push: OK - Hold: back";
+
+  if(v3sDropOpen()) v3sDropList();
 
   if(hint)
   {

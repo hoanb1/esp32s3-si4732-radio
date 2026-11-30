@@ -96,6 +96,7 @@ void v3sBattery(int x, int y, int w, int h, int percent);
 void v3sStatusBar();                                  // Top bar of the main screen
 void v3sInfoPanel();                                  // BW, AGC, Scan and Menu
 void v3sModeBand(int modeX, int dy = 0);              // Mode and Band elements, from modeX
+void v3sDropList();                                   // The open Mode or Band list, over the screen
 void v3sDecoderButtons();                             // Memory, Scan and Menu of the decoder modes
 void v3sFrequency(uint8_t hl, bool compact = false, int dy = 0);  // compact: in the decoder row
 void v3sDial(uint32_t freq);                          // Tuning scale

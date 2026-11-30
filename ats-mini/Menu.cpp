@@ -1083,15 +1083,22 @@ void doMode(int16_t enc)
 }
 
 #if defined(BOARD_V3S)
-// Mode on the screen itself: the receiver modes, then the decoder modes
+// Mode on the screen itself: the receiver modes, then the decoder modes.
+// Entries of modeMenuDesc: FM AM LSB USB CW FT8 FT4 SSTV, CW text, RTTY
+static const uint8_t modeListOrder[] = { 9, 2, 0, 1, 6, 3, 4, 5, 7, 8 };
+static_assert(ITEM_COUNT(modeListOrder) == ITEM_COUNT(modeMenuDesc), "every mode in place");
+
+// Position of the current mode in that list
+static int modeListPos()
+{
+  int i = 0, current = getModeMenuIdx();
+  while(i < LAST_ITEM(modeListOrder) && modeListOrder[i] != current) i++;
+  return(i);
+}
+
 static void doModeInPlace(int16_t enc)
 {
-  // Entries of modeMenuDesc: FM AM LSB USB CW FT8 FT4 SSTV, CW text, RTTY
-  static const uint8_t order[] = { 9, 2, 0, 1, 6, 3, 4, 5, 7, 8 };
-  static_assert(ITEM_COUNT(order) == ITEM_COUNT(modeMenuDesc), "every mode in place");
-  int i = 0, current = getModeMenuIdx();
-  while(i < LAST_ITEM(order) && order[i] != current) i++;
-  setModeIdx(order[wrap_range(i, enc, 0, LAST_ITEM(order))]);
+  setModeIdx(modeListOrder[wrap_range(modeListPos(), enc, 0, LAST_ITEM(modeListOrder))]);
 }
 #endif
 

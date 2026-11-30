@@ -47,7 +47,8 @@ SET_LOOP_TASK_STACK_SIZE(6144);
 #define BACKGROUND_REFRESH_TIME 5000    // Background screen refresh time. Covers the situation where there are no other events causing a refresh
 #if defined(BOARD_V3S)
 #define V3S_VOLUME_TIMEOUT   2000  // Idle time before Volume or Tune gives the knob back to the tabs (ms)
-#define V3S_TABS_TIMEOUT     3000  // Idle time before the tab focus returns to the last tab (ms)
+#define V3S_LIST_TIMEOUT     5000  // Idle time before the Mode or Band list closes, unchanged (ms)
+#define V3S_TABS_TIMEOUT     3000 // Idle time before the tab focus returns to the last tab (ms)
 #endif
 
 // =================================
@@ -1258,15 +1259,17 @@ void loop()
   }
 
   // Volume, Tune and the values edited in place close by themselves, keeping the
-  // value and counting down on their element; the focus stays there
+  // value and counting down on their element; the focus stays there. The Mode and
+  // Band lists wait longer and cancel instead
   if(currentCmd == CMD_VOLUME || currentCmd == CMD_FREQ || v3sTileEditing())
   {
     long idle = max((long)(currentTime - elapsedCommand), 0L);
-    if(idle >= V3S_VOLUME_TIMEOUT && !pb1st.isPressed)
+    long timeout = v3sDropOpen() ? V3S_LIST_TIMEOUT : V3S_VOLUME_TIMEOUT;
+    if(idle >= timeout && !pb1st.isPressed)
     {
       if(v3sTileEditing())
       {
-        v3sTileConfirm();
+        if(v3sDropOpen()) v3sBack(); else v3sTileConfirm();
         if(!sleepOn()) v3sTabsFocus();
       }
       else
@@ -1279,7 +1282,7 @@ void loop()
     }
     else
     {
-      uint8_t left = idle < V3S_VOLUME_TIMEOUT ? 10 - idle * 10 / V3S_VOLUME_TIMEOUT : 0;
+      uint8_t left = idle < timeout ? 10 - idle * 10 / timeout : 0;
       needRedraw |= left != v3sIdleLeft;
       v3sIdleLeft = left;
     }

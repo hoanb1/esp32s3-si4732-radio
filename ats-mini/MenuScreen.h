@@ -85,6 +85,10 @@ void v3sFooter(const char *turn, const char *push, const char *hold);   // nullp
 bool v3sTileEditing();              // A value on the main screen is being edited in place
 void v3sTileOpen(uint16_t cmd);
 void v3sTileConfirm();
+bool v3sDropOpen();                  // The Mode or Band list is open under its label
+int  v3sDropSize();
+int  v3sDropSel();
+const char *v3sDropName(int i);
 void v3sSeekDone();                 // Leaves the seek mode of the dial scale
 void v3sContentTurn(int dir);        // The knob in the decoder's content area
 void v3sContentDone();
