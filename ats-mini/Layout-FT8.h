@@ -84,6 +84,7 @@ int ft8NearestBand(uint32_t khz);
 
 // Apply SI4732 volume + speaker amplifier state for the current mode/mute/sleep state
 void ft8ApplyAudio();
+void ft8ApplyVolume();
 bool audioDigitalWanted();          // saved setting
 bool audioDigitalOn();              // wanted and the Si5351 reference clock is active
 void audioDigitalSet(bool on);

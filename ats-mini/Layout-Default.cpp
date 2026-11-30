@@ -78,7 +78,8 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
     v3sText(317, 34, "Stereo", VF_11X, V3C_GOOD, V3_RIGHT);
   }
 
-  v3sFrequency(currentCmd == CMD_FREQ && !v3sTuneSeek ? getFreqInputPos() + (pushAndRotate || v3sDigitSel ? 0x80 : 0) : 100);
+  v3sFrequency(currentCmd == CMD_FREQ ? getFreqInputPos() + (pushAndRotate || v3sDigitSel ? 0x80 : 0) : 100);
+  if(ft8GetDigitalMode() == FT8_DIG_OFF) v3sSeekButtons();
   drawSignalRow();
 
   // Left column: radio settings (menus have screens of their own)

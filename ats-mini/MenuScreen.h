@@ -77,8 +77,7 @@ void v3sScanMove(int enc);
 int  v3sScanSel();
 void v3sScanDone();                      // a sweep ended
 void v3sStopDecoder();                   // ends FT8, SSTV, CW and RTTY
-void v3sSeek(int dir);                   // Tune page: next station down or up
-void v3sTuneSelect(int enc);             // Tune page selector: digits and Seek
+void v3sSeek(int dir);                   // Next station down or up
 
 // Screens (MenuScreen.cpp)
 void v3sHeader(uint8_t icon, const char *title, const char *right = "", uint16_t color = V3C_MUTED);

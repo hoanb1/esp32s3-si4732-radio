@@ -1350,10 +1350,22 @@ static void runControlAction(const ControlRequest &cr)
       if (!screenDark()) ledcWrite(PIN_LCD_BL, currentBrt);
       prefsRequestSave(SAVE_SETTINGS);
     } else if (action == "power") {
-      // One Power switch; Sleep is not offered, the web could not wake the radio again
+      // One Power setting: val = on (or 1), off (or 0), or the idle seconds before it turns off.
+      // Sleep has no "off now" here, the web could not wake the radio again
       String sw = getParamStr("sw"), val = getParamStr("val");
-      int i = sw == "screen" ? POWER_SCREEN : sw == "wifi" ? POWER_WIFI : sw == "speaker" ? POWER_SPEAKER : -1;
-      if (i >= 0 && (val == "0" || val == "1")) powerSet(i, val == "1");
+      int i = sw == "screen" ? POWER_SCREEN : sw == "wifi" ? POWER_WIFI : sw == "speaker" ? POWER_SPEAKER :
+              sw == "sleep" ? POWER_SLEEP : -1;
+      if (i >= 0) {
+        int choice = val == "on" || val == "1" ? POWER_ON : val == "off" || val == "0" ? POWER_OFF_NOW : -1;
+        for (int c = POWER_AFTER; choice < 0 && c < powerChoices(i); c++)
+          if (val.toInt() == (long)powerDelay(i, c)) choice = c;
+        if (choice >= 0 && !(i == POWER_SLEEP && choice == POWER_OFF_NOW)) powerSet(i, choice);
+      }
+    } else if (action == "sleeptimer") {
+      // Minutes until the radio fades out and sleeps; 0 cancels
+      String val = getParamStr("val");
+      int v = val.toInt();
+      if (val.length() && v >= 0 && v <= SLEEP_TIMER_MAX) sleepTimerSet(v);
     } else if (action == "lcdreset") {
       if (!screenDark()) displayOn();
     } else if (action == "utc_off") {
@@ -1679,6 +1691,13 @@ static void sendFlashGz(AsyncWebServerRequest *request, const char *type, const 
   request->send(response);
 }
 
+// A Power setting for the web: 0 = on, -1 = off now, else the idle seconds
+static int powerWebValue(uint8_t item)
+{
+  uint8_t c = powerCfg[item];
+  return c == POWER_ON ? 0 : c == POWER_OFF_NOW ? -1 : (int)powerDelay(item, c);
+}
+
 //
 // Radio status JSON for /api/status and the /ws push (callers own the buffer: two tasks build it)
 //
@@ -1740,7 +1759,7 @@ static int buildStatusJson(char *json, size_t cap)
     "\"synced\":%s,\"sync_src\":\"%s\",\"slot\":%u,\"decoding\":%s,"
     "\"last_duration_ms\":%lu,\"volume\":%u,\"mute\":%s,\"web_audio\":%s,"
     "\"adc_auto\":%s,\"rx_ppm\":%.1f,\"audio_level\":%u,\"heap_free\":%u,\"heap_largest\":%u,\"heap_min\":%u,\"msg_count\":%lu,"
-    "\"adc_slot\":%lu,\"adc_slot_raw\":%lu,\"adc_slot_tail\":%u,\"dig_want\":%s,\"dig_run\":%s,\"dig_frames\":%lu,\"dig_peak\":%d,\"adc_samples\":%lu,\"adc_bad\":%lu,\"adc_spikes\":%lu,\"adc_raw\":[%d,%d,%d],\"tx\":%s,\"adc_pin\":%d,\"dig_ok\":%s,\"wa_pause\":%s,\"sleep\":%s,\"seek_sched\":%s,\"ctl_done\":%lu,\"mhz\":%s,\"unit_map\":\"%s\",\"mem_rev\":%lu%s}",
+    "\"adc_slot\":%lu,\"adc_slot_raw\":%lu,\"adc_slot_tail\":%u,\"dig_want\":%s,\"dig_run\":%s,\"dig_frames\":%lu,\"dig_peak\":%d,\"adc_samples\":%lu,\"adc_bad\":%lu,\"adc_spikes\":%lu,\"adc_raw\":[%d,%d,%d],\"tx\":%s,\"adc_pin\":%d,\"dig_ok\":%s,\"wa_pause\":%s,\"sleep\":%s,\"seek_sched\":%s,\"ctl_done\":%lu,\"mhz\":%s,\"unit_map\":\"%s\",\"mem_rev\":%lu,\"power_cfg\":[%d,%d,%d,%d],\"sleep_timer\":%u,\"sleep_left\":%lu%s}",
     freqStr, (unsigned int)currentFrequency, unit, getCurrentBand()->bandName, bandIdx,
     (unsigned int)getCurrentBand()->minimumFreq, (unsigned int)getCurrentBand()->maximumFreq,
     ft8GetDisplayModeDesc(), (unsigned int)currentMode, (unsigned int)ft8GetDigitalMode(), (int)currentBFO, cal, (int)usbOffsetHz, (int)lsbOffsetHz,
@@ -1771,7 +1790,9 @@ static int buildStatusJson(char *json, size_t cap)
     FT8_WEB_AUDIO_BORROWS ? "true" : "false", sleepOn() ? "true" : "false",
     seekMode(false) == SEEK_SCHEDULE ? "true" : "false", (unsigned long)controlDone,
     freqUnitMhz() ? "true" : "false", unitMap,
-    (unsigned long)memListRevision(), scanRev
+    (unsigned long)memListRevision(),
+    powerWebValue(POWER_SCREEN), powerWebValue(POWER_WIFI), powerWebValue(POWER_SPEAKER), powerWebValue(POWER_SLEEP),
+    (unsigned int)sleepTimerMinutes(), (unsigned long)sleepTimerLeftSeconds(), scanRev
   );
   if (len < 0) len = 0;
   if (len >= (int)cap) len = cap - 1;
@@ -1815,6 +1836,16 @@ static bool logLineHasNetwork(const char *line)
     if (isdigit((unsigned char)*p) && sscanf(p, "%3u.%3u.%3u.%3u", &a, &b, &c, &d) == 4) return true;
   }
   return false;
+}
+
+int netWebClients()
+{
+  int count = 0;
+  portENTER_CRITICAL(&wsMux);
+  for (int i = 0; i < WS_MAX_PAGES; i++)
+    if (wsPages[i].id) count++;
+  portEXIT_CRITICAL(&wsMux);
+  return count;
 }
 
 static void wsOnEvent(AsyncWebSocket *server, AsyncWebSocketClient *client, AwsEventType type,
@@ -1953,7 +1984,7 @@ static void wsTick()
   // Status JSON and new waterfall rows, every 500 ms
   if (now - lastStatusMs >= 500) {
     lastStatusMs = now;
-    static char json[1472];
+    static char json[1568];
     int len = buildStatusJson(json, sizeof(json));
     // The status frame doubles as the page's heartbeat: a page that misses it falls back to HTTP polling,
     // which costs far more heap than the frame. So it gets a much lower reserve than the waterfall, and a
@@ -2067,6 +2098,7 @@ static void webInit()
 
   // Low on heap: refuse at once (the page retries) rather than crash half-way through a response
   server.addMiddleware([] (AsyncWebServerRequest *request, ArMiddlewareNext next) {
+    powerNetActivity();   // holds the Wi-Fi off timer back
     if (heap_caps_get_largest_free_block(MALLOC_CAP_8BIT) < HTTP_MIN_BLOCK) {
       sendBusy(request);
       return;
@@ -2119,8 +2151,8 @@ static void webInit()
   server.on("/api/status", HTTP_GET, [] (AsyncWebServerRequest *request) {
     // Tells the page to leave out what only works on the local network
     static const char tail[] = ",\"remote\":true}";
-    static char json[1472 + sizeof(tail)];
-    int len = buildStatusJson(json, 1472);
+    static char json[1568 + sizeof(tail)];
+    int len = buildStatusJson(json, 1568);
     if (webIsRemote(request) && len > 0 && json[len - 1] == '}') {
       len = jsonHideNetwork(json, len);
       memcpy(json + len - 1, tail, sizeof(tail));

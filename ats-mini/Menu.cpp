@@ -592,11 +592,6 @@ void doSelectDigit(int16_t enc)
   freqInputPos = clamp_range(freqInputPos, -enc, getMinFreqInputPos(), getMaxFreqInputPos());
 }
 
-bool freqInputAtTop()
-{
-  return freqInputPos >= getMaxFreqInputPos();
-}
-
 void doVolume(int16_t enc)
 {
   // In FT8/FT4 the knob sets the decoder level on GPIO34 (the same value the web slider shows);
@@ -734,18 +729,18 @@ static void clickWiFiMode(uint8_t mode, bool shortPress)
   netInit(mode);
 }
 
-// Classic Power list: the switches, then Sleep. A push flips the highlighted one
+// Classic Power list: a push moves the highlighted item to its next choice, Sleep sleeps at once
 static uint8_t powerRow;
 
 static void doPower(int16_t enc)
 {
-  powerRow = wrap_range(powerRow, enc, 0, POWER_SWITCHES);
+  powerRow = wrap_range(powerRow, enc, 0, POWER_ITEMS - 1);
 }
 
 static void clickPower()
 {
   currentCmd = CMD_NONE;
-  if(powerRow < POWER_SWITCHES) powerSet(powerRow, !powerGet(powerRow));
+  if(powerRow < POWER_SWITCHES) powerSet(powerRow, (powerCfg[powerRow] + 1) % powerChoices(powerRow));
   else powerSleepNow();
 }
 
@@ -1262,6 +1257,16 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
   }
   // The preview is only applied when pushed
   if(cmd == CMD_PSKR) { v3sPskrPreview = !v3sPskrPreview; return(true); }
+  if(cmd == CMD_POWER)
+  {
+    v3sPowerPreview = wrap_range(v3sPowerPreview, scrollDirection * enc, 0, powerChoices(v3sPowerItem) - 1);
+    return(true);
+  }
+  if(cmd == CMD_SLEEPTIMER)
+  {
+    v3sTimerPreview = wrap_range(v3sTimerPreview, scrollDirection * enc, 0, SLEEP_TIMER_CHOICES - 1);
+    return(true);
+  }
 #endif
 
   switch(cmd)
@@ -1330,6 +1335,13 @@ static void clickTabs(uint8_t tab)
     case V3_TABS + 1: v3sTileOpen(CMD_BANDWIDTH); break;
     case V3_TABS + 2: v3sTileOpen(CMD_AGC); break;
     case V3_TAB_SPEAKER: currentCmd = CMD_VOLUME; break;
+    case V3_TAB_SEEK_DOWN:
+    case V3_TAB_SEEK_UP:
+      // One seek; the focus stays on the button. A push or a turn stops it
+      currentCmd = CMD_TABS;
+      v3sTabHint = false;
+      v3sSeek(tab == V3_TAB_SEEK_UP ? 1 : -1);
+      break;
     case V3_TAB_TUNE:
       // Leaves FT8/FT4/SSTV; the knob then tunes, digit by digit. The CW/RTTY
       // decoders stay on and go on decoding while the radio is tuned
@@ -1689,9 +1701,10 @@ static void drawPower(int x, int y, int sx)
 
   for(int i=-1 ; i<2 ; i++)
   {
-    int row = (powerRow + POWER_SWITCHES + 1 + i) % (POWER_SWITCHES + 1);
-    char s[16] = "Sleep";
-    if(row < POWER_SWITCHES) snprintf(s, sizeof(s), "%s: %s", powerName[row], powerGet(row) ? "On" : "Off");
+    int row = (powerRow + POWER_ITEMS + i) % POWER_ITEMS;
+    char s[24], v[12];
+    powerValue(row, powerCfg[row], v, sizeof(v));
+    snprintf(s, sizeof(s), "%s: %s", powerName[row], v);
     if(i==0) {
       drawZoomedMenu(s);
       spr.setTextColor(TH.menu_hl_text, TH.menu_hl_bg);

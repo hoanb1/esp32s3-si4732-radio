@@ -707,8 +707,12 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     <div class="fr"><span class="lb">Theme</span><button onclick="sendCtrl('theme',{val:-1})" title="Next LCD color theme">Next: <span id="themeNameTxt">--</span></button>
       <button class="classic" onclick="sendCtrl('view_toggle')" title="Cycle the LCD layout">Cycle layout</button></div>
     <div class="fr"><span class="lb">Brightness</span><input type="range" id="brtSlider" min="15" max="255" step="5" oninput="T('brtValTxt',this.value)" onchange="sendCtrl('brt',{val:this.value})"><b class="v mono" id="brtValTxt">--</b></div>
-    <div class="fr"><span class="lb"><svg class="ic" aria-hidden="true"><use href="#i-battery"/></svg> Power</span><div class="seg f1">
-      <button id="pw_screen" onclick="togglePower('screen')"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg> Screen <b id="pwt_screen">--</b></button><button id="pw_wifi" onclick="togglePower('wifi')"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg> Wi-Fi <b id="pwt_wifi">--</b></button><button id="pw_speaker" onclick="togglePower('speaker')"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg> Speaker <b id="pwt_speaker">--</b></button></div></div>
+    <div class="sub"><svg class="ic" aria-hidden="true"><use href="#i-battery"/></svg> Power</div>
+    <div class="fr"><span class="lb" id="pw_screen_l"><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg> Screen</span><select id="pw_screen" class="f1" aria-label="Screen" onchange="setPower('screen',this.value)"><option value="on">On</option><option value="off">Off</option><option value="10">Off 10s</option><option value="30">Off 30s</option><option value="60">Off 1m</option><option value="300">Off 5m</option></select></div>
+    <div class="fr"><span class="lb" id="pw_wifi_l"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg> Wi-Fi</span><select id="pw_wifi" class="f1" aria-label="Wi-Fi" onchange="setPower('wifi',this.value)"><option value="on">On</option><option value="off">Off</option><option value="60">Off 1m</option><option value="300">Off 5m</option><option value="900">Off 15m</option><option value="1800">Off 30m</option><option value="3600">Off 1h</option></select></div>
+    <div class="fr"><span class="lb" id="pw_speaker_l"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg> Speaker</span><select id="pw_speaker" class="f1" aria-label="Speaker" onchange="setPower('speaker',this.value)"><option value="on">On</option><option value="off">Off</option><option value="900">Off 15m</option><option value="1800">Off 30m</option><option value="3600">Off 1h</option><option value="7200">Off 2h</option></select></div>
+    <div class="fr"><span class="lb" id="pw_sleep_l"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> Sleep</span><select id="pw_sleep" class="f1" aria-label="Sleep" onchange="setPower('sleep',this.value)"><option value="on">On</option><option value="300">Off 5m</option><option value="900">Off 15m</option><option value="1800">Off 30m</option><option value="3600">Off 1h</option><option value="7200">Off 2h</option></select></div>
+    <div class="fr"><span class="lb" id="pw_timer_l"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> Sleep Timer <b class="v mono" id="timerLeft"></b></span><select id="pw_timer" class="f1" aria-label="Sleep Timer" title="The radio fades out and sleeps; only its knob wakes it" onchange="sendCtrl('sleeptimer',{val:this.value})"><option value="0">Off</option><option value="15">15 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option><option value="90">90 min</option><option value="120">120 min</option></select></div>
     <div id="encBox">
     <div class="sub">Encoder remote</div>
     <div class="seg" title="The radio's encoder knob">
@@ -1004,11 +1008,9 @@ function ctlApplied(seq) {
 function ctlSettle(done) {
   for (let i = ctlWait.length - 1; i >= 0; i--) if (done >= ctlWait[i].seq) ctlWait.splice(i, 1)[0].res(true);
 }
-const powerState = {};
-function togglePower(sw) {
-  if (powerState[sw] === undefined) return;
-  if (sw === 'wifi' && powerState[sw] && !confirm('Turn Wi-Fi off? This page stops working. Turn Wi-Fi back on with the radio knob (Menu > System > Power).')) return;
-  sendCtrl('power', { sw, val: powerState[sw] ? 0 : 1 });
+function setPower(sw, val) {
+  if (sw === 'wifi' && val === 'off' && !confirm('Turn Wi-Fi off? This page stops working. Turn Wi-Fi back on with the radio knob (Menu > System > Power).')) { kick(0); return $('pw_wifi').blur(); }
+  sendCtrl('power', { sw, val });
 }
 // Resolves once the radio has accepted the request; .applied resolves true when it has been carried out
 async function sendCtrl(action, params = {}) {
@@ -1484,13 +1486,16 @@ function applyStatus(d) {
   T('avcValTxt', d.avc); V('avcSlider', d.avc);
   T('sqlValTxt', d.squelch); V('sqlSlider', d.squelch);
   if (d.softmute !== undefined) { T('smValTxt', d.softmute); V('smSlider', d.softmute); }
-  for (const sw of ['screen', 'wifi', 'speaker']) {
-    const on = d[sw + '_on'];
-    if (on === undefined) continue;
-    powerState[sw] = on;
-    C('pw_' + sw, on ? 'on' : 'struck');
-    stateIcon('pw_' + sw, sw === 'screen' ? 'monitor' : sw, !on);
-    T('pwt_' + sw, on ? 'On' : 'Off');
+  // Power: the saved choice (0 on, -1 off, else seconds); the icon is struck while it is off
+  ['screen', 'wifi', 'speaker', 'sleep'].forEach((sw, i) => {
+    const c = d.power_cfg?.[i];
+    if (c === undefined) return;
+    if ($('pw_' + sw) !== document.activeElement) V('pw_' + sw, c === 0 ? 'on' : c < 0 ? 'off' : c);
+    if (sw !== 'sleep') stateIcon('pw_' + sw + '_l', sw === 'screen' ? 'monitor' : sw, d[sw + '_on'] === false);
+  });
+  if (d.sleep_timer !== undefined) {
+    if ($('pw_timer') !== document.activeElement) V('pw_timer', d.sleep_timer);
+    T('timerLeft', d.sleep_timer ? Math.max(1, Math.ceil(d.sleep_left / 60)) + 'm' : '');
   }
   if (d.brt !== undefined) { T('brtValTxt', d.brt); V('brtSlider', d.brt); }
   if (d.theme_name) { T('themeNameTxt', d.theme_name); T('sumTheme', d.theme_name); applyTheme(d.theme_name); }
