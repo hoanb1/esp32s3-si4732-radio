@@ -11,7 +11,7 @@
 //  - Wi-Fi off stops the network; web activity holds its timer off
 //  - Speaker off powers down the amplifier
 //  - Sleep turns everything off until the knob is pushed. "Off now" is done at once
-//    and not saved; the timed one waits while FT8, FT4 or SSTV receive
+//    and not saved; the timed one waits while FT8, FT4, SSTV or WEFAX receive
 // A knob push turns back on whatever a timer turned off.
 //
 // The bedtime Sleep Timer is separate: a fixed countdown, not saved, that fades the

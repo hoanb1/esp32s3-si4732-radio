@@ -15,6 +15,7 @@
 
 #include <stddef.h>
 #include <stdint.h>
+#include "FmDemod.h"
 
 namespace sstv {
 
@@ -61,10 +62,8 @@ public:
   const uint16_t *pixels() const { return img; }
 
 private:
-  static const int TAPS = 21;
   static const int RING = 4096;       // Frequency history for the header search (0.68 s)
 
-  int16_t demod(int16_t x);
   void searchHeader();
   void searchSyncs(int16_t f);
   void matchSyncs(int range);
@@ -76,11 +75,7 @@ private:
   void renderLine(int line, double base, double period);
   float windowFreq(const int16_t *buf, size_t len, double from, double to) const;
 
-  // Demodulator
-  float taps[TAPS], histI[TAPS], histQ[TAPS], oscCos[60], oscSin[60];
-  float dc = 0, prevI = 0, prevQ = 0;
-  int histPos = 0, oscPos = 0;
-  bool dcValid = false;
+  FmDemod fm;                         // Demodulator
 
   // Header search
   int16_t ring[RING];

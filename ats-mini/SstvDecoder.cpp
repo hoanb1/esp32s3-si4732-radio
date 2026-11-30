@@ -49,32 +49,14 @@ void Decoder::begin(int16_t *freqBuf, size_t freqCap, uint16_t *image)
   cap = freqCap;
   img = image;
 
-  // Low pass at 1 kHz (Hamming windowed sinc): passes the signal, removes the mixer image
-  float sum = 0;
-  for (int i = 0; i < TAPS; i++) {
-    float n = i - (TAPS - 1) / 2;
-    float wc = 2.0f * PI_F * 1000.0f / SAMPLE_RATE;
-    float s = n == 0 ? wc / PI_F : sinf(wc * n) / (PI_F * n);
-    taps[i] = s * (0.54f - 0.46f * cosf(2.0f * PI_F * i / (TAPS - 1)));
-    sum += taps[i];
-  }
-  for (int i = 0; i < TAPS; i++) taps[i] /= sum;
-  for (int i = 0; i < 60; i++) {
-    float a = 2.0f * PI_F * CENTER_HZ * i / SAMPLE_RATE;
-    oscCos[i] = cosf(a);
-    oscSin[i] = sinf(a);
-  }
+  fm.begin(CENTER_HZ);
   reset();
 }
 
 void Decoder::reset()
 {
-  memset(histI, 0, sizeof(histI));
-  memset(histQ, 0, sizeof(histQ));
+  fm.reset();
   memset(ring, 0, sizeof(ring));
-  dc = prevI = prevQ = 0;
-  histPos = oscPos = 0;
-  dcValid = false;
   count = 0;
   candMode = MODE_NONE;
   memset(trains, 0, sizeof(trains));
@@ -88,41 +70,11 @@ void Decoder::reset()
   rev++;
 }
 
-// One audio sample in, instantaneous frequency (Hz) out
-int16_t Decoder::demod(int16_t x)
-{
-  if (!dcValid) { dc = x; dcValid = true; }
-  dc += (x - dc) * (1.0f / 128.0f);
-  float s = x - dc;
-
-  histI[histPos] = s * oscCos[oscPos];
-  histQ[histPos] = -s * oscSin[oscPos];
-  if (++oscPos >= 60) oscPos = 0;
-  if (++histPos >= TAPS) histPos = 0;
-
-  float i = 0, q = 0;
-  int k = histPos;
-  for (int t = 0; t < TAPS; t++) {
-    i += taps[t] * histI[k];
-    q += taps[t] * histQ[k];
-    if (++k >= TAPS) k = 0;
-  }
-
-  float re = i * prevI + q * prevQ;
-  float im = q * prevI - i * prevQ;
-  prevI = i;
-  prevQ = q;
-  float f = CENTER_HZ + atan2f(im, re) * (SAMPLE_RATE / (2.0f * PI_F));
-  if (f < 800.0f) f = 800.0f;
-  if (f > 2700.0f) f = 2700.0f;
-  return (int16_t)lroundf(f);
-}
-
 void Decoder::process(const int16_t *samples, size_t n)
 {
   if (!img || !freq) return;
   for (size_t i = 0; i < n; i++) {
-    int16_t f = demod(samples[i]);
+    int16_t f = fm.process(samples[i]);
     ring[count % RING] = f;
     count++;
     if (rx && len < cap) freq[len++] = f;
