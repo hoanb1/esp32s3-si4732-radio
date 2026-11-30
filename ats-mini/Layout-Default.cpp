@@ -115,23 +115,7 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
   v3sStatusBar();
 
   // Mode and band badges, FM stereo
-  const char *mode = ft8GetDisplayModeDesc();
-  // Amber while the knob changes them in place
-  bool modeEdit = v3sTileEditing() && currentCmd == CMD_MODE;
-  bool bandEdit = v3sTileEditing() && currentCmd == CMD_BAND;
-  spr.fillRoundRect(84, 22, 34, 16, 4, modeEdit ? V3C_AMBER : V3C_LIME);
-  v3sText(101, 34, mode, VF_12X, V3C_BG, V3_CENTER);
-  const char *bandName = getCurrentBand()->bandName;
-  int bw = v3sTextWidth(bandName, VF_11X) + 10;
-  if(bw < 40) bw = 40;
-  if(bandEdit) spr.fillRoundRect(122, 22, bw, 16, 4, V3C_AMBER);
-  else spr.drawRoundRect(122, 22, bw, 16, 4, V3C_LIME);
-  v3sText(122 + bw / 2, 34, bandName, VF_11X, bandEdit ? V3C_BG : V3C_LIME, V3_CENTER);
-  // Countdown to the auto confirm
-  if(modeEdit) spr.fillRect(84, 39, 34 * v3sIdleLeft / 10, 2, V3C_AMBER);
-  if(bandEdit) spr.fillRect(122, 39, bw * v3sIdleLeft / 10, 2, V3C_AMBER);
-  v3sFocusRing(V3E_MODE, 82, 20, 38, 20);
-  v3sFocusRing(V3E_BAND, 120, 20, bw + 4, 20);
+  v3sBadges(84);
 
   if(currentMode == FM && rx.getCurrentPilot())
   {
@@ -140,31 +124,19 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
     v3sFocusRing(V3E_STEREO, 246, 20, 74, 20);
   }
 
-  v3sFrequency(currentCmd == CMD_FREQ ? getFreqInputPos() + (pushAndRotate || v3sDigitSel ? 0x80 : 0) : 100);
+  v3sFrequency();
   drawSignalRow();
 
   // Left column: radio settings (menus have screens of their own)
   v3sInfoPanel();
 
-  uint32_t dialFreq = isSSB()? (currentFrequency + currentBFO/1000) : currentFrequency;
-
-  // Scan graph and status messages take the place of the history and the scale
+  // The scan graph takes the place of the history and the scale
   if(currentCmd == CMD_SCAN)
   {
     spr.fillRect(0, 124, 320, 46, V3C_BG);
-    drawScanGraphs(dialFreq);
+    drawScanGraphs(isSSB()? (currentFrequency + currentBFO/1000) : currentFrequency);
   }
-  else if(statusLine1 || statusLine2)
-  {
-    spr.fillRect(0, 124, 320, 46, V3C_BG);
-    drawWiFiStatus(statusLine1, statusLine2, STATUS_OFFSET_X, STATUS_OFFSET_Y);
-  }
-  else
-  {
-    v3sSignalHistory();
-    v3sDial(dialFreq);
-    v3sFocusHint();
-  }
+  else v3sBottom(statusLine1, statusLine2, true);
 }
 
 #else // Classic ESP32 layout

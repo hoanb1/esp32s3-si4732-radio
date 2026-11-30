@@ -22,6 +22,9 @@
 #include "BandScan.h"
 #include "DecodeRx.h"
 #include "PowerSave.h"
+#if defined(BOARD_V3S)
+#include "SstvRx.h"
+#endif
 
 //
 // Bands Menu
@@ -1090,6 +1093,16 @@ void doMode(int16_t enc)
 // have screens of their own, stay in Menu > Mode
 static void doModeInPlace(int16_t enc)
 {
+  // On a decoder screen the badge steps through the decoders; Off is the radio screen
+  uint8_t dig = ft8GetDigitalMode();
+  if(dig != FT8_DIG_OFF)
+  {
+    static const uint8_t digs[] = { FT8_DIG_FT8, FT8_DIG_FT4, FT8_DIG_SSTV, FT8_DIG_CW, FT8_DIG_RTTY, FT8_DIG_OFF };
+    int d = 0;
+    while(d < LAST_ITEM(digs) && digs[d] != dig) d++;
+    changeDigitalMode(digs[wrap_range(d, enc, 0, LAST_ITEM(digs))]);
+    return;
+  }
   static const uint8_t order[] = { FM, AM, LSB, USB, USB };   // The last one is CW
   bool cw = currentMode == USB && bands[bandIdx].bandwidthIdx == 0;
   int i = currentMode == FM ? 0 : currentMode == AM ? 1 : currentMode == LSB ? 2 : cw ? 4 : 3;
@@ -1362,6 +1375,23 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
 
 #if defined(BOARD_V3S)
 // Open the function behind the focused element
+// Tune and seek leave the FT8/FT4/SSTV dial frequencies. The CW/RTTY decoders
+// stay on and go on decoding while the radio is tuned
+static void leaveDialDecoder()
+{
+  if(ft8GetDigitalMode() != FT8_DIG_OFF && !ft8IsTextDig(ft8GetDigitalMode()))
+  {
+    digitalOff();
+    prefsRequestSave(SAVE_ALL);
+  }
+}
+
+static void keepFocus(uint8_t element)
+{
+  v3sTabFocus = element;
+  if(!sleepOn()) currentCmd = CMD_TABS;
+}
+
 static void clickTabs(uint8_t element)
 {
   currentCmd = CMD_NONE;
@@ -1380,27 +1410,21 @@ static void clickTabs(uint8_t element)
     case V3E_VOLUME:  currentCmd = CMD_VOLUME; break;
     case V3E_WIFI:    wifiPageOpen(CMD_NONE); break;
     case V3E_BATTERY: v3sOpenDirect(PG_POWER); break;
-    // The knob then seeks, a station per detent
+    // The knob then seeks, a station per detent. Leaves FT8/FT4/SSTV like Tune
     case V3E_SCALE:
+      leaveDialDecoder();
       v3sIdleLeft = 10;
       currentCmd = CMD_SEEK;
       break;
     case V3E_FREQ:
       // Leaves FT8/FT4/SSTV; the knob then tunes, digit by digit. The CW/RTTY
       // decoders stay on and go on decoding while the radio is tuned
-      if(ft8GetDigitalMode() != FT8_DIG_OFF && !ft8IsTextDig(ft8GetDigitalMode()))
-      {
-        digitalOff();
-        prefsRequestSave(SAVE_ALL);
-      }
+      leaveDialDecoder();
       currentCmd = CMD_FREQ;
       break;
-    // Single values are edited where they are; the decoder screens keep the picker
+    // Single values are edited where they are
     case V3E_MODE:    v3sTileOpen(CMD_MODE); break;
-    case V3E_BAND:
-      if(ft8GetDigitalMode() == FT8_DIG_OFF) v3sTileOpen(CMD_BAND);
-      else currentCmd = CMD_BAND;
-      break;
+    case V3E_BAND:    v3sTileOpen(CMD_BAND); break;
     case V3E_STEREO:  v3sOpenDirect(PG_FM); break;
     case V3E_STEP:    v3sTileOpen(CMD_STEP); break;
     case V3E_BW:      v3sTileOpen(CMD_BANDWIDTH); break;
@@ -1411,16 +1435,40 @@ static void clickTabs(uint8_t element)
     case V3E_SCAN:    v3sScanOpen(); break;
     case V3E_MENU:    currentCmd = CMD_MENU; break;
     case V3E_DECODER: v3sOpenDirect(PG_FT8); break;
+    // The buttons of the decoder screens act at once and keep the focus
+    case V3E_VIEW:
+      if(ft8GetDigitalMode() == FT8_DIG_SSTV) sstvBrowse(1);
+      else
+      {
+        ft8SetViewMode(ft8GetViewMode() + 1);
+        prefsRequestSave(SAVE_SETTINGS);
+      }
+      keepFocus(element);
+      break;
+    case V3E_PSK:     currentCmd = CMD_PSKR; break;
+    case V3E_REVERSE:
+      textRxSetReverse(!textRxReverse());
+      keepFocus(element);
+      break;
+    case V3E_CLEAR:
+      if(ft8IsTextDig(ft8GetDigitalMode()))
+      {
+        textRxClear();
+        keepFocus(element);
+      }
+      else v3sOpenDirect(PG_CLEAR);   // The FT8 log asks first
+      break;
   }
 }
 
 void v3sTabsFocus()
 {
-  // Tune leaves the FT8/SSTV screens and Scan ends any decoder: never start
-  // there, so that two quick pushes cannot stop one
+  // Tune and seek leave the FT8/SSTV screens, Scan ends any decoder and Clear
+  // loses the text: never start there, so that two quick pushes cannot do it
   uint8_t dig = ft8GetDigitalMode();
   bool leaves = dig != FT8_DIG_OFF &&
-                (v3sTabSel == V3E_SCAN || (v3sTabSel == V3E_FREQ && !ft8IsTextDig(dig)));
+                (v3sTabSel == V3E_SCAN || v3sTabSel == V3E_CLEAR ||
+                 ((v3sTabSel == V3E_FREQ || v3sTabSel == V3E_SCALE) && !ft8IsTextDig(dig)));
   v3sTabFocus = leaves ? (uint8_t)V3E_MENU : v3sFocusVisible(v3sTabSel);
   currentCmd = CMD_TABS;
 }

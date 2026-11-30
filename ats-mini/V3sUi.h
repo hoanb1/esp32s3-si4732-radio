@@ -65,6 +65,7 @@ enum V3sElement
   V3E_MEMORY, V3E_SCAN, V3E_MENU,              // Scan and Menu; Memory: decoder tab only
   V3E_DECODER,                                 // Status row of the decoder screens
   V3E_SCALE,                                   // Dial scale: seek
+  V3E_VIEW, V3E_PSK, V3E_REVERSE, V3E_CLEAR,   // Buttons of the decoder screens
   V3E_COUNT
 };
 
@@ -94,10 +95,16 @@ V3sWifiState v3sWifiIcon(V3sIconId icon, int x, int y, int size);
 void v3sBattery(int x, int y, int w, int h, int percent);
 void v3sStatusBar();                                  // Top bar of the main screen
 void v3sInfoPanel();                                  // Step, BW, AGC, Scan and Menu
-void v3sFrequency(uint8_t hl);                        // Dial frequency
+// Button: icon over the label when tall, beside it when low. Focused by the knob
+void v3sButton(int x, int y, int w, int h, uint8_t element, V3sIconId icon, const char *label, uint16_t ink);
+// Mode and band badges from x, edited in place. Returns the right edge
+int v3sBadges(int x);
+// Dial frequency: large, or compact in the badge row between left and right
+void v3sFrequency(bool compact = false, int left = 82, int right = 272);
+// Signal history on top (radio screen), dial scale or status lines at the bottom
+void v3sBottom(const char *statusLine1, const char *statusLine2, bool history);
 void v3sDial(uint32_t freq);                          // Tuning scale
 void v3sSignalHistory();                              // Signal strength over time
-void v3sTabBar();                                     // Bottom tabs of the decoder screens
 void v3sFocusHint();                                  // What the knob does, while it moves
 void v3sMessage(const char *msg);       // Busy message box
 void v3sSignalSample(uint8_t level);                  // One point of the signal history

@@ -177,6 +177,10 @@ static bool elementShown(uint8_t e)
     case V3E_IP:     return !switchThemeEditor() && *getWiFiIPAddress();
     case V3E_TIMER:  return !switchThemeEditor() && sleepTimerLeft();
     case V3E_STEREO: return currentMode == FM && rx.getCurrentPilot();
+    case V3E_VIEW:    return !ft8IsTextDig(ft8GetDigitalMode());
+    case V3E_PSK:     return ft8GetDigitalMode() == FT8_DIG_FT8 || ft8GetDigitalMode() == FT8_DIG_FT4;
+    case V3E_REVERSE: return ft8GetDigitalMode() == FT8_DIG_RTTY;
+    case V3E_CLEAR:   return ft8GetDigitalMode() != FT8_DIG_SSTV;
     default:         return true;
   }
 }
@@ -190,8 +194,9 @@ static const uint8_t radioRing[] =
 };
 static const uint8_t decoderRing[] =
 {
-  V3E_BACK, V3E_DECODER, V3E_FREQ, V3E_BAND, V3E_CLOCK, V3E_WIFI, V3E_BATTERY,
-  V3E_VOLUME, V3E_MEMORY, V3E_SCAN, V3E_MENU,
+  V3E_BACK, V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY,
+  V3E_MODE, V3E_BAND, V3E_FREQ, V3E_SCAN, V3E_MENU,
+  V3E_DECODER, V3E_VIEW, V3E_PSK, V3E_REVERSE, V3E_CLEAR, V3E_SCALE,
 };
 
 static const uint8_t *focusRing(int &count)
@@ -224,9 +229,8 @@ uint8_t v3sFocusVisible(uint8_t e)
   int count;
   const uint8_t *ring = focusRing(count);
   int i = ringIndex(ring, count, e);
-  // Memory is the station line on the radio screen and a tab on the decoder screens
-  if(i < 0 && (e == V3E_MEMORY || e == V3E_STATION))
-    i = ringIndex(ring, count, e == V3E_MEMORY ? V3E_STATION : V3E_MEMORY);
+  // A saved focus on the former Memory tab: the station line leads to Memory
+  if(i < 0 && e == V3E_MEMORY) i = ringIndex(ring, count, V3E_STATION);
   // A saved focus on one of the former Seek buttons
   if(i < 0 && (e == V3E_SEEK_DOWN || e == V3E_SEEK_UP)) i = ringIndex(ring, count, V3E_SCALE);
   if(i < 0) return V3E_MENU;
@@ -347,22 +351,60 @@ static void infoRow(int row, V3sIconId icon, const char *label, const char *valu
   if(edit) spr.fillRect(4, y + 12, 74 * v3sIdleLeft / 10, 1, V3C_TEXT);
 }
 
-// A button of the radio screen: icon over its label, focused by the knob
-static void navButton(int x, uint8_t element, V3sIconId icon, int size, const char *label)
+void v3sButton(int x, int y, int w, int h, uint8_t element, V3sIconId icon, const char *label, uint16_t ink)
 {
   bool focus = focused(element);
+  int r = h > 30 ? 7 : 5;
   if(focus)
   {
-    spr.fillRoundRect(x, 74, 38, 48, 7, V3C_TEXT);
-    spr.fillRoundRect(x + 2, 76, 34, 44, 5, V3C_LIME);
+    spr.fillRoundRect(x, y, w, h, r, V3C_TEXT);
+    spr.fillRoundRect(x + 2, y + 2, w - 4, h - 4, r - 2, V3C_LIME);
   }
   else
   {
-    spr.fillRoundRect(x, 74, 38, 48, 7, V3C_PANEL);
-    spr.drawRoundRect(x, 74, 38, 48, 7, V3C_LINE);
+    spr.fillRoundRect(x, y, w, h, r, V3C_PANEL);
+    spr.drawRoundRect(x, y, w, h, r, V3C_LINE);
   }
-  v3sIcon(icon, x + 19 - size / 2, 90 - size / 2, focus ? V3C_BG : V3C_LIME);
-  v3sText(x + 19, 114, label, VF_11X, focus ? V3C_BG : V3C_TEXT, V3_CENTER);
+  uint16_t color = focus ? V3C_BG : ink;
+  uint16_t text = focus ? V3C_BG : V3C_TEXT;
+  // The menu icon is the small one
+  int size = icon == VI_MENU14 ? 14 : 16;
+  if(h > 30)
+  {
+    v3sIcon(icon, x + w / 2 - size / 2, y + 16 - size / 2, color);
+    v3sText(x + w / 2, y + h - 8, label, VF_11X, text, V3_CENTER);
+  }
+  else
+  {
+    int tw = v3sTextWidth(label, VF_10X);
+    if(tw > w - size - 6) tw = w - size - 6;
+    int ix = x + (w - size - 2 - tw) / 2;
+    v3sIcon(icon, ix, y + (h - size) / 2, color);
+    v3sText(ix + size + 2, y + h / 2 + 4, label, VF_10X, text, V3_LEFT, tw);
+  }
+}
+
+int v3sBadges(int x)
+{
+  const char *mode = ft8GetDisplayModeDesc();
+  // Amber while the knob changes them in place
+  bool modeEdit = v3sTileEditing() && currentCmd == CMD_MODE;
+  bool bandEdit = v3sTileEditing() && currentCmd == CMD_BAND;
+  spr.fillRoundRect(x, 22, 34, 16, 4, modeEdit ? V3C_AMBER : V3C_LIME);
+  v3sText(x + 17, 34, mode, VF_12X, V3C_BG, V3_CENTER);
+  const char *bandName = getCurrentBand()->bandName;
+  int bx = x + 38;
+  int bw = v3sTextWidth(bandName, VF_11X) + 10;
+  if(bw < 40) bw = 40;
+  if(bandEdit) spr.fillRoundRect(bx, 22, bw, 16, 4, V3C_AMBER);
+  else spr.drawRoundRect(bx, 22, bw, 16, 4, V3C_LIME);
+  v3sText(bx + bw / 2, 34, bandName, VF_11X, bandEdit ? V3C_BG : V3C_LIME, V3_CENTER);
+  // Countdown to the auto confirm
+  if(modeEdit) spr.fillRect(x, 39, 34 * v3sIdleLeft / 10, 2, V3C_AMBER);
+  if(bandEdit) spr.fillRect(bx, 39, bw * v3sIdleLeft / 10, 2, V3C_AMBER);
+  v3sFocusRing(V3E_MODE, x - 2, 20, 38, 20);
+  v3sFocusRing(V3E_BAND, bx - 2, 20, bw + 4, 20);
+  return bx + bw;
 }
 
 void v3sInfoPanel()
@@ -379,8 +421,8 @@ void v3sInfoPanel()
   infoRow(2, VI_AGC11, "AGC", buf);
 
   // Scan and Menu, under the tiles
-  navButton(2, V3E_SCAN, VI_SCAN, 16, "Scan");
-  navButton(42, V3E_MENU, VI_MENU14, 14, "Menu");
+  v3sButton(2, 74, 38, 48, V3E_SCAN, VI_SCAN, "Scan", V3C_LIME);
+  v3sButton(42, 74, 38, 48, V3E_MENU, VI_MENU14, "Menu", V3C_LIME);
 }
 
 // Signal history, across the screen under the S-meter row
@@ -397,10 +439,12 @@ void v3sSignalHistory()
   spr.drawFastHLine(40, 144, SIG_POINTS * 2, V3C_LINE);
 }
 
-// hl: digit selected by the encoder (see getFreqInputPos), top bit: digit selector on, 100: none
-void v3sFrequency(uint8_t hl)
+void v3sFrequency(bool compact, int left, int right)
 {
-  const int right = 272, left = 82, sp = 11;  // sp: pitch of the small digits
+  // Digit selected by the encoder (see getFreqInputPos), top bit: digit selector on, 100: none
+  uint8_t hl = currentCmd == CMD_FREQ ? getFreqInputPos() + (pushAndRotate || v3sDigitSel ? 0x80 : 0) : 100;
+  const int sp = compact ? 8 : 11;  // Pitch of the small digits
+  const V3sFontId tailFont = compact ? VF_12X : VF_17X;
   char text[16], widest[16], tail[8] = "";
   bool fm = currentMode == FM, mhz = freqUnitMhz();
   bool selectOn = hl & 0x80;
@@ -424,7 +468,7 @@ void v3sFrequency(uint8_t hl)
   freqUnitFormat(widest, sizeof(widest), getCurrentBand()->maximumFreq * (fm ? 10000UL : 1000UL), fm, mhz);
   static const FreqDigits *const sizes[] = { &freqDigits37, &freqDigits31, &freqDigits25, &freqDigits21, &freqDigits19 };
   const FreqDigits *set = sizes[0];
-  for(int i = 0 ; i < ITEM_COUNT(sizes) ; i++)
+  for(int i = 0 ; i < ITEM_COUNT(sizes) && !compact ; i++)
   {
     set = sizes[i];
     int width = tailW;
@@ -432,8 +476,10 @@ void v3sFrequency(uint8_t hl)
       width += *c == '.' ? (set->w + 2) * 7 / 20 : *c == ' ' ? set->h / 7 : set->w + 2;
     if(width <= right - left) break;
   }
-  int w = set->w, h = set->h, pitch = w + 2, dotW = pitch * 7 / 20, gapW = h / 7;
-  int y = 67 - h / 2;
+  // The compact digits come from the largest text font that has all of them
+  int w = compact ? 12 : set->w, h = compact ? 16 : set->h;
+  int pitch = compact ? 13 : w + 2, dotW = compact ? 5 : pitch * 7 / 20, gapW = compact ? 4 : h / 7;
+  int y = compact ? 22 : 67 - h / 2;
 
   // Left edge and width of every digit cell, from the right
   int px[16], pw[16], count = 0;
@@ -442,7 +488,7 @@ void v3sFrequency(uint8_t hl)
     px[count] = right - (3 - i) * sp;
     pw[count] = sp - 1;
     char c[2] = { tail[i], 0 };
-    v3sText(px[count] + sp / 2, y + h, c, VF_17X, ink, V3_CENTER);
+    v3sText(px[count] + sp / 2, y + h, c, tailFont, ink, V3_CENTER);
   }
   if(small && !mhz)
     spr.fillRoundRect(right - 3 * sp - 5, y + h - 4, 4, 4, 1, ink);
@@ -465,16 +511,23 @@ void v3sFrequency(uint8_t hl)
       while(next >= 0 && !isdigit((unsigned char)text[next])) next--;
       px[count] = edge - w;
       pw[count] = w;
-      if(next >= 0) drawFreqDigit(px[count], y, *set, text[next--], ink);
+      if(next >= 0)
+      {
+        char c[2] = { text[next], 0 };
+        if(compact) v3sText(px[count] + w / 2, y + h, c, VF_22X, ink, V3_CENTER);
+        else drawFreqDigit(px[count], y, *set, text[next], ink);
+        next--;
+      }
       count++;
       edge -= pitch;
     }
   }
 
-  v3sText(278, 91, mhz ? "MHz" : "kHz", VF_15X, ink);
-  v3sFocusRing(V3E_FREQ, left - 2, y - 4, right - left + 4, h + 8);
+  if(compact) v3sText(right + 3, y + h, mhz ? "MHz" : "kHz", VF_10X, ink);
+  else v3sText(278, 91, mhz ? "MHz" : "kHz", VF_15X, ink);
+  v3sFocusRing(V3E_FREQ, left - 2, compact ? 20 : y - 4, right - left + (compact ? 25 : 4), compact ? 22 : h + 8);
   if(currentCmd == CMD_FREQ) // Countdown to the auto exit
-    spr.fillRect(left, 42, (right - left) * v3sIdleLeft / 10, 2, V3C_AMBER);
+    spr.fillRect(left, compact ? 20 : 42, (right - left) * v3sIdleLeft / 10, compact ? 1 : 2, V3C_AMBER);
 
   // Underline of the selected digit; odd positions (steps of 5) cover two digits
   if(hl < (fm ? 9 : 15))
@@ -488,7 +541,7 @@ void v3sFrequency(uint8_t hl)
     int x0 = digitX(high);
     int x1 = digitX(low) + (low < count ? pw[low] : w);
     if(x0 < left) x0 = left;
-    spr.fillRect(x0, y + h + 2, x1 - x0, 3, selectOn ? V3C_RED : V3C_LIME);
+    spr.fillRect(x0, y + h + 2, x1 - x0, compact ? 2 : 3, selectOn ? V3C_RED : V3C_LIME);
   }
 }
 
@@ -533,22 +586,6 @@ void v3sDial(uint32_t freq)
   }
 }
 
-// Tab shown as active: the one that leads to the current command
-static uint8_t activeTab()
-{
-  if(v3sTileEditing()) return V3E_COUNT;
-  switch(currentCmd)
-  {
-    case CMD_VOLUME: return V3E_VOLUME;
-    case CMD_MEMORY: return V3E_MEMORY;
-    case CMD_SCAN:   return V3E_SCAN;
-    case CMD_FREQ:
-    case CMD_NONE:
-    case CMD_SEEK:   return V3E_COUNT;
-    default:         return V3E_MENU;
-  }
-}
-
 // Where a push on the element leads, for the hint
 static const char *elementTarget(uint8_t e)
 {
@@ -558,16 +595,16 @@ static const char *elementTarget(uint8_t e)
     "seek", "tune", "seek", "mode", "band", "FM settings",
     "step", "bandwidth", "AGC", "memory", "AGC",
     "memory", "scan", "menu", "decoder", "seek",
+    "view", "PSK Reporter", "reverse", "clear",
   };
   return e < V3E_COUNT ? names[e] : "";
 }
 
 // While the knob moves: the Back pill, or what a push opens, over the strip above
-// the dial (radio screen) or the tabs (decoder screens)
+// the dial
 void v3sFocusHint()
 {
   if(currentCmd != CMD_TABS) return;
-  bool digital = ft8GetDigitalMode() != FT8_DIG_OFF;
   bool back = v3sTabFocus == V3E_BACK;
   if(!back && !v3sTabHint) return;
 
@@ -575,87 +612,34 @@ void v3sFocusHint()
   spr.fillRect(0, 124, 320, 23, V3C_PANEL);
   if(back)
   {
-    // The Back row of the focus ring, drawn like a focused tab
+    // The Back row of the focus ring
     spr.fillRoundRect(1, 126, 62, 20, 10, V3C_TEXT);
     spr.fillRoundRect(3, 128, 58, 16, 8, V3C_LIME);
     v3sText(32, 140, "Back", VF_11X, V3C_BG, V3_CENTER);
-    v3sText(200, 140, digital ? "Push: back - Hold: back" : "Push: back", VF_115X, V3C_TEXT, V3_CENTER);
+    v3sText(200, 140, "Push: back", VF_115X, V3C_TEXT, V3_CENTER);
   }
   else
   {
     char hint[48];
-    snprintf(hint, sizeof(hint), "%s - Push: %s", digital ? "Hold: back" : "Turn: move",
-             elementTarget(v3sTabFocus));
+    snprintf(hint, sizeof(hint), "Turn: move - Push: %s", elementTarget(v3sTabFocus));
     v3sText(160, 140, hint, VF_115X, V3C_TEXT, V3_CENTER);
   }
 }
 
-void v3sTabBar()
+void v3sBottom(const char *statusLine1, const char *statusLine2, bool history)
 {
-  // Decoder screens only (the radio screen has no tab bar). They have no speaker,
-  // so Volume is a tab there
-  static const struct { uint8_t element; V3sIconId icon; const char *label; } tabs[] =
+  // Status messages take the place of the history and the scale
+  if(statusLine1 || statusLine2)
   {
-    { V3E_VOLUME, VI_VOL14,  "Volume" },
-    { V3E_MEMORY, VI_MEM14,  "Memory" },
-    { V3E_SCAN,   VI_SCAN,   "Scan" },
-    { V3E_MENU,   VI_MENU14, "Menu" },
-  };
-  int count = ITEM_COUNT(tabs), tw = 320 / count;
-
-  spr.fillRect(0, 147, 320, 23, V3C_BG);
-  spr.drawFastHLine(0, 147, 320, V3C_LINE);
-
-  bool knob = currentCmd == CMD_TABS;
-  uint8_t active = knob ? v3sTabFocus : activeTab();
-
-  v3sFocusHint();
-
-  for(int i = 0 ; i < count ; i++)
-  {
-    const auto &tab = tabs[i];
-    int x = i * tw;
-    bool on = tab.element == active;
-    if(on && knob)
-    {
-      // The encoder focus: a lime pill with a white ring
-      spr.fillRoundRect(x + 1, 149, tw - 2, 20, 10, V3C_TEXT);
-      spr.fillRoundRect(x + 3, 151, tw - 6, 16, 8, V3C_LIME);
-    }
-    // On the filled pill the content is dark
-    bool pill = on && knob;
-    uint16_t color = pill ? V3C_BG : knob ? V3C_TEXT : on ? V3C_LIME : V3C_MUTED;
-    // The tab's own background, for the gap behind a strike
-    uint16_t behind = pill ? V3C_LIME : V3C_PANEL;
-
-    // The Volume tab carries the state: mute, or the level while the knob sets it
-    bool vol = tab.element == V3E_VOLUME;
-    bool muted = vol && (muteOn(MUTE_MAIN) || ft8IsSpeakerMuted() || !powerSpeakerOn);
-    bool setting = vol && currentCmd == CMD_VOLUME;
-    if(on && !knob && !setting) spr.fillRect(x + tw / 2 - 20, 168, 40, 2, V3C_LIME);
-    int level = ft8GetAdcVolume();
-    char text[12];
-    if(muted) strcpy(text, "Mute");
-    else if(vol) snprintf(text, sizeof(text), "Dec %d", level);
-    else strlcpy(text, tab.label, sizeof(text));
-
-    // Icon and label centred in the tab. The scan icon is the larger one
-    int iw = tab.icon == VI_SCAN ? 16 : 14;
-    int ix = x + (tw - iw - 3 - v3sTextWidth(text, VF_11X)) / 2;
-    v3sIcon(tab.icon, ix, iw == 16 ? 150 : 152, color);
-    if(vol && (muted || ampOff())) strike(ix, 152, 14, pill ? color : muted ? V3C_RED : V3C_AMBER, behind);
-    v3sText(ix + iw + 3, 163, text, VF_11X, color);
-
-    if(setting)
-    {
-      // Countdown to the auto exit
-      int bx = x + (tw - 56) / 2;
-      spr.fillRect(bx, 148, 56 * v3sIdleLeft / 10, 2, V3C_AMBER);
-      int w = constrain(level - 36, 0, 63 - 36) * 56 / (63 - 36);
-      spr.fillRect(bx, 166, 56, 4, V3C_BAR_BG);
-      spr.fillRect(bx, 166, w, 4, muted ? V3C_MUTED : V3C_LIME);
-    }
+    int top = history ? 124 : 147;
+    spr.fillRect(0, top, 320, 170 - top, V3C_BG);
+    if(history) drawWiFiStatus(statusLine1, statusLine2, STATUS_OFFSET_X, STATUS_OFFSET_Y);
+    else v3sText(160, 163, statusLine1 ? statusLine1 : statusLine2, VF_11X, V3C_TEXT, V3_CENTER, 316);
+    return;
   }
+  if(history) v3sSignalHistory();
+  v3sDial(isSSB() ? currentFrequency + currentBFO / 1000 : currentFrequency);
+  v3sFocusHint();
 }
 
 #endif // BOARD_V3S

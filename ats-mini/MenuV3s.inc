@@ -730,7 +730,9 @@ static void v3sActivate()
       break;
     case ACT_CLEAR:
       ft8ClearTraffic();
-      v3sShowPage(PG_FT8);
+      // Asked by the Clear button of the decoder screen: back to it
+      if(v3sDirectPage == PG_CLEAR) currentCmd = CMD_NONE;
+      else v3sShowPage(PG_FT8);
       v3sNote("Log cleared", true);
       break;
     case ACT_TEXTREV: textRxSetReverse(!textRxReverse()); break;

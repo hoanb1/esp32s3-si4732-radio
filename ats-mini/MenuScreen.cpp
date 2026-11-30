@@ -396,11 +396,9 @@ void drawV3sOverlay()
 
   if(hint)
   {
-    // The whole strip above the dial; on the decoder screens a thin bar unless
-    // Volume, which covers everything down to the tabs
-    int h = cmd == CMD_VOLUME || ft8GetDigitalMode() == FT8_DIG_OFF ? 23 : 15;
-    spr.fillRect(0, 124, 320, h, V3C_PANEL);
-    v3sText(160, 124 + (h + 7) / 2, hint, VF_10X, V3C_LIME, V3_CENTER, 316);
+    // The whole strip above the dial
+    spr.fillRect(0, 124, 320, 23, V3C_PANEL);
+    v3sText(160, 139, hint, VF_10X, V3C_LIME, V3_CENTER, 316);
   }
   drawToast();
 }
