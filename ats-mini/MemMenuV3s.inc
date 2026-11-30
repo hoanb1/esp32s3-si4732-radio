@@ -5,7 +5,7 @@
 
 static const char *const v3sMemCatName[PRESET_CATEGORIES] =
 {
-  "Memories", "FT8 - FT4", "Ham calling", "Time standard", "Broadcast VN",
+  "Memories", "FT8 - FT4", "Ham CW", "Ham Digital", "Ham SSTV/SSB", "Time standard", "Broadcast VN",
   "VOV MW/SW", "International SW", "VOLMET", "NCDXF beacon", "Coast/Maritime",
 };
 
@@ -46,6 +46,90 @@ static int v3sMemGroupCount(uint8_t cat)
 }
 
 static int v3sMemSize() { return(v3sMemCount() + 3); }
+
+static bool v3sGroupShown(uint8_t cat) { return(cat == PRESET_MEMORY || !(v3sMemHidden & (1 << cat))); }
+
+// How far an entry is from the station on air; mode and decoder break a tie
+static uint32_t v3sMemDistance(uint32_t hz, uint32_t freqHz, uint8_t mode, uint8_t dig)
+{
+  uint32_t diff = hz > freqHz ? hz - freqHz : freqHz - hz;
+  return(diff * 4 + (mode != currentMode) * 2 + (dig != ft8GetDigitalMode()));
+}
+
+// Put the cursor of the group on the entry nearest the current frequency
+static void v3sMemNearest()
+{
+  uint32_t hz = freqToHz(currentFrequency, currentMode) + currentBFO;
+  uint32_t best = UINT32_MAX;
+
+  if(v3sMemCat == PRESET_MEMORY)
+  {
+    for(int i = 0 ; i < getTotalMemories() ; i++)
+    {
+      const Memory &m = memories[i];
+      if(!m.freq) continue;
+      uint32_t d = v3sMemDistance(hz, m.freq, m.mode, ft8GetDigitalMode());
+      if(d < best) { best = d; memoryIdx = i; }
+    }
+    return;
+  }
+
+  v3sMemPos = 0;
+  v3sMemId = 0;
+  int count = presetListCount(v3sMemCat);
+  for(int i = 0 ; i < count ; i++)
+  {
+    Preset p;
+    builtinPreset(presetListAt(v3sMemCat, i), &p);
+    if(p.flags & PRESET_DELETED) continue;
+    uint32_t d = v3sMemDistance(hz, p.freqHz, p.mode, p.dig);
+    if(d < best) { best = d; v3sMemPos = i; v3sMemId = p.id; }
+  }
+}
+
+// The Groups page lists the shown groups, then the edit switch
+static int v3sGroupRows()
+{
+  int n = 1;
+  for(int i = 0 ; i < PRESET_CATEGORIES ; i++) n += v3sGroupShown(i);
+  return(n);
+}
+
+// Item of one of those rows, and the row of a group
+static int v3sGroupAt(int row)
+{
+  for(int i = 0 ; i < PRESET_CATEGORIES ; i++)
+    if(v3sGroupShown(i) && !row--) return(i);
+  return(PRESET_CATEGORIES);
+}
+
+static int v3sGroupRow(uint8_t cat)
+{
+  int row = 0;
+  for(int i = 0 ; i < cat ; i++) row += v3sGroupShown(i);
+  return(row);
+}
+
+// Settings: show or hide a group; the memories cannot be hidden
+static void v3sGroupToggle(uint8_t cat)
+{
+  if(cat == PRESET_MEMORY) { v3sNote("always shown", false); return; }
+  v3sMemHidden ^= 1 << cat;
+  if(v3sMemCat == cat && !v3sGroupShown(cat))
+  {
+    v3sMemCat = PRESET_MEMORY;
+    v3sMemCursor = MEM_ENTRY;
+  }
+  prefsRequestSave(SAVE_ALL);
+}
+
+static void v3sGroupShowValue(uint8_t cat, V3sRow &r)
+{
+  bool shown = v3sGroupShown(cat);
+  strlcpy(r.value, cat == PRESET_MEMORY ? "always shown" : shown ? "Shown" : "Hidden", sizeof(r.value));
+  if(cat == PRESET_MEMORY || !shown) r.flags |= V3ROW_OFF;
+  else r.flags |= V3ROW_GOOD;
+}
 
 static int v3sMemSel()
 {
@@ -208,8 +292,7 @@ static void v3sMemAction(const V3sItem &it)
     case ACT_MEMCAT:
       v3sMemCat = it.arg;
       v3sMemCursor = MEM_ENTRY;
-      v3sMemPos = 0;
-      v3sMemId = 0;
+      v3sMemNearest();
       openMemory();
       break;
     case ACT_MEMEDIT:
@@ -233,7 +316,7 @@ static void v3sMemClick()
   {
     v3sEditCancel();
     v3sOpenPage(PG_MEMCAT);
-    v3sIdx[PG_MEMCAT] = v3sMemCat;
+    v3sIdx[PG_MEMCAT] = v3sGroupRow(v3sMemCat);
     return;
   }
 

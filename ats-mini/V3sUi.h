@@ -57,6 +57,7 @@ enum V3sTab { V3_TAB_TUNE, V3_TAB_VOLUME, V3_TAB_MEMORY, V3_TAB_MENU, V3_TABS };
 
 extern uint8_t v3sTabFocus;   // Tab under the encoder while currentCmd is CMD_TABS
 extern uint8_t v3sTabSel;     // Last used tab, focused first by a push on the idle screen. Saved
+extern uint16_t v3sMemHidden; // Memory groups left out of the list, one bit per preset category. Saved
 extern uint8_t v3sIdleLeft;   // Tenths left before Volume or Tune gives the knob back
 extern bool v3sTabHint;       // The tab hint is shown over the dial, the frequency dimmed
 extern bool v3sDigitSel;      // Tune: the knob picks the digit instead of tuning

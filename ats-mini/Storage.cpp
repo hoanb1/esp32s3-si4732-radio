@@ -326,6 +326,7 @@ void prefsSave(uint32_t items)
 #if defined(BOARD_V3S)
     prefs.putUChar("ThemeSet",    THEME_SET);      // List the theme index refers to
     prefs.putUChar("TabSel",      v3sTabSel);      // Last used bottom tab
+    prefs.putUShort("MemHide",    v3sMemHidden);   // Hidden memory groups
 #endif
     prefs.putUChar("RDSMode",     rdsModeIdx);     // RDS mode
     prefs.putUChar("SleepMode",   sleepModeIdx);   // Sleep mode
@@ -413,6 +414,7 @@ bool prefsLoad(uint32_t items)
       themeIdx = themeFromOldList(themeIdx);
     v3sTabSel      = prefs.getUChar("TabSel", v3sTabSel);      // Last used bottom tab
     if(v3sTabSel >= V3_TABS) v3sTabSel = V3_TAB_MENU;
+    v3sMemHidden   = prefs.getUShort("MemHide", v3sMemHidden);  // Hidden memory groups
 #endif
     if(themeIdx >= getTotalThemes()) themeIdx = 0;
     rdsModeIdx     = prefs.getUChar("RDSMode", rdsModeIdx);     // RDS mode

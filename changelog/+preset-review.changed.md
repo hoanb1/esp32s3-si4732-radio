@@ -1,0 +1,1 @@
+- Memory list: built-in presets reviewed. Removed CHU (off the air on shortwave), merged the Guangzhou and Beijing VOLMET entries (now USB), corrected the 30 m WSPR dial to 10138.7 kHz and shortened long names.
