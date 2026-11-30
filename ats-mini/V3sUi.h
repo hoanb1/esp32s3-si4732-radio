@@ -62,7 +62,7 @@ enum V3sElement
   V3E_MODE, V3E_BAND, V3E_STEREO,
   V3E_STEP, V3E_BW, V3E_AGC,                   // Consecutive: the info tiles
   V3E_STATION, V3E_SIGNAL,
-  V3E_MEMORY, V3E_SCAN, V3E_MENU,              // Bottom tabs
+  V3E_MEMORY, V3E_SCAN, V3E_MENU,              // Scan and Menu; Memory: decoder tab only
   V3E_DECODER,                                 // Status row of the decoder screens
   V3E_COUNT
 };
@@ -93,10 +93,12 @@ V3sWifiState v3sWifiIcon(V3sIconId icon, int x, int y, int size);
 // Battery outline at (x, y), w x h, with the charge level; percent < 0: charging
 void v3sBattery(int x, int y, int w, int h, int percent);
 void v3sStatusBar();                                  // Top bar of the main screen
-void v3sInfoPanel();                                  // Step, BW, AGC and signal history
+void v3sInfoPanel();                                  // Step, BW, AGC, Scan and Menu
 void v3sFrequency(uint8_t hl);                        // Dial frequency
 void v3sDial(uint32_t freq);                          // Tuning scale
-void v3sTabBar();                       // Bottom tabs and the focus hint
+void v3sSignalHistory();                              // Signal strength over time
+void v3sTabBar();                                     // Bottom tabs of the decoder screens
+void v3sFocusHint();                                  // What the knob does, while it moves
 void v3sMessage(const char *msg);       // Busy message box
 void v3sSignalSample(uint8_t level);                  // One point of the signal history
 
