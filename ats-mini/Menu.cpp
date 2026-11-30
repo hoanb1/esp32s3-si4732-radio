@@ -1214,6 +1214,7 @@ static void clickSettings(int cmd, bool shortPress)
   }
 }
 
+uint32_t consumeEncoderCounts();
 #include "MenuV3s.inc"
 
 bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
@@ -1333,6 +1334,9 @@ static void clickTabs(uint8_t tab)
     case V3_TAB_MEMORY:
       openMemory();
       break;
+    case V3_TAB_SCAN:
+      v3sScanOpen();
+      break;
     case V3_TAB_MENU:
       currentCmd = CMD_MENU;
       break;
@@ -1341,9 +1345,11 @@ static void clickTabs(uint8_t tab)
 
 void v3sTabsFocus()
 {
-  // On the decoder screens "Tune" leaves the decoder: never start there
-  bool leaves = v3sTabSel == V3_TAB_TUNE && ft8GetDigitalMode() != FT8_DIG_OFF &&
-                !ft8IsTextDig(ft8GetDigitalMode());
+  // "Tune" leaves the FT8/SSTV screens and "Scan" ends any decoder: never
+  // start there, so that two quick pushes cannot stop one
+  uint8_t dig = ft8GetDigitalMode();
+  bool leaves = dig != FT8_DIG_OFF &&
+                (v3sTabSel == V3_TAB_SCAN || (v3sTabSel == V3_TAB_TUNE && !ft8IsTextDig(dig)));
   v3sTabFocus = leaves ? V3_TAB_MENU : v3sTabSel;
   currentCmd = CMD_TABS;
 }

@@ -15,7 +15,7 @@ enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, 
        PG_CLEAR, PG_CAL, PG_MEMACT, PG_PREACT, PG_MEMCAT,
        PG_DELOK, PG_REPOK, PG_RSTOK, PG_TEXT, PG_COUNT };
 
-enum { ACT_PAGE, ACT_EDIT, ACT_SEEK, ACT_SCAN, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
+enum { ACT_PAGE, ACT_EDIT, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
        ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT, ACT_SLEEPNOW,
        ACT_TEXTREV, ACT_TEXTCLEAR };
 
@@ -45,8 +45,6 @@ static const V3sItem v3sReceiverItems[] =
   {"AGC/ATT", VI_AGC, ACT_EDIT, CMD_AGC},
   {"Squelch", VI_SQUELCH, ACT_EDIT, CMD_SQUELCH},
   {"Audio DSP", VI_AVC, ACT_PAGE, PG_DSP},
-  {"Seek", VI_SEEK, ACT_SEEK, 0},
-  {"Scan", VI_SCAN, ACT_SCAN, 0},
 };
 static const V3sItem v3sFt8Items[] =
 {
@@ -366,21 +364,31 @@ static void v3sMemPreview();
 static void v3sNote(const char *msg, bool good);
 static void v3sShowPage(uint8_t page);
 
-// Band scan list: 0 Back, 1..n stations, n+1 Rescan, n+2 Exit
+// Band scan list: 0 Back, 1 Seek down, 2 Seek up, 3..n+2 stations,
+// n+3 Rescan, n+4 Exit
 static int v3sScanPos = 0;
 
-int v3sScanSel() { return(min(v3sScanPos, bandScanPeakCount() + 2)); }
+int v3sScanSel() { return(min(v3sScanPos, bandScanPeakCount() + 4)); }
 
 void v3sScanMove(int enc)
 {
   if(bandScanRunning() || !enc) return;
-  int rows = bandScanPeakCount() + 3;
+  int rows = bandScanPeakCount() + 5;
   v3sScanPos = ((v3sScanSel() + enc) % rows + rows) % rows;
 }
 
+// Seek up gets the focus: both Seek rows and the first station show
 void v3sScanDone()
 {
-  v3sScanPos = bandScanPeakCount() ? 1 : 1 + bandScanPeakCount();
+  v3sScanPos = 2;
+}
+
+// Digital decoders hold the receiver: scanning and seeking end them
+void v3sStopDecoder()
+{
+  if(ft8GetDigitalMode() == FT8_DIG_OFF) return;
+  digitalOff();
+  prefsRequestSave(SAVE_ALL);
 }
 
 static void v3sScanStart()
@@ -390,32 +398,71 @@ static void v3sScanStart()
 
 static void v3sScanOpen()
 {
+  v3sStopDecoder();
   currentCmd = CMD_SCAN;
   // Results of this band are shown again, the Rescan row measures anew
   if(bandScanCurrent() && !bandScanInfo().cancelled) v3sScanDone();
   else v3sScanStart();
 }
 
+// Back from the scan page leads to its tab
+static void v3sScanLeave()
+{
+  v3sTabFocus = V3_TAB_SCAN;
+  currentCmd = CMD_TABS;
+}
+
+// Tune to a signal found by the sweep
+static void v3sScanTune(int point)
+{
+  uint32_t hz = bandScanFreq(point);
+  if(!updateFrequency(currentMode == FM ? hz / 10000 : hz / 1000, false)) return;
+  if(isSSB()) updateBFO(hz % 1000, false);
+  clearStationInfo();
+  rssi = snr = 0;
+  identifyFrequency(currentFrequency + currentBFO / 1000);
+  prefsRequestSave(SAVE_CUR_BAND);
+}
+
+// Next station below (dir < 0) or above the tuned frequency
+static void v3sScanSeek(int dir)
+{
+  v3sStopDecoder();
+  if(isSSB() && seekMode() == SEEK_DEFAULT)
+  {
+    // The chip cannot seek in SSB: step through the signals of the last sweep
+    int count = bandScanCurrent() ? bandScanPeakCount() : 0;
+    if(!count) { v3sNote("Rescan first", false); return; }
+    uint32_t dial = bandScanTunedHz(), half = bandScanInfo().step / 2;
+    int pick = dir > 0 ? 0 : count - 1;   // Wraps around the band
+    for(int i = 0 ; i < count ; i++)
+    {
+      int k = dir > 0 ? i : count - 1 - i;
+      uint32_t hz = bandScanFreq(bandScanPeak(k));
+      if(dir > 0 ? hz > dial + half : hz + half < dial) { pick = k; break; }
+    }
+    v3sScanTune(bandScanPeak(pick));
+    return;
+  }
+
+  seekStop = false;
+  doSeek(dir, dir);
+  // Knob turns that stopped the seek do not move the list
+  consumeEncoderCounts();
+  seekStop = false;
+  prefsRequestSave(SAVE_CUR_BAND);
+}
+
 static void v3sScanClick()
 {
   int sel = v3sScanSel(), count = bandScanPeakCount();
 
-  if(sel == 0) v3sShowPage(PG_RECEIVER);
-  else if(sel == count + 2) currentCmd = CMD_NONE;
-  else if(sel == count + 1) v3sScanStart();
+  if(sel == 0) v3sScanLeave();
+  else if(sel <= 2) v3sScanSeek(sel == 1 ? -1 : 1);
+  else if(sel == count + 4) currentCmd = CMD_NONE;
+  else if(sel == count + 3) v3sScanStart();
   else if(!bandScanCurrent()) v3sNote("Band changed: rescan", false);
-  else
-  {
-    uint32_t hz = bandScanFreq(bandScanPeak(sel - 1));
-    if(updateFrequency(currentMode == FM ? hz / 10000 : hz / 1000, false))
-    {
-      if(isSSB()) updateBFO(hz % 1000, false);
-      clearStationInfo();
-      rssi = snr = 0;
-      identifyFrequency(currentFrequency + currentBFO / 1000);
-      prefsRequestSave(SAVE_CUR_BAND);
-    }
-  }
+  else v3sScanTune(bandScanPeak(sel - 3));
 }
 
 void v3sEditSync()
@@ -534,11 +581,7 @@ static const char *v3sItemOff(const V3sItem &it)
   bool digital = isDigitalMode();
   bool edit = it.act == ACT_EDIT;
 
-  if(it.act == ACT_SCAN) return(digital ? "stop decoder first" : nullptr);
-  // Station seek needs AM or FM; in SSB it would only move one step
-  if(it.act == ACT_SEEK && !digital && isSSB() && seekMode() == SEEK_DEFAULT) return("use Scan");
-  if(it.act == ACT_SEEK ||
-     (edit && (it.arg == CMD_STEP || it.arg == CMD_BANDWIDTH || it.arg == CMD_AGC || it.arg == CMD_SQUELCH)))
+  if(edit && (it.arg == CMD_STEP || it.arg == CMD_BANDWIDTH || it.arg == CMD_AGC || it.arg == CMD_SQUELCH))
     return(digital ? "decoder on" : nullptr);
   if(it.act == ACT_PAGE && it.arg == PG_DSP)
     return(digital ? "decoder on" : currentMode == FM ? "AM/SSB only" : nullptr);
@@ -580,8 +623,6 @@ static void v3sActivate()
   {
     case ACT_PAGE:    v3sOpenPage(it.arg); break;
     case ACT_EDIT:    currentCmd = it.arg; break;
-    case ACT_SEEK:    currentCmd = CMD_SEEK; break;
-    case ACT_SCAN:    v3sScanOpen(); break;
     case ACT_CLEAR:
       ft8ClearTraffic();
       v3sShowPage(PG_FT8);
@@ -692,7 +733,7 @@ void v3sBack()
   {
     case CMD_ABOUT:    v3sShowPage(PG_SYSTEM); break;
     case CMD_SEEK:
-    case CMD_SCAN:     v3sShowPage(PG_RECEIVER); break;
+    case CMD_SCAN:     v3sScanLeave(); break;
     case CMD_FREQ:
       if(v3sDigitSel) v3sDigitSel = false;
       else currentCmd = CMD_NONE;
@@ -826,8 +867,6 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
   else if(it.act == ACT_TEXTREV) strlcpy(v, textRxReverse() ? "Reverse" : "Normal", n);
   else if(it.act == ACT_EIBI) strlcpy(v, eibiAvailable() ? "loaded" : "not loaded", n);
   else if(it.act == ACT_ABOUT) snprintf(v, n, "v%d.%02d", VER_APP / 100, VER_APP % 100);
-  else if(it.act == ACT_SCAN) strlcpy(v, "start", n);
-  else if(it.act == ACT_SEEK) strlcpy(v, seekMode() == SEEK_SCHEDULE ? "Schedule" : "Stations", n);
   else if(it.act == ACT_STATION)
   {
     const char *call = ft8TxCallsign();

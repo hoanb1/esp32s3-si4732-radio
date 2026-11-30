@@ -134,7 +134,7 @@ static void drawScan()
   int count = bandScanPeakCount();
   int sel = v3sScanSel();
   bool running = bandScanRunning();
-  bool fm = info.mode == FM;
+  bool fm = info.count ? info.mode == FM : currentMode == FM;
   bool ssb = info.mode == LSB || info.mode == USB;   // peaks are signals, not stations
   const char *unit = fm ? "MHz" : "kHz";
   char text[40] = "", a[10], b[10];
@@ -145,7 +145,16 @@ static void drawScan()
     scanFreqText(b, sizeof(b), bandScanFreq(info.count - 1), fm);
     snprintf(text, sizeof(text), "%s - %s %s", a, b, unit);
   }
-  v3sHeader(VI_SCAN, "Scan", text, V3C_MUTED);
+  // On a Seek row the header follows the dial, also while the seek runs
+  bool seeking = !running && (sel == 1 || sel == 2);
+  if(seeking)
+  {
+    uint32_t hz = fm ? currentFrequency * 10000UL
+                     : currentFrequency * 1000UL + (isSSB() ? currentBFO : 0);
+    scanFreqText(a, sizeof(a), hz, currentMode == FM);
+    snprintf(text, sizeof(text), "%s %s", a, currentMode == FM ? "MHz" : "kHz");
+  }
+  v3sHeader(VI_SCAN, "Scan", text, seeking ? V3C_AMBER : V3C_MUTED);
 
   // Bars 300 px wide, scaled to the values measured
   int lo = 255, hi = 0;
@@ -155,7 +164,7 @@ static void drawScan()
     hi = max(hi, (int)bandScanRssi(i));
   }
   int span = max(hi - lo, 20);
-  int marked = !running && sel >= 1 && sel <= count ? bandScanPeak(sel - 1) : -1;
+  int marked = !running && sel >= 3 && sel <= count + 2 ? bandScanPeak(sel - 3) : -1;
   int markX = -1, markH = 0;
 
   spr.drawFastHLine(10, 79, 300, V3C_LINE);
@@ -194,7 +203,7 @@ static void drawScan()
     return;
   }
 
-  int rows = count + 3;
+  int rows = count + 5;
   int first = constrain(sel - 1, 0, rows - 3);
   for(int i = 0 ; i < 3 ; i++)
   {
@@ -205,16 +214,20 @@ static void drawScan()
     char name[24] = "", value[32] = "";
 
     if(pos == 0) { icon = VI_BACK; strlcpy(name, "Back", sizeof(name)); }
-    else if(pos == count + 1)
+    else if(pos <= 2)
+    {
+      strlcpy(name, "Seek", sizeof(name));
+    }
+    else if(pos == count + 3)
     {
       icon = VI_SCAN;
       strlcpy(name, "Rescan", sizeof(name));
       strlcpy(value, !count ? (ssb ? "no signals" : "no stations") : info.cancelled ? "partial" : "", sizeof(value));
     }
-    else if(pos == count + 2) { icon = VI_TUNE14; strlcpy(name, "Exit", sizeof(name)); strlcpy(value, "to radio", sizeof(value)); }
+    else if(pos == count + 4) { icon = VI_TUNE14; strlcpy(name, "Exit", sizeof(name)); strlcpy(value, "to radio", sizeof(value)); }
     else
     {
-      int p = bandScanPeak(pos - 1);
+      int p = bandScanPeak(pos - 3);
       tuned = bandScanCurrent() && bandScanFreq(p) == dial;
       if(tuned) icon = VI_CHECK;
       scanFreqText(a, sizeof(a), bandScanFreq(p), fm);
@@ -226,12 +239,23 @@ static void drawScan()
 
     uint16_t color = focus ? V3C_BG : V3C_TEXT;
     if(focus) spr.fillSmoothRoundRect(6, y + 1, 308, 20, 8, V3C_LIME, V3C_BG);
-    v3sIcon((V3sIconId)icon, 14, y + 3, focus ? color : tuned ? V3C_GOOD : color);
+    if(pos == 1 || pos == 2)
+    {
+      // "< Seek" and "Seek >", arrows drawn: the fonts have no triangle glyphs
+      int cy = y + 11;
+      if(pos == 1) spr.fillTriangle(15, cy, 25, cy - 6, 25, cy + 6, color);
+      else
+      {
+        int x = 40 + v3sTextWidth(name, VF_13X) + 8;
+        spr.fillTriangle(x + 10, cy, x, cy - 6, x, cy + 6, color);
+      }
+    }
+    else v3sIcon((V3sIconId)icon, 14, y + 3, focus ? color : tuned ? V3C_GOOD : color);
     v3sText(40, y + 15, name, VF_13X, color, V3_LEFT, 130);
     v3sText(306, y + 15, value, VF_115B, focus ? color : V3C_MUTED, V3_RIGHT, 140);
   }
 
-  v3sFooter("move", sel == 0 ? "back" : sel == count + 1 ? "scan" : sel == count + 2 ? "exit" : "tune", "back");
+  v3sFooter("move", sel == 0 ? "back" : sel <= 2 ? "seek" : sel == count + 3 ? "scan" : sel == count + 4 ? "exit" : "tune", "back");
 }
 
 // The step list of AM and SSB is long and its names are short: three columns
