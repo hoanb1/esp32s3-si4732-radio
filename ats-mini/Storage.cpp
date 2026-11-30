@@ -325,7 +325,7 @@ void prefsSave(uint32_t items)
     prefs.putUChar("Theme",       themeIdx);       // Color theme
 #if defined(BOARD_V3S)
     prefs.putUChar("ThemeSet",    THEME_SET);      // List the theme index refers to
-    prefs.putUChar("Tab5",        v3sTabSel);      // Last used bottom tab
+    prefs.putUChar("Focus",       v3sTabSel);      // Last used screen element
     prefs.putUShort("MemHide",    v3sMemHidden);   // Hidden memory groups
 #endif
     prefs.putUChar("RDSMode",     rdsModeIdx);     // RDS mode
@@ -414,11 +414,14 @@ bool prefsLoad(uint32_t items)
 #if defined(BOARD_V3S)
     if(prefs.isKey("Theme") && !prefs.isKey("ThemeSet"))
       themeIdx = themeFromOldList(themeIdx);
-    // "TabSel" is from the four-tab bar, where 3 was Menu
-    uint8_t oldTab = prefs.getUChar("TabSel", v3sTabSel);
-    if(oldTab == V3_TAB_SCAN) oldTab = V3_TAB_MENU;
-    v3sTabSel      = prefs.getUChar("Tab5", oldTab);            // Last used bottom tab
-    if(v3sTabSel >= V3_TABS) v3sTabSel = V3_TAB_MENU;
+    // "Tab5" is from the five-tab bar, "TabSel" from the four-tab one, where 3 was Menu
+    static const uint8_t fromTab[] = { V3E_FREQ, V3E_VOLUME, V3E_MEMORY, V3E_SCAN, V3E_MENU };
+    uint8_t oldTab = prefs.getUChar("TabSel", 0xFF);
+    if(oldTab == 3) oldTab = 4;
+    oldTab = prefs.getUChar("Tab5", oldTab);
+    if(oldTab < ITEM_COUNT(fromTab)) v3sTabSel = fromTab[oldTab];
+    v3sTabSel      = prefs.getUChar("Focus", v3sTabSel);        // Last used screen element
+    if(v3sTabSel == V3E_BACK || v3sTabSel >= V3E_COUNT) v3sTabSel = V3E_MENU;
     v3sMemHidden   = prefs.getUShort("MemHide", v3sMemHidden);  // Hidden memory groups
 #endif
     if(themeIdx >= getTotalThemes()) themeIdx = 0;

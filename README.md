@@ -37,6 +37,10 @@ Check out the [Releases](https://github.com/hoanb1/amberwave/releases) page.
 
 The hardware, software and flashing documentation is available at <https://esp32-si4732.github.io/ats-mini/>
 
+## UI principle (V3S)
+
+Every element that shows information is also the link to the function behind it: on the radio screen the knob moves a focus ring over the elements and a click opens that function, and on the web page the status items are buttons that open the matching control. A new on-screen or web status item needs a target; if there is no sensible one it stays non-focusable and is listed in the [manual](docs/source/manual.md#v3s-menu). Icons first, short visible labels where the meaning or a value matters, no information hidden behind hover. Click selects, turning only moves, hold goes back.
+
 ## FT8 world map
 
 The FT8/FT4 screen has a **Map** view (turn the knob, or Display > FT8 view, or the web LCD view buttons): every

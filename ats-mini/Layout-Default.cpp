@@ -29,7 +29,7 @@ static void drawSignalRow()
     if(!strcmp(name, "FT8")) name = "FT8 dial";
     else if(!strcmp(name, "SSTV")) name = "SSTV dial";
   }
-  if(*name) v3sIcon(VI_TOWER13, 83, 94, V3C_TEXT);
+  v3sIcon(VI_TOWER13, 83, 94, *name ? V3C_TEXT : V3C_OFF);
   int w = *name ? v3sText(99, 105, name, VF_13X, V3C_TEXT, V3_LEFT, 218) : 0;
   const char *rds = rdsLine();
   if(*rds && 317 - (99 + w + 8) > 30)
@@ -54,6 +54,8 @@ static void drawSignalRow()
   w = v3sTextWidth(buf, VF_11X);
   v3sText(317, 119, buf, VF_11X, V3C_TEXT, V3_RIGHT);
   v3sText(317 - w, 119, "SNR ", VF_10B, V3C_MUTED, V3_RIGHT);
+  v3sFocusRing(V3E_STATION, 81, 91, 239, 18);
+  v3sFocusRing(V3E_SIGNAL, 81, 107, 239, 16);
 }
 
 // The V3S default screen (docs/design/v2.35)
@@ -71,11 +73,14 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
   if(bw < 40) bw = 40;
   spr.drawRoundRect(122, 22, bw, 16, 4, V3C_LIME);
   v3sText(122 + bw / 2, 34, bandName, VF_11X, V3C_LIME, V3_CENTER);
+  v3sFocusRing(V3E_MODE, 82, 20, 38, 20);
+  v3sFocusRing(V3E_BAND, 120, 20, bw + 4, 20);
 
   if(currentMode == FM && rx.getCurrentPilot())
   {
     v3sIcon(VI_STEREO16, 250, 22, V3C_GOOD);
     v3sText(317, 34, "Stereo", VF_11X, V3C_GOOD, V3_RIGHT);
+    v3sFocusRing(V3E_STEREO, 246, 20, 74, 20);
   }
 
   v3sFrequency(currentCmd == CMD_FREQ ? getFreqInputPos() + (pushAndRotate || v3sDigitSel ? 0x80 : 0) : 100);

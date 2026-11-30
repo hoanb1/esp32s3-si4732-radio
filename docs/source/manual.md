@@ -39,7 +39,7 @@ Controls are implemented through the encoder knob:
 | Long press (>2 sec)    | Sleep on/off.                                                         |
 | Press and rotate       | Direct frequency input mode, fine tuning in Seek mode.                |
 
-On the V3S the encoder differs from the table: a **click** (any press under 0.8 s) opens, selects or confirms and never leaves; a **hold** (0.8 s) goes back one level. There is no sleep gesture: sleep is set in **Menu → System → Power** or by the **Sleep Timer**, and any push wakes the radio. It only changes what is highlighted, and tunes only while **Tune** is open (digit highlighted) or on the Scan page. The radio screen rests on the bottom tab bar (**Tune**, **Volume**, **Memory**, **Scan**, **Menu**): rotate to pick a tab and click to open it, hold in a tab to come back. In **Tune** a click opens the step selector (turn picks the digit, click confirms it); in **Volume** a click toggles mute; and on the **Scan** page a turn tunes to the station and a click runs the selected row. On the FT8/FT4/SSTV screens the knob changes the view and a click moves it to the tab bar. A click or turn sent from the web page or the serial port works like the knob. **Volume** changes the level and **Memory** opens the memory list (recall, save, rename and delete); Mode, FT8/FT4 and everything else are in **Menu**. The web page has the **Volume**, **Memory** and **Menu** tabs too: Volume and Memory open a panel over the page, and Menu opens a drawer with the groups **Receiver**, **FT8**, **Display**, **Network and Time**, **Stations**, **System** and **About**. See [V3S menu](#v3s-menu).
+On the V3S the encoder differs from the table: a **click** (any press under 0.8 s) opens, selects or confirms and never leaves; a **hold** (0.8 s) goes back one level. There is no sleep gesture: sleep is set in **Menu → System → Power** or by the **Sleep Timer**, and any push wakes the radio. It only changes what is highlighted, and tunes only while **Tune** is open (digit highlighted) or on the Scan page. On the radio screen the knob moves a focus ring over the elements on it (see [V3S menu](#v3s-menu)): rotate to pick one and click to open it, hold to come back. In **Tune** (click the frequency) a click opens the step selector (turn picks the digit, click confirms it); in **Volume** (click the speaker) a click toggles mute; and on the **Scan** page a turn tunes to the station and a click runs the selected row. On the FT8/FT4/SSTV screens the knob changes the view and a click shows the focus ring. A click or turn sent from the web page or the serial port works like the knob. **Volume** changes the level and **Memory** opens the memory list (recall, save, rename and delete); Mode, FT8/FT4 and everything else are in **Menu**. The web page has the **Volume**, **Memory** and **Menu** tabs too: Volume and Memory open a panel over the page, and Menu opens a drawer with the groups **Receiver**, **FT8**, **Display**, **Network and Time**, **Stations**, **System** and **About**. See [V3S menu](#v3s-menu).
 
 ### Direct frequency input mode
 
@@ -121,7 +121,31 @@ The LCD **Menu** starts with **Band** and **Mode**, then five groups (two levels
 
 Holding the encoder goes back one level without saving. Every list starts with a **Back** row, and lists below the tab bar end with **Exit**, which returns to the radio screen. Editors preview while you turn, push confirms and hold cancels. **Sleep Timer** (below **Mode**) and **Power** (in **System**) are described in [Power and Sleep Timer](#power-and-sleep-timer-v3s). A click on the About page does nothing. There is no Zoom Menu on the V3S.
 
-On the radio screen the knob rests on the bottom tabs: turn to pick a tab, click to open it. Open **Tune** to change the frequency (click, or press and rotate, to select the digit; hold goes back to the tabs, and so does 2 s idle, keeping the frequency). To seek, move the focus past the tabs and tiles to the **◀** or **▶** button beside the frequency and click: each click seeks once down or up, and the focus stays on the button (AM and FM use the chip's seek; SSB and CW step through the signals of the last band scan; a click or turn stops a running seek). For a few seconds after the knob is used a hint covers the dial and the frequency dims; after 3 s idle the focus returns to the last used tab, which is remembered. The tab bar has its own **Back** position before **Tune**. In unlocked sleep a turn does not tune. The **Step**, **BW**, **Vol** and **AGC** tiles can be selected with the knob and edited in place; on the **Volume** tab the knob changes the level, a click mutes and after 2 s idle the knob returns to the tabs; in **Memory** a click recalls, and **Back**, **Exit** or a hold leave; to save, rename or delete, click the category row above the list, switch **Edit entries** on, and a click on a row opens its actions (an empty row always does). Deleting asks for confirmation. A group opens on the entry nearest the current frequency. **Menu → System → Memory groups** hides the groups you do not use from the list (the **Memories** group always stays; the web page still shows every group).
+On the radio screen the knob moves a focus ring over the elements: turn to move, click to open the one under the ring. Every element that shows information leads to its function. The order is:
+
+| Element | Opens |
+|---------|-------|
+| **Back** (pill over the dial) | Leaves the focus ring |
+| Clock | **UTC Offset** |
+| IP address | **Network** page |
+| Sleep Timer moon (only while it runs) | **Sleep Timer** |
+| Speaker | **Volume** |
+| Wi-Fi icon and signal / "AP" | **Wi-Fi** mode |
+| Battery | **Power** page |
+| **◀** | Seek down |
+| Frequency | **Tune** |
+| **▶** | Seek up |
+| Mode (e.g. FM) | **Mode** picker |
+| Band (e.g. VHF) | **Band** picker |
+| Stereo (only with a stereo pilot) | **FM** page |
+| Step, BW, AGC tiles | Edited in place |
+| Station name / RDS text | **Memory** (recall or save) |
+| S-meter, RSSI, SNR | **AGC / attenuator** |
+| **Memory**, **Scan**, **Menu** tabs | Their pages |
+
+The signal history graph and the dial scale only show information (their functions are the S-meter row and the frequency); the theme name and save icon of the theme editor are not focusable. On the FT8, FT4, SSTV, CW and RTTY screens the order is: Back, decoder name and its status row (**FT8** page), frequency (**Tune**), band (**Band** picker), clock, Wi-Fi, battery, then the **Volume**, **Memory**, **Scan** and **Menu** tabs.
+
+Open the frequency to tune (click, or press and rotate, to select the digit; hold goes back, and so does 2 s idle, keeping the frequency). Each click on **◀** or **▶** seeks once down or up, and the focus stays on the button (AM and FM use the chip's seek; SSB and CW step through the signals of the last band scan; a click or turn stops a running seek). For a few seconds after the knob is used a hint over the dial says what a click opens; after 3 s idle the focus returns to the last used element, which is remembered. A page opened straight from the radio screen (**Power**, **Network**, **FM**, **FT8**) goes back to it. In unlocked sleep a turn does not tune. In **Volume** the knob changes the level, a click mutes and after 2 s idle the knob returns to the screen; in **Memory** a click recalls, and **Back**, **Exit** or a hold leave; to save, rename or delete, click the category row above the list, switch **Edit entries** on, and a click on a row opens its actions (an empty row always does). Deleting asks for confirmation. A group opens on the entry nearest the current frequency. **Menu → System → Memory groups** hides the groups you do not use from the list (the **Memories** group always stays; the web page still shows every group).
 
 On the web page the drawer groups follow the same order. QSO/Transmit, WSPR, Heard me, the stations map and the waterfall palette stay on the page and have a link row in the drawer. Power and the Sleep Timer are in the **Display** group; Load EiBi is only in the radio menu.
 

@@ -51,24 +51,36 @@ enum V3sIconId
 
 enum V3sAlign { V3_LEFT, V3_CENTER, V3_RIGHT };
 
-// Bottom tabs
-enum V3sTab { V3_TAB_TUNE, V3_TAB_VOLUME, V3_TAB_MEMORY, V3_TAB_SCAN, V3_TAB_MENU, V3_TABS };
-// Knob positions after the tabs: Step, BW, AGC, then the speaker in the status bar
-#define V3_TAB_SPEAKER (V3_TABS + 3)
-#define V3_TAB_BACK (V3_TABS + 4)   // the Back row of the tab chooser, after those four
-// The Seek buttons beside the frequency of the main screen
-#define V3_TAB_SEEK_DOWN (V3_TABS + 5)
-#define V3_TAB_SEEK_UP   (V3_TABS + 6)
+// Everything on the radio and decoder screens that the knob can focus. Each piece
+// of information is also the way to its function. The order of the knob is in
+// V3sUi.cpp. Saved as numbers: append only
+enum V3sElement
+{
+  V3E_BACK,                                    // The Back pill, never saved
+  V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY,
+  V3E_SEEK_DOWN, V3E_FREQ, V3E_SEEK_UP,
+  V3E_MODE, V3E_BAND, V3E_STEREO,
+  V3E_STEP, V3E_BW, V3E_AGC,                   // Consecutive: the info tiles
+  V3E_STATION, V3E_SIGNAL,
+  V3E_MEMORY, V3E_SCAN, V3E_MENU,              // Bottom tabs
+  V3E_DECODER,                                 // Status row of the decoder screens
+  V3E_COUNT
+};
 
-extern uint8_t v3sTabFocus;   // Tab under the encoder while currentCmd is CMD_TABS
-extern uint8_t v3sTabSel;     // Last used tab, focused first by a push on the idle screen. Saved
+extern uint8_t v3sTabFocus;   // Element under the encoder while currentCmd is CMD_TABS
+extern uint8_t v3sTabSel;     // Last used element, focused first by a push on the idle screen. Saved
 extern uint16_t v3sMemHidden; // Memory groups left out of the list, one bit per preset category. Saved
 extern uint8_t v3sIdleLeft;   // Tenths left before Volume or Tune gives the knob back
 extern bool v3sTabHint;       // The tab hint is shown over the dial, the frequency dimmed
 extern bool v3sDigitSel;      // Tune: the knob picks the digit instead of tuning
 
 void v3sSeekButtons();        // Draws them
-void v3sTabsFocus();          // The knob moves to the bottom tabs, on the last used one
+void v3sTabsFocus();          // The knob moves to the screen, on the last used element
+
+uint8_t v3sFocusStep(uint8_t e, int dir);  // The next shown element
+uint8_t v3sFocusVisible(uint8_t e);        // e, or its nearest stand-in on this screen
+// Ring around an element drawn at x, y, if the knob is on it
+void v3sFocusRing(uint8_t e, int x, int y, int w, int h);
 
 int v3sTextWidth(const char *text, V3sFontId font);
 // Text with its baseline at y. maxW > 0 truncates with "..". Returns the drawn width
@@ -84,7 +96,7 @@ void v3sStatusBar();                                  // Top bar of the main scr
 void v3sInfoPanel();                                  // Step, BW, AGC and signal history
 void v3sFrequency(uint8_t hl);                        // Dial frequency
 void v3sDial(uint32_t freq);                          // Tuning scale
-void v3sTabBar();                       // Bottom tabs
+void v3sTabBar();                       // Bottom tabs and the focus hint
 void v3sMessage(const char *msg);       // Busy message box
 void v3sSignalSample(uint8_t level);                  // One point of the signal history
 

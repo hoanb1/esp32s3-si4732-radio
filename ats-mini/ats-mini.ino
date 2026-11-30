@@ -1077,13 +1077,8 @@ void loop()
 #if defined(BOARD_V3S)
         case CMD_TABS:
         {
-          // Move the highlight along the bottom tabs, then, if the screen has them, the info
-          // tiles, the speaker and the Seek buttons. Position 0 is Back, which has no place
-          // in the focus numbers, so the Seek buttons are their own positions
-          int count = (ft8GetDigitalMode() == FT8_DIG_OFF ? V3_TABS + 6 : V3_TABS) + 1;
-          int pos = v3sTabFocus == V3_TAB_BACK ? 0 : v3sTabFocus > V3_TAB_BACK ? v3sTabFocus : v3sTabFocus + 1;
-          pos = (pos + count + (encCount > 0 ? 1 : -1)) % count;
-          v3sTabFocus = !pos ? V3_TAB_BACK : pos > V3_TAB_BACK ? pos : pos - 1;
+          // Move the focus ring over the elements of the screen
+          v3sTabFocus = v3sFocusStep(v3sTabFocus, encCount > 0 ? 1 : -1);
           needRedraw = true;
           break;
         }
@@ -1244,7 +1239,7 @@ void loop()
     long idle = max((long)(currentTime - elapsedCommand), 0L);
     if(idle >= V3S_VOLUME_TIMEOUT && !pb1st.isPressed)
     {
-      v3sTabFocus = currentCmd == CMD_VOLUME ? V3_TAB_VOLUME : V3_TAB_TUNE;
+      v3sTabFocus = currentCmd == CMD_VOLUME ? V3E_VOLUME : V3E_FREQ;
       currentCmd = sleepOn() ? CMD_NONE : CMD_TABS;
       elapsedCommand = currentTime;
       needRedraw = true;
@@ -1359,9 +1354,15 @@ void loop()
 
 #if defined(BOARD_V3S)
   needRedraw |= v3sRestSync();
-  // The tab hint covers the dial only for a while after the knob was used
+  // The focused element can leave the screen: stereo pilot lost, timer cancelled
+  if(currentCmd == CMD_TABS && v3sFocusVisible(v3sTabFocus) != v3sTabFocus)
+  {
+    v3sTabFocus = v3sFocusVisible(v3sTabFocus);
+    needRedraw = true;
+  }
+  // The hint covers the dial only for a while after the knob was used
   // The Seek buttons keep the frequency in full view
-  bool hint = currentCmd == CMD_TABS && v3sTabFocus != V3_TAB_SEEK_DOWN && v3sTabFocus != V3_TAB_SEEK_UP &&
+  bool hint = currentCmd == CMD_TABS && v3sTabFocus != V3E_SEEK_DOWN && v3sTabFocus != V3E_SEEK_UP &&
               (long)(currentTime - elapsedSleep) < V3S_TABS_TIMEOUT;
   needRedraw |= hint != v3sTabHint;
   v3sTabHint = hint;

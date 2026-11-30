@@ -1317,32 +1317,33 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
 }
 
 #if defined(BOARD_V3S)
-// Open the highlighted bottom tab
-static void clickTabs(uint8_t tab)
+// Open the function behind the focused element
+static void clickTabs(uint8_t element)
 {
   currentCmd = CMD_NONE;
 
-  if(tab < V3_TABS && tab != v3sTabSel)
+  if(element != V3E_BACK && element != v3sTabSel)
   {
-    v3sTabSel = tab;
+    v3sTabSel = element;
     prefsRequestSave(SAVE_SETTINGS);
   }
 
-  // Past the tabs the focus goes over the info tiles, edited where they are
-  switch(tab)
+  switch(element)
   {
-    case V3_TABS + 0: v3sTileOpen(CMD_STEP); break;
-    case V3_TABS + 1: v3sTileOpen(CMD_BANDWIDTH); break;
-    case V3_TABS + 2: v3sTileOpen(CMD_AGC); break;
-    case V3_TAB_SPEAKER: currentCmd = CMD_VOLUME; break;
-    case V3_TAB_SEEK_DOWN:
-    case V3_TAB_SEEK_UP:
+    case V3E_CLOCK:   currentCmd = CMD_UTCOFFSET; break;
+    case V3E_IP:      v3sOpenDirect(PG_NETWORK); break;
+    case V3E_TIMER:   currentCmd = CMD_SLEEPTIMER; break;
+    case V3E_VOLUME:  currentCmd = CMD_VOLUME; break;
+    case V3E_WIFI:    currentCmd = CMD_WIFIMODE; break;
+    case V3E_BATTERY: v3sOpenDirect(PG_POWER); break;
+    case V3E_SEEK_DOWN:
+    case V3E_SEEK_UP:
       // One seek; the focus stays on the button. A push or a turn stops it
       currentCmd = CMD_TABS;
       v3sTabHint = false;
-      v3sSeek(tab == V3_TAB_SEEK_UP ? 1 : -1);
+      v3sSeek(element == V3E_SEEK_UP ? 1 : -1);
       break;
-    case V3_TAB_TUNE:
+    case V3E_FREQ:
       // Leaves FT8/FT4/SSTV; the knob then tunes, digit by digit. The CW/RTTY
       // decoders stay on and go on decoding while the radio is tuned
       if(ft8GetDigitalMode() != FT8_DIG_OFF && !ft8IsTextDig(ft8GetDigitalMode()))
@@ -1352,29 +1353,30 @@ static void clickTabs(uint8_t tab)
       }
       currentCmd = CMD_FREQ;
       break;
-    case V3_TAB_VOLUME:
-      currentCmd = CMD_VOLUME;
-      break;
-    case V3_TAB_MEMORY:
-      openMemory();
-      break;
-    case V3_TAB_SCAN:
-      v3sScanOpen();
-      break;
-    case V3_TAB_MENU:
-      currentCmd = CMD_MENU;
-      break;
+    case V3E_MODE:    currentCmd = CMD_MODE; break;
+    case V3E_BAND:    currentCmd = CMD_BAND; break;
+    case V3E_STEREO:  v3sOpenDirect(PG_FM); break;
+    // The info tiles are edited where they are
+    case V3E_STEP:    v3sTileOpen(CMD_STEP); break;
+    case V3E_BW:      v3sTileOpen(CMD_BANDWIDTH); break;
+    case V3E_AGC:
+    case V3E_SIGNAL:  v3sTileOpen(CMD_AGC); break;
+    case V3E_STATION:
+    case V3E_MEMORY:  openMemory(); break;
+    case V3E_SCAN:    v3sScanOpen(); break;
+    case V3E_MENU:    currentCmd = CMD_MENU; break;
+    case V3E_DECODER: v3sOpenDirect(PG_FT8); break;
   }
 }
 
 void v3sTabsFocus()
 {
-  // "Tune" leaves the FT8/SSTV screens and "Scan" ends any decoder: never
-  // start there, so that two quick pushes cannot stop one
+  // Tune leaves the FT8/SSTV screens and Scan ends any decoder: never start
+  // there, so that two quick pushes cannot stop one
   uint8_t dig = ft8GetDigitalMode();
   bool leaves = dig != FT8_DIG_OFF &&
-                (v3sTabSel == V3_TAB_SCAN || (v3sTabSel == V3_TAB_TUNE && !ft8IsTextDig(dig)));
-  v3sTabFocus = leaves ? V3_TAB_MENU : v3sTabSel;
+                (v3sTabSel == V3E_SCAN || (v3sTabSel == V3E_FREQ && !ft8IsTextDig(dig)));
+  v3sTabFocus = leaves ? (uint8_t)V3E_MENU : v3sFocusVisible(v3sTabSel);
   currentCmd = CMD_TABS;
 }
 #endif

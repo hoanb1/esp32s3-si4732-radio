@@ -2367,9 +2367,11 @@ static void ft8DrawHeader() {
     v3sText(right + cell / 2, 17, c, VF_17X, V3C_AMBER, V3_CENTER);
   }
   x += 4 + v3sText(x + 4, 16, mhz ? "MHz" : "kHz", VF_10X, V3C_AMBER);
+  v3sFocusRing(V3E_FREQ, 40, 1, x - 37, 20);
   snprintf(buf, sizeof(buf), "%s %s", getCurrentBand()->bandName, bandModeDesc[currentMode]);
   if (switchThemeEditor()) v3sText(x + 7, 15, TH.name, VF_10B, V3C_AMBER, V3_LEFT, 176 - x - 7);
   else v3sText(x + 7, 15, buf, VF_10B, V3C_MUTED, V3_LEFT, 176 - x - 7);
+  v3sFocusRing(V3E_BAND, x + 4, 1, 178 - (x + 4), 20);
 
   uint8_t clockH = 0, clockM = 0, clockS = 0;
   uint16_t utcMs = 0;
@@ -2388,6 +2390,9 @@ static void ft8DrawHeader() {
     snprintf(buf, sizeof(buf), "%d%%", percent);
     v3sText(318, 15, buf, VF_10X, V3C_TEXT, V3_RIGHT);
   }
+  v3sFocusRing(V3E_CLOCK, 177, 1, 75, 20);
+  v3sFocusRing(V3E_WIFI, 253, 1, 20, 20);
+  v3sFocusRing(V3E_BATTERY, 272, 1, 48, 20);
 
   if (ft8GetDigitalMode() == FT8_DIG_SSTV) {
     sstvDrawProgress();
@@ -2492,6 +2497,9 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
   }
 
   ft8DrawFooter(statusLine1);
+  // The mode chip and the status row under it both lead to the decoder page
+  v3sFocusRing(V3E_DECODER, 1, 1, 38, 20);
+  v3sFocusRing(V3E_DECODER, 1, 22, 318, 16);
   v3sTabBar();
 }
 
