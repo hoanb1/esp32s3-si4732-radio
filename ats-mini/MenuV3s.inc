@@ -12,7 +12,7 @@ static const char * const v3sUnitDesc[] = { "Auto", "kHz", "MHz" };  // FREQ_UNI
 // fixed rows. A row that does not apply is greyed with a short reason
 //
 enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, PG_SLEEP, PG_FM,
-       PG_CLEAR, PG_CAL, PG_MEMACT, PG_PREACT, PG_MEMCAT,
+       PG_CLEAR, PG_CAL, PG_MEMACT, PG_PREACT, PG_MEMCAT, PG_GROUPSHOW,
        PG_DELOK, PG_REPOK, PG_RSTOK, PG_TEXT, PG_COUNT };
 
 enum { ACT_PAGE, ACT_EDIT, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
@@ -75,6 +75,7 @@ static const V3sItem v3sNetworkItems[] =
 static const V3sItem v3sSystemItems[] =
 {
   {"Power", VI_POWER, ACT_EDIT, CMD_POWER},
+  {"Memory groups", VI_MEMORY, ACT_PAGE, PG_GROUPSHOW},
   {"Calibration", VI_TARGET, ACT_PAGE, PG_CAL},
   {"FM", VI_RDS, ACT_PAGE, PG_FM},
   {"Sleep now", VI_MOON, ACT_SLEEPNOW, 0},
@@ -123,7 +124,9 @@ static const V3sItem v3sMemCatItems[] =
 {
   {"Memories", VI_MEMORY, ACT_MEMCAT, PRESET_MEMORY},
   {"FT8 - FT4", VI_DOWNLOAD, ACT_MEMCAT, PRESET_FT8},
-  {"Ham calling", VI_PERSON, ACT_MEMCAT, PRESET_HAM},
+  {"Ham CW", VI_PERSON, ACT_MEMCAT, PRESET_HAM_CW},
+  {"Ham Digital", VI_WIFI, ACT_MEMCAT, PRESET_HAM_DIG},
+  {"Ham SSTV/SSB", VI_VIEW, ACT_MEMCAT, PRESET_HAM_SSB},
   {"Time standard", VI_CLOCK, ACT_MEMCAT, PRESET_TIME},
   {"Broadcast VN", VI_RDS, ACT_MEMCAT, PRESET_FM_VN},
   {"VOV MW/SW", VI_VOLUME, ACT_MEMCAT, PRESET_VOV},
@@ -134,6 +137,7 @@ static const V3sItem v3sMemCatItems[] =
   {"Edit entries", VI_PENCIL, ACT_MEMEDIT, 0},
 };
 static_assert(ITEM_COUNT(v3sMemCatItems) == PRESET_CATEGORIES + 1, "one row per category and the edit switch");
+static_assert(PRESET_CATEGORIES <= 16, "v3sMemHidden has one bit per category");
 static const V3sItem v3sDelItems[] = { {"Delete", VI_CLEAR, ACT_MEMCONFIRM, ACT_MEMDEL} };
 static const V3sItem v3sRepItems[] = { {"Replace", VI_SAVE12, ACT_MEMCONFIRM, ACT_MEMSAVE} };
 static const V3sItem v3sRstItems[] = { {"Restore", VI_BACK, ACT_MEMCONFIRM, ACT_MEMRST} };
@@ -161,6 +165,8 @@ static const struct
   V3S_PAGE("Memory", VI_MEMORY, PG_ROOT, v3sMemItems),
   V3S_PAGE("Preset", VI_MEMORY, PG_ROOT, v3sPresetItems),
   V3S_PAGE("Groups", VI_MEMORY, PG_ROOT, v3sMemCatItems),
+  // The same rows without the edit switch
+  { "Memory groups", VI_MEMORY, PG_SYSTEM, v3sMemCatItems, PRESET_CATEGORIES },
   V3S_PAGE("Delete?", VI_CLEAR, PG_MEMACT, v3sDelItems),
   V3S_PAGE("Replace?", VI_SAVE12, PG_MEMACT, v3sRepItems),
   V3S_PAGE("Restore?", VI_BACK, PG_PREACT, v3sRstItems),
@@ -201,6 +207,7 @@ static V3sSnapshot v3sSnap;
 static_assert(ITEM_COUNT(bands) <= ITEM_COUNT(V3sSnapshot::bands), "snapshot holds every band");
 static uint16_t v3sLastCmd = CMD_NONE;
 static bool v3sMemEdit;       // A push on a memory row opens its actions instead of tuning to it
+static void v3sMemNearest();
 static bool v3sPskrPreview;
 static char v3sToastMsg[40];
 static bool v3sToastGood;
@@ -487,6 +494,8 @@ void v3sEditSync()
     // Preview the selected row now that the station to go back to is noted
     if(currentCmd == CMD_MEMORY)
     {
+      // Opened from the radio screen, not on the way back from its pages
+      if(v3sLastCmd == CMD_NONE || v3sLastCmd == CMD_TABS) v3sMemNearest();
       v3sMemPreview();
       v3sEdit.shown = v3sEditGet(currentCmd);
     }
@@ -552,6 +561,17 @@ static void v3sOpenPage(uint8_t page);
 //
 // Pages
 //
+// The Groups page leaves out the hidden groups
+static int v3sPageCount(uint8_t page)
+{
+  return(page == PG_MEMCAT ? v3sGroupRows() : v3sPages[page].count);
+}
+
+static const V3sItem &v3sPageItem(uint8_t page, int i)
+{
+  return(v3sPages[page].items[page == PG_MEMCAT ? v3sGroupAt(i) : i]);
+}
+
 static uint8_t v3sPageOf(uint16_t cmd)
 {
   return(cmd == CMD_MENU ? PG_ROOT : cmd == CMD_CALMENU ? PG_CAL : v3sPage);
@@ -618,9 +638,10 @@ static void v3sActivate()
   uint8_t page = v3sPageOf(currentCmd);
   int idx = v3sIdx[page];
   if(idx < 0) { v3sPageUp(page); return; }
-  if(idx >= v3sPages[page].count) { currentCmd = CMD_NONE; return; }
+  if(idx >= v3sPageCount(page)) { currentCmd = CMD_NONE; return; }
 
-  const V3sItem &it = v3sPages[page].items[idx];
+  const V3sItem &it = v3sPageItem(page, idx);
+  if(page == PG_GROUPSHOW) { v3sGroupToggle(it.arg); return; }
   const char *off = v3sItemOff(it);
   if(off) { v3sNote(off, false); return; }
 
@@ -771,7 +792,7 @@ void v3sTileOpen(uint16_t cmd) { currentCmd = cmd; v3sTile = true; }
 static void v3sNavTurn(uint16_t cmd, int enc)
 {
   uint8_t page = v3sPageOf(cmd);
-  int rows = v3sPages[page].count + 2;
+  int rows = v3sPageCount(page) + 2;
   v3sIdx[page] = ((v3sIdx[page] + 1 + enc) % rows + rows) % rows - 1;
 }
 
@@ -964,7 +985,7 @@ bool v3sIsList(uint16_t cmd)
 
 int v3sListSize(uint16_t cmd)
 {
-  if(v3sIsNav(cmd)) return(v3sPages[v3sPageOf(cmd)].count + 2);
+  if(v3sIsNav(cmd)) return(v3sPageCount(v3sPageOf(cmd)) + 2);
   if(cmd == CMD_STATION) return(6);
   if(cmd == CMD_MEMORY) return(v3sMemSize());
   return(v3sChoiceCount(cmd) + (v3sIsOpt(cmd) ? 2 : 0));
@@ -1023,12 +1044,13 @@ void v3sListRow(uint16_t cmd, int pos, V3sRow &r)
 
   uint8_t page = v3sPageOf(cmd);
   if(!pos) { strlcpy(r.name, "Back", sizeof(r.name)); return; }
-  if(pos > v3sPages[page].count) { v3sExitRow(r); return; }
+  if(pos > v3sPageCount(page)) { v3sExitRow(r); return; }
 
-  const V3sItem &it = v3sPages[page].items[pos - 1];
+  const V3sItem &it = v3sPageItem(page, pos - 1);
   bool replace = it.act == ACT_MEMSAVE && page == PG_MEMACT && memories[v3sMemTarget.slot].freq;
   strlcpy(r.name, replace ? "Replace with station" : it.name, sizeof(r.name));
   r.icon = it.icon;
+  if(page == PG_GROUPSHOW) { v3sGroupShowValue(it.arg, r); return; }
   const char *off = v3sItemOff(it);
   if(off)
   {
