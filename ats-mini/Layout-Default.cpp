@@ -75,10 +75,10 @@ static void drawSignal()
   snprintf(buf, sizeof(buf), "%u", snr);
   int x = 318 - v3sTextWidth(buf, VF_11X);
   v3sText(318, 34, buf, VF_11X, V3C_TEXT, V3_RIGHT);
-  x -= v3sText(x - 1, 34, "SNR", VF_10B, V3C_MUTED, V3_RIGHT) + 6;
+  x -= v3sText(x - 3, 34, "SNR", VF_10B, V3C_MUTED, V3_RIGHT) + 9;
   snprintf(buf, sizeof(buf), "%u", rssi);
   v3sText(x, 34, buf, VF_11X, V3C_TEXT, V3_RIGHT);
-  v3sText(x - v3sTextWidth(buf, VF_11X) - 1, 34, "RSSI", VF_10B, V3C_MUTED, V3_RIGHT);
+  v3sText(x - v3sTextWidth(buf, VF_11X) - 3, 34, "RSSI", VF_10B, V3C_MUTED, V3_RIGHT);
 
   v3sFocusRing(V3E_SIGNAL, 167, 20, 153, 20);
 }
