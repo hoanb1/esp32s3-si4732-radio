@@ -90,6 +90,10 @@ Needs Wi-Fi with Internet access. It installs the latest **stable** release only
 * Radio: **Menu → System → Update → Check**, then **Install** and push again to confirm.
 * Web: **Menu → System → Firmware → Online → Check → Install**.
 
+![Radio Update page](_static/v3s-update.png)
+
+*The radio's **Update** page before a check.*
+
 Keep the power on until the radio has restarted and for 30 s more. Details, file upload and problems: [Updating over Wi-Fi](flash.md#updating-over-wi-fi-v3s).
 
 ### 🌐 Web page
