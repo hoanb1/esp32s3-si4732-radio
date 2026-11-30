@@ -1,1 +1,0 @@
-Online firmware update (V3S): Menu → System → Update on the radio and Settings → Firmware on the web page check the latest GitHub release and install it after verifying size, SHA-256 and board; the file upload stays.

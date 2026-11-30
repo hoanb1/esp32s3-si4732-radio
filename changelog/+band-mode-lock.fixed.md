@@ -1,1 +1,0 @@
-The mode leads: Band offers only the bands the current mode can use (no VHF outside FM) and never changes the mode or starts FT8/FT4, so USB stays USB on every HF band. V3S: scrolling the mode list past FT8, FT4 or SSTV no longer leaves the radio on their dial frequency.

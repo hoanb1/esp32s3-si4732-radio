@@ -1,1 +1,0 @@
-ATS-Mini V3S: Screen, Wi-Fi, Speaker and Sleep are separate battery settings (On, Off, or Off after a delay) in Menu → System → Power and on the web page, and a bedtime Sleep Timer in the main menu fades the volume out and sleeps.

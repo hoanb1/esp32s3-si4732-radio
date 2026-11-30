@@ -1,1 +1,0 @@
-V3S: the signal meter moved beside Mode and Band, so the station name gets two rows and is rarely cut; the speaker, Wi-Fi and battery items of the status bar are smaller, leaving room for the full IP address.

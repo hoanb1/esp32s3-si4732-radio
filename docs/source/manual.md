@@ -1,6 +1,94 @@
 # User Manual
 
-## Main screen
+## Quick guide (V3S)
+
+This guide describes the stable release **v2.40**. Items marked 🧪 are only in the [2.41 beta](versions.md). Read [Notes and caution](cautions.md) first.
+
+![V3S radio screen](_static/v3s-main.png)
+
+*The radio screen (the IP address is replaced by "radio IP").*
+
+### 🎛️ Knob and touch
+
+| | Knob | Web page |
+|---|---|---|
+| Pick | Turn: a focus ring moves over the elements | |
+| Open | Click (under 0.8 s) | Click or tap the element |
+| Back | Hold (0.8 s) | Close the panel |
+
+There is no tab bar on the radio screen: every element you see opens its own function.
+
+### 📻 Mode, then Band
+
+1. Click **Mode**. A list drops under it.
+2. Turn: the receiver follows. Click to keep it. Hold, or wait 5 s, to cancel.
+3. Click **Band** and choose the same way.
+
+The mode leads: **Band** offers only the bands the current mode can use (VHF only in FM) and never changes the mode. Modes: FM, AM, LSB, USB, CW, FT8, FT4, SSTV, CW text, RTTY.
+
+![Mode and Band drop lists](_static/v3s-lists.png)
+
+### 🔢 Tune and seek
+
+* Click the **frequency**, pick the digit, turn. It closes after 2 s idle.
+* Click the **dial scale** at the bottom, then turn to seek the next station.
+
+### 🔊 Speaker
+
+| | Stable v2.40 | 🧪 2.41 beta |
+|---|---|---|
+| Click the speaker, turn | Change the volume | Change the volume |
+| Mute | Turn down to 0 | Click again (every mode, FT8 too), or turn down to 0 |
+| Unmute | Turn up | Click again, or turn up |
+| Close | Click, hold or 2 s idle | Hold or 2 s idle |
+
+On the web page the **Radio speaker** button mutes and unmutes. Muting stops only the speaker: web audio and the decoders keep running.
+
+### 🔍 Scan
+
+1. Click **Scan**. The current band is swept with the speaker muted.
+2. Turn through the stations found: the radio tunes to each one.
+3. Click a station: **Save to Memory**, **Name it** or **Close**. **Rescan** measures again.
+4. **Back**, **Exit** or hold: leave, staying on that station.
+
+Web page: **Band scan** card, click a peak to tune.
+
+### ★ Memory
+
+1. Click the **station name** (it reads **Memory** when there is none).
+2. Turn to preview, click to recall. A memory also stores the mode, so an FT8 memory starts FT8.
+3. Save, rename, delete: click the category row, switch **Edit entries** on, click a row.
+
+Web page: **Export** and **Import** back up and restore the memories as a file.
+
+### 📡 FT8 and FT4
+
+V3S needs the [audio wire to IO11](mods.md#v3s-audio-wire-to-io11) (see there for which boards).
+
+1. Click **Mode**, choose **FT8** or **FT4**. The radio tunes the dial frequency of the band.
+2. Click the decode area, turn to change the view (list, waterfall, map). **⋯** holds the settings.
+
+| Time source | Stable v2.40 | 🧪 2.41 beta |
+|---|---|---|
+| Network (NTP) | Needed: connect to Wi-Fi | Used when there |
+| No network time | Web page: **Set UTC from browser**, or **Sync slot to :00** at the start of a slot | The slot grid is found from the signals |
+
+🧪 In the beta the FT8 screen shows the state and the correction in seconds: **Scan** (searching: empty slots shift the grid by a quarter slot until stations decode), **Sync** (locked to the signals) or **NTP**. Without NTP it needs stations on the band, and it can take several slots.
+
+### 🔄 Online update
+
+Needs Wi-Fi with Internet access. It installs the latest **stable** release only.
+
+* Radio: **Menu → System → Update → Check**, then **Install** and push again to confirm.
+* Web: **Menu → System → Firmware → Online → Check → Install**.
+
+Keep the power on until the radio has restarted and for 30 s more. Details, file upload and problems: [Updating over Wi-Fi](flash.md#updating-over-wi-fi-v3s).
+
+### ⬇️ First install
+
+Use <https://hoan.uk/hardware/amberwave>: see [Installer on hoan.uk](flash.md#installer-on-hoanuk).
+
+## Main screen (classic board)
 
 ![](_static/screenshot-main.png)
 
@@ -142,7 +230,7 @@ On the radio screen the knob moves a focus ring over the elements: turn to move,
 
 The radio screen has no tab bar; the dial scale is at the bottom edge. The signal meter (S units, bar, RSSI in dBuV, SNR) sits beside Mode and Band; the two rows under the frequency belong to the station name, shown large or on two lines when long, with the RDS radio text under it. **Stereo** is shown above the frequency unit. The signal history graph only shows information; the theme name and save icon of the theme editor are not focusable. The FT8, FT4, SSTV, CW text and RTTY modes use the same screen: the status bar, Mode, Band, frequency, **Scan**, **Menu** and **Memory** stay, and only the area below them changes (the decode table or waterfall, the received image, or the decoded text). The knob order is the same: Mode, Band, frequency, scale, **Scan**, **Memory**, **Menu**, then the content area and **⋯** (in place of BW to Stereo) and the status bar. Picking such a mode starts its decoder and picking another mode stops it; tuning, seek and band changes keep it running (the FM band ends it). A memory stores the mode, so recalling it lands straight in that decoder. On the radio itself these modes give the screen to the content area: only the status bar and a slim line (Mode, Band, frequency) stay. A click on that line, or the knob resting 3 s on it, shows **Scan**, **Memory**, **Menu** and the dial scale again; they fold when the knob returns to the content, after 10 s unused, or in another decoder mode. A click on the content area gives it the knob (FT8/FT4: view, SSTV: saved images, CW/RTTY: scroll); a click, a hold or 3 s idle gives it back. The **⋯** button on the content area holds the decoder's settings.
 
-Open the frequency to tune (click, or press and rotate, to select the digit; hold goes back, and so does 2 s idle, keeping the frequency). A click on the dial scale starts seek mode (amber frame): each turn of the knob seeks the next station up or down (AM and FM use the chip's seek; SSB and CW step through the signals of the last band scan; a click or turn stops a running seek), and a click, a hold or 3 s idle leaves it with the focus still on the scale. For a few seconds after the knob is used a hint over the signal history says what a click opens; after 3 s idle the focus returns to the last used element, which is remembered. A page opened straight from the radio screen (**Power**, **Network**, **FM**, **FT8**) goes back to it. In unlocked sleep a turn does not tune. **Mode** and **Band** drop a list under their label (five rows, the choice marked): turning scrolls it and the receiver follows, a click keeps the choice, and a hold or 5 s idle restores the old one. **BW**, **AGC** and **Volume** are changed where they are: the element turns amber and the receiver follows each turn. For **BW** and **AGC** a click or 2 s idle keeps the value with the focus still on the element (a hold restores the old value). In **Volume** a click mutes or unmutes the speaker, in every mode (also when the **Power** menu had switched it off), and the status bar shows **Mute** with a struck speaker; a hold or 2 s idle closes it, keeping the value. Turning to 0 also mutes, and turning up unmutes. In **Memory** a click recalls, and **Back**, **Exit** or a hold leave; to save, rename or delete, click the category row above the list, switch **Edit entries** on, and a click on a row opens its actions (an empty row always does). Deleting asks for confirmation. A group opens on the entry nearest the current frequency. **Menu → System → Memory groups** hides the groups you do not use from the list (the **Memories** group always stays; the web page still shows every group).
+Open the frequency to tune (click, or press and rotate, to select the digit; hold goes back, and so does 2 s idle, keeping the frequency). A click on the dial scale starts seek mode (amber frame): each turn of the knob seeks the next station up or down (AM and FM use the chip's seek; SSB and CW step through the signals of the last band scan; a click or turn stops a running seek), and a click, a hold or 3 s idle leaves it with the focus still on the scale. For a few seconds after the knob is used a hint over the signal history says what a click opens; after 3 s idle the focus returns to the last used element, which is remembered. A page opened straight from the radio screen (**Power**, **Network**, **FM**, **FT8**) goes back to it. In unlocked sleep a turn does not tune. **Mode** and **Band** drop a list under their label (five rows, the choice marked): turning scrolls it and the receiver follows, a click keeps the choice, and a hold or 5 s idle restores the old one. **BW**, **AGC** and **Volume** are changed where they are: the element turns amber and the receiver follows each turn. For **BW** and **AGC** a click or 2 s idle keeps the value with the focus still on the element (a hold restores the old value). In **Volume** (🧪 2.41 beta) a click mutes or unmutes the speaker, in every mode (also when the **Power** menu had switched it off), and the status bar shows **Mute** with a struck speaker; a hold or 2 s idle closes it, keeping the value. In v2.40 a click closes it. Turning to 0 also mutes, and turning up unmutes. In **Memory** a click recalls, and **Back**, **Exit** or a hold leave; to save, rename or delete, click the category row above the list, switch **Edit entries** on, and a click on a row opens its actions (an empty row always does). Deleting asks for confirmation. A group opens on the entry nearest the current frequency. **Menu → System → Memory groups** hides the groups you do not use from the list (the **Memories** group always stays; the web page still shows every group).
 
 On the web page the drawer groups follow the same order. The web page is one page for every mode: the mode buttons swap only the card under the receiver card (decode list, SSTV image or CW/RTTY text), and that card’s settings sit behind its **⋯** button. QSO/Transmit, WSPR, Heard me, the stations map and the waterfall palette stay on the page and have a link row in the drawer. Power and the Sleep Timer are in the **Display** group; Load EiBi is only in the radio menu.
 
@@ -169,11 +257,11 @@ Initial configuration:
 * Enable the **AP Only** mode (the receiver will briefly display its 10.1.1.1 IP address).
 * Connect to the `Amberwave-Radio` access point from your phone or computer. There is no internet connection available on this access point. When connecting from a phone, it might be necessary to switch off the mobile data connection and any VPN/firewall software.
 * Open a browser and visit the following URL: <http://10.1.1.1>. The status web page should open.
-* Click the `Config` link. Here you can configure up to eight access points the receiver will try to connect to, add optional login and password to protect the settings page, and set a time zone and other settings. Clocks on the LCD and the web page use this time zone (**UTC Offset** in the menu, default UTC+7); FT8 timing and PSK Reporter stay in UTC. Saved passwords are never sent back to the browser: leave a password field blank to keep the stored one. To remove a saved Wi-Fi password, clear its SSID and save; to remove the login, clear the username.
+* Click the `Config` link. Here you can configure up to eight access points the receiver will try to connect to, add an optional login and password (they protect the settings, Wi-Fi changes and firmware update, not the receiver controls), and set a time zone and other settings. Clocks on the LCD and the web page use this time zone (**UTC Offset** in the menu, default UTC+7); FT8 timing and PSK Reporter stay in UTC. Saved passwords are never sent back to the browser: leave a password field blank to keep the stored one. To remove a saved Wi-Fi password, clear its SSID and save; to remove the login, clear the username.
 * After that, switch the Wi-Fi mode to **AP+Connect** or **Connect** (the receiver will briefly show its new dynamic IP address it got from a configured access point).
 * Now connect your phone/computer to the same access point and open the new URL to check whether the receiver connected to the internet.
 
-From now on you can switch the modes as you want and connect to your receiver either via the `Amberwave-Radio` internal access point (if enabled, mostly useful when there are no access points around), or via an external access point and a dynamic IP address. The receiver will always listen on the mDNS address <atsmini.local>.
+From now on you can switch the modes as you want and connect to your receiver either via the `Amberwave-Radio` internal access point (if enabled, mostly useful when there are no access points around), or via an external access point and a dynamic IP address.
 
 ```{hint}
 When on the go, you can set up a mobile Wi-Fi hotspot on your smartphone and use it to connect the receiver to the internet.
@@ -244,7 +332,7 @@ Outside FT8/FT4, while the speaker is muted from the web page (or the FT8 speake
 
 ## Public access
 
-Requests that arrive through a reverse proxy or a Cloudflare tunnel (they carry a `Cf-Connecting-IP`, `Cf-Ray` or `X-Forwarded-For` header, or come from the tunnel host 192.168.3.24) get `403` from the firmware update, Wi-Fi settings and login settings pages. Use the radio's local address for those. The rest of the web page, including tuning, stays available.
+Requests that arrive through a reverse proxy or a Cloudflare tunnel (they carry a `Cf-Connecting-IP`, `Cf-Ray` or `X-Forwarded-For` header, or come from the tunnel host 192.168.3.24) are **listen-only**: the visitor can watch, listen and change what is received (tuning, band, mode, filters, volume, mute, scan, recalling a memory). Everything else, such as saving or deleting, Wi-Fi, login, firmware update and transmit, gets `403`; use the radio's local address for that. The public view still shows the call sign and grid locator. The radio recognises remote visitors only by these headers and that address, so a plain port forward is **not** protected. See [Notes and caution](cautions.md#web-page-security).
 
 ## Web page URL parameters
 The page applies these query parameters once on load (in this order); unknown or invalid values are ignored. TX, enable, send and auto are never available through the URL.
@@ -260,7 +348,7 @@ The page applies these query parameters once on load (in this order); unknown or
 
 Example: `http://<radio-ip>/?band=20m+ham&mode=usb&freq=14074&vol=40&audio=1`
 
-Behind an HTTPS reverse proxy the page opens its WebSocket as `wss://`. The firmware has no login: do not expose it to the internet without access control.
+Behind an HTTPS reverse proxy the page opens its WebSocket as `wss://`. There is no login by default: do not expose the radio to the Internet without access control.
 
 ## Serial interface
 

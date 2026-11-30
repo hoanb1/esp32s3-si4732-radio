@@ -1,1 +1,0 @@
-ATS-Mini V3S: SSTV pictures are now received when the signal is mistuned by up to about 300 Hz (the measured offset is shown), and a 6 kHz WAV can be sent from the local network to `/api/sstv/test` to test reception without a signal on air.

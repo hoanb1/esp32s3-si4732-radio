@@ -4,6 +4,8 @@ maxdepth: 1
 hidden: true
 ---
 manual.md
+cautions.md
+versions.md
 flash.md
 recovery.md
 accessories.md

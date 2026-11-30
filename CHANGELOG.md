@@ -4,6 +4,95 @@ The user manual is [here](https://github.com/hoanb1/amberwave/blob/main/docs/sou
 
 <!-- towncrier release notes start -->
 
+## 2.41-beta.1 (beta, not fully tested)
+
+Pre-release for testing, installed by hand. The online update and the hoan.uk installer stay on 2.40. See [Versions and beta](https://github.com/hoanb1/amberwave/blob/main/docs/source/versions.md).
+
+### Added
+
+- FT8/FT4 work without network time: the decoder finds the slot grid from the signals (empty slots rotate it by a quarter slot, then the median DT of the decodes steers it) and the transmitter uses the same grid. The FT8 screen shows Scan, Sync or NTP with the offset. On a quiet band the correction also works with one decode per slot.
+- V3S: `/api/update` reports the free internal RAM of an install.
+
+### Changed
+
+- V3S: during an online install the radio switches everything else off (decoders and audio stop, speaker muted, other web requests are refused) and shows the progress; a failed install restarts the radio and keeps the reason.
+
+### Fixed
+
+- V3S: online update download: memory for the secure connection is set aside first and broken connections are retried (the download could fail or restart the radio). This applies to updates started from this version on.
+- V3S: in the Volume editor a knob push mutes or unmutes the speaker in every mode (FT8 too); a hold or 2 s idle closes it. The web speaker button turns the speaker on when the Power menu or its timer had switched it off, and recalling a memory no longer mutes a speaker you had switched on in the same decoder.
+- The clock shows the time as soon as it is synchronised, instead of up to a minute later.
+
+## 2.40 (2026-11-30)
+
+### Changed
+
+- V3S: a click on Mode or Band on the radio screen drops a scrolling list under the label. The receiver follows the knob, a click keeps the choice, and a hold or 5 s idle cancels.
+- V3S: the signal meter moved beside Mode and Band, so the station name gets two rows and is rarely cut; the speaker, Wi-Fi and battery items of the status bar are smaller, leaving room for the full IP address.
+
+### Fixed
+
+- V3S: the FT8/FT4 map view shows the slot time, Rx count and audio level row like the other views, with the map filling the area below it.
+- V3S: leaving the Memory list of a decoder mode without recalling keeps the radio controls open and the knob on Memory.
+
+## 2.39 (2026-11-30)
+
+### Changed
+
+- V3S: the knob now walks the main screen in a logical order: Mode, Band, frequency, dial scale, the reception settings (or the decoder content), Scan, Memory, Menu, then the status bar and Back.
+
+### Fixed
+
+- The mode leads: Band offers only the bands the current mode can use (no VHF outside FM) and never changes the mode or starts FT8/FT4, so USB stays USB on every HF band. V3S: scrolling the mode list past FT8, FT4 or SSTV no longer leaves the radio on their dial frequency.
+
+## 2.38 (2026-11-30)
+
+### Changed
+
+- The tuning Step setting is gone (radio menu, screen tile, web page, serial `S`/`s`). Tuning is always 1 kHz (FM 10 kHz; SSB 1 kHz with digits down to 10 Hz), the digit selector has no half-digit (5) positions, and seek and band scan keep their channel spacing.
+
+### Fixed
+
+- ATS-Mini V3S: the online update over HTTPS works: the check no longer fails with "No connection" (the secure connection ran out of memory) and the download no longer restarts the radio.
+
+## 2.37 (2026-11-30)
+
+### Added
+
+- V3S: the Ham group is split into Ham CW, Ham Digital and Ham SSTV/SSB; a memory group opens on the entry nearest the current frequency; **Menu → System → Memory groups** hides unused groups.
+- Online firmware update (V3S): Menu → System → Update on the radio and Settings → Firmware on the web page check the latest GitHub release and install it after verifying size, SHA-256 and board; the file upload stays.
+- Settings > Power: Normal, Saver (Wi-Fi off, 20 s CPU sleep, dim screen, slower CPU while no decoder runs) and Custom; also in the web settings.
+- ATS-Mini V3S: band scan sweeps the current band (or a chosen range) with the speaker muted, shows signal bars and the strongest stations (SSB and CW: signals, in 1 kHz steps using the AM detector) on the LCD (Scan tab) and above the web waterfall, and tunes a station with one click.
+- ATS-Mini V3S: Screen, Wi-Fi, Speaker and Sleep are separate battery settings (On, Off, or Off after a delay) in Menu → System → Power and on the web page, and a bedtime Sleep Timer in the main menu fades the volume out and sleeps.
+
+### Changed
+
+- Memory list: the 17 Vietnam coast radio entries on 7906 kHz are now one, "VN Coast Radio 7906", with every station's weather time in its note (web).
+- The CW QRP, slow CW and NCDXF beacon presets now use CW (USB with the 0.5 kHz filter) and are labelled CW on the LCD and web.
+- V3S Memory list: the unexplained "Show" row is now a group row with the group icon, name and station count; a push opens the Groups page.
+- Memory list: built-in presets reviewed. Removed CHU (off the air on shortwave), merged the Guangzhou and Beijing VOLMET entries (now USB), corrected the 30 m WSPR dial to 10138.7 kHz and shortened long names.
+- ATS-Mini V3S: routine settings (mode, band, step, volume, frequency and the like) are stored without a save icon, "Saved" message or "not saved" label; saving a memory, preset or calibration is still confirmed.
+- ATS-Mini V3S: Tune closes by itself after 2 s idle, like Volume: the frequency is kept and the focus stays on the Tune tab.
+- V3S: without a station name, the station line of the radio screen shows the name of the saved memory or preset on the tuned frequency.
+- ATS-Mini V3S: the LCD Mode list now includes CW (USB with the 0.5 kHz filter), matching the web page.
+- V3S: the knob moves a focus ring over the radio screen and every element opens its function (clock, IP, speaker, Wi-Fi, battery, frequency, mode, band, tiles, station, signal). The Tune and Volume tabs are gone from it; the web status chips open the matching controls.
+- V3S: Mode and Band are changed in place on the radio screen, like Step, BW, AGC and Volume: turn to change, a click or 2 s idle keeps the value, hold restores it (Volume keeps it). A click no longer mutes in Volume; turning up unmutes.
+- V3S: the radio screen has no bottom tab bar. Scan and Menu are icon buttons under the Step/BW/AGC tiles, Memory is the station line, and the signal history spans the screen above the dial.
+- V3S: the seek buttons are gone. The dial scale is a focus stop: a click starts seek mode, each knob turn seeks the next station, and a click, a hold or 3 s idle leaves it.
+- ATS-Mini V3S: Scan is a tab of the radio screen, next to Memory. Seek is two buttons, ◀ and ▶, beside the frequency: a click seeks once down or up (SSB and CW: the next signal of the last scan). Seek and Scan left Menu → Receiver. Scanning stops a running decoder by itself, from the LCD or the web page.
+- V3S: FT8, FT4, SSTV, CW and RTTY are modes of the one radio screen, picked in the Mode element. Memories store the mode, scan pauses and resumes the decoder, and its settings sit behind one "⋯" button. The content area takes the screen, with the radio controls folded into one slim line until it is clicked.
+
+### Fixed
+
+- Remote listeners can tune to a saved memory and use the SSB fine tune buttons (they were refused with "not allowed for remote listeners"). Saving and deleting stay local network only.
+- V3S: the radio restarts by itself when it stops responding for two minutes; a new firmware that hangs this way is rolled back.
+- ATS-Mini V3S: muting from the web page now shows on the screen, and the knob and the web page share one speaker mute (web audio and decoders keep running).
+- ATS-Mini V3S Scan page: turning onto a station now tunes to it, and Back, Exit or a hold leave the page on that station. A click opens its actions: Save to Memory (pick a slot), Name it, and Close. With the CW filters the dial is offset so the signal is audible.
+- SSB/CW band scan finds weaker signals: it switches off fast tuning, reads each point twice, counts the SNR where the signal level reads zero and uses a lower threshold over the noise floor.
+- ATS-Mini V3S: SSTV pictures are now received when the signal is mistuned by up to about 300 Hz (the measured offset is shown), and a 6 kHz WAV can be sent from the local network to `/api/sstv/test` to test reception without a signal on air.
+- Hold in Seek goes back to Receiver, SSB Seek points to Scan, saving a station twice is refused, FT8/SSTV calling frequencies read "dial" when no decoder runs, and the System sleep row is named "Sleep now".
+- V3S: tuning from the web page now closes an open Mode, Band or Memory screen, so the knob can no longer bring the old station and its decoder back.
+
 ## 2.36 (2026-11-29)
 
 ### Removed

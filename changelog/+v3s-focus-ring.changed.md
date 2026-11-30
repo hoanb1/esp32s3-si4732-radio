@@ -1,1 +1,0 @@
-V3S: the knob moves a focus ring over the radio screen and every element opens its function (clock, IP, speaker, Wi-Fi, battery, frequency, mode, band, tiles, station, signal). The Tune and Volume tabs are gone from it; the web status chips open the matching controls.

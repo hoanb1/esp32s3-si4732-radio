@@ -1,1 +1,0 @@
-- V3S: the Ham group is split into Ham CW, Ham Digital and Ham SSTV/SSB; a memory group opens on the entry nearest the current frequency; **Menu → System → Memory groups** hides unused groups.

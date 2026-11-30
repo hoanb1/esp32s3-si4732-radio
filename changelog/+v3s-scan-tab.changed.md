@@ -1,1 +1,0 @@
-ATS-Mini V3S: Scan is a tab of the radio screen, next to Memory. Seek is two buttons, ◀ and ▶, beside the frequency: a click seeks once down or up (SSB and CW: the next signal of the last scan). Seek and Scan left Menu → Receiver. Scanning stops a running decoder by itself, from the LCD or the web page.

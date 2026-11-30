@@ -4,45 +4,68 @@
 Flashing the firmware can make your receiver unusable.
 ```
 
-Before proceeding, please check whether the receiver board has [BOOT & RESET buttons](hardware.md#boot-and-reset-buttons) soldered, which can help to [recover](recovery.md#recovery) it. Also there is a way to [back up](recovery.md#backup) the stock firmware, so you can roll back to it if you want.
+Before proceeding, read [Notes and caution](cautions.md), check whether the receiver board has [BOOT & RESET buttons](mods.md#boot-and-reset-buttons), which help to [recover](recovery.md#recovery) it, and [back up](recovery.md#backup) the stock firmware if you may want to return to it.
+
+| | You want | Use |
+|---|---|---|
+| 🆕 | First install | [Installer on hoan.uk](#installer-on-hoanuk) |
+| 🔄 | Newer stable, V3S | [Online update](#online-update) |
+| 📁 | A downloaded file, such as a beta | [Upload](#from-a-file) (V3S) or [USB](#writing-a-release-file-over-usb) |
+
+## Installer on hoan.uk
+
+<https://hoan.uk/hardware/amberwave> installs the latest **stable** release over USB. It needs Chrome or Edge on a computer and a USB data cable.
+
+1. Choose the **board** (V3S or classic).
+2. Choose the install type: **First install** erases everything, including saved settings. **Update** keeps them, and is only for Amberwave 2.34 or later.
+3. Hold **BOOT**, connect USB, release BOOT.
+4. Press **Install** and choose the serial port.
+5. The radio restarts by itself. If it stays dark, press **RESET** or switch it off and on.
 
 ## Firmware files
 
-The firmware releases are available on [GitHub](https://github.com/hoanb1/amberwave/releases). Download the archive for your board:
+The firmware releases are on [GitHub](https://github.com/hoanb1/amberwave/releases). Releases from 2.37 on carry:
 
-| Archive suffix | Board | Chip | Bootloader address |
-|----------------|-------|------|--------------------|
-| `-v3s` | ESP32-S3-WROOM-1 N16R8 (receive only) | `esp32s3` | `0x0` |
-| `-classic` | ESP32-D0WD-V3, no PSRAM (receive and transmit) | `esp32` | `0x1000` |
+| File | Board | Chip |
+|------|-------|------|
+| `amberwave-v3s.bin` | ESP32-S3-WROOM-1 N16R8 (receive only) | `esp32s3` |
+| `amberwave-classic.bin` | ESP32-D0WD-V3, no PSRAM (receive and transmit) | `esp32` |
+| `manifest.json` | read by the online update | |
 
 ```{warning}
 These builds are for the two boards above. Their pinout differs from the original ATS-Mini receiver.
 ```
 
-A firmware archive contains the following files:
+The `.bin` files are **application images only** (address `0x10000`). They have no bootloader or partition table, so they cannot be the first install on a blank or other-firmware board.
 
-1. `CHANGELOG.md` - a text file that describes what's new in each firmware version
-2. `ats-mini.ino.bootloader.bin` - a bootloader (flash it at the bootloader address from the table above)
-3. `ats-mini.ino.partitions.bin` - a partition table (should be flashed at address **`0x8000`**)
-4. `ats-mini.ino.bin` - a firmware itself (should be flashed at address **`0x10000`**)
-5. `ats-mini.ino.merged.bin` - the three previous files combined into one (should be flashed at address **`0x0`**)
+A build of your own (see [Development](development.md)) also produces:
 
-So, you need to flash your receiver using **just one** of the following two ways:
+1. `ats-mini.ino.bootloader.bin` - bootloader (address `0x0` on ESP32-S3, `0x1000` on ESP32)
+2. `ats-mini.ino.partitions.bin` - partition table (**`0x8000`**)
+3. `ats-mini.ino.bin` - the firmware (**`0x10000`**)
+4. `ats-mini.ino.merged.bin` - the three combined (**`0x0`**). Flashing it **resets the settings**.
 
-- Flash the three files (**2** - `bootloader`, **3** - `partitions`, **4** - `firmware` using the right addresses. The receiver settings might be reset in some versions.
+## Writing a release file over USB
 
-**OR**
+Only for a radio that already runs Amberwave (V3S: 2.34 or later). Settings are kept. Install [uv](https://docs.astral.sh/uv/getting-started/installation/), put the radio in [download mode](cautions.md#usb-flashing-boot-and-reset) and run, for the V3S:
 
-- Only flash the last file (**5** - `merged`) using the **`0x0`** address. The receiver settings will be always reset.
-
-```{important}
-**V3S:** the first install of a version with updates over Wi-Fi (2.34 or later) must be done over USB with the **merged** file, because it has a new partition table. Write down your settings (Cal/PPM, callsign, Wi-Fi networks) first. Later versions can be installed [over Wi-Fi](#updating-over-wi-fi-v3s).
+```shell
+uvx --from esptool esptool.py --chip esp32s3 --port SERIAL_PORT --baud 921600 write-flash 0x10000 amberwave-v3s.bin
 ```
 
-```{note}
-**V3S:** an update over Wi-Fi can leave the receiver booting from the second firmware slot (`app1`). The boot selection (`otadata`) is stored separately from the firmware, so writing `ats-mini.ino.bin` at `0x10000`, alone or as one of the three files, does not change it and **the old firmware keeps running**. When flashing over USB, either use the **merged** file, or also erase the boot selection:
-`uvx --from esptool esptool.py --chip esp32s3 --port SERIAL_PORT erase-region 0xe000 0x2000`
+```shell
+uvx --from esptool esptool.py --chip esp32s3 --port SERIAL_PORT erase-region 0xe000 0x2000
 ```
+
+The second command is needed on the V3S: after an update over Wi-Fi the radio may boot from the second firmware slot, and **the old firmware keeps running**. It erases only that boot selection.
+
+For the classic board only one command is needed:
+
+```shell
+uvx --from esptool esptool.py --chip esp32 --port SERIAL_PORT --baud 921600 write-flash 0x10000 amberwave-classic.bin
+```
+
+Then press **RESET** or switch off and on, and check the version in **About**.
 
 ## Updating over Wi-Fi (V3S)
 
@@ -50,19 +73,23 @@ Only the V3S can be updated this way; the classic board is always flashed over U
 
 ### Online update
 
-On the radio: **Menu** -> **System** -> **Update**, then **Check** and **Install** (push twice). On the web page: **Settings** -> **Firmware** -> **Online**. The radio reads `manifest.json` of the latest GitHub release of the repository, downloads the V3S image over HTTPS and switches to it only if its size, SHA-256 and board match. The new version is then confirmed or rolled back as below. Under **Source** the repository or the whole manifest address can be changed (plain `http` only for LAN addresses).
+On the radio: **Menu → System → Update**, then **Check** and **Install** (push twice). On the web page: **Menu → System → Firmware → Online**. The radio reads `manifest.json` of the latest **stable** GitHub release, downloads the V3S image over HTTPS and installs it only if its size, SHA-256 and board match. Pre-releases (beta) are not offered. The new version is then confirmed or rolled back as below. Under **Source** the repository or the whole manifest address can be changed (plain `http` only for LAN addresses).
+
+* v2.37 cannot download over HTTPS: update it by [upload](#from-a-file) or USB.
+* The download code up to v2.40 can occasionally fail or restart the radio. Check the version afterwards and try again, or use upload or USB.
+* 🧪 From the 2.41 beta on, the radio switches everything else off during an install (speaker muted, web page unavailable) and restarts if it fails. This applies to updates started **from** the beta.
 
 ### From a file
 
-1. Download the `-v3s` archive and unpack it.
-2. Open the web page of the receiver, then **Settings** -> **Firmware**.
-3. Choose **`ats-mini.ino.bin`** (not the merged file), press **Upload** and confirm.
+1. Download `amberwave-v3s.bin` from the release.
+2. Open the web page of the receiver, then **Menu → System → Firmware**.
+3. Choose the file, press **Upload** and confirm.
 4. Keep the receiver powered until the page reloads, and for 30 more seconds while the new version is being confirmed. A reset or power loss during that time brings back the previous version. So does a new version that cannot bring up Wi-Fi.
 
 Your settings are kept.
 
 ```{warning}
-Anyone who can open the web page can install firmware, and the file is not signed. Set a user name and password for the web page (they then protect the update too, but travel unencrypted), keep the receiver on a network you trust, and never expose it to the Internet.
+Without a web login anyone who can open the web page on your network can install firmware, and the file is not signed. Set a login (it travels unencrypted), keep the receiver on a network you trust, and never expose it to the Internet.
 ```
 
 ## Flash using a web browser
@@ -79,12 +106,12 @@ On Linux, please make sure that the user account that runs your browser has the 
 2. A new serial port should appear. On Windows check the USB Serial COM port in the Windows Device Manager, on macOS it will look like `/dev/tty.usbmodemXXXX`, on Linux like `/dev/ttyACMX`.
 3. Open the following link: <https://espressif.github.io/esptool-js/>
 4. Press the `Connect` button and choose the right serial port.
-5. Add either the three separate firmware files at the [right addresses](#firmware-files), or the merged one at `0x0`.
+5. Add your own build: the three separate files at the [right addresses](#firmware-files), or the merged one at `0x0` (resets the settings). For a release file see [Writing a release file over USB](#writing-a-release-file-over-usb).
 6. Press the `Program` button.
 7. Wait until the following text will appear in the black serial log window: `Leaving... Hard resetting via RTS pin...`
 8. Press the `Disconnect` button.
-9. Power off and power on the receiver.
-10. Check out the firmware version in Menu -> Settings -> About on the receiver.
+9. Press RESET, or switch the receiver off and on.
+10. Check out the firmware version in **About** (V3S: Menu -> System -> About; classic: Menu -> Settings -> About) on the receiver.
 
 ![](_static/esp-web-flasher.png)
 
@@ -102,11 +129,11 @@ Works on: Windows
 8. After checking all information is correct, press the `START` button.
 9. Wait until the following text will appear in the black log window: `is stub and send flash finish`
 10. Power off and power on the receiver.
-11. Check out the firmware version in Menu -> Settings -> About on the receiver.
+11. Check out the firmware version in **About** on the receiver.
 
 ![](_static/flash-download-tool.png)
 
-## esptool.py
+## esptool.py (your own build)
 
 Works on: Windows, macOS, Linux
 
@@ -121,5 +148,5 @@ Works on: Windows, macOS, Linux
 
    uvx --from esptool esptool.py --chip esp32s3 --port SERIAL_PORT --baud 921600 --before default-reset --after hard-reset write-flash -z --flash-mode keep --flash-freq keep --flash-size keep 0x0 ats-mini.ino.merged.bin
    ```
-   On a V3S that has ever been updated over Wi-Fi, the first command (or writing only `0x10000`) also needs the boot selection erased, see the note under [Firmware files](#firmware-files).
-4. Check out the firmware version in Menu -> Settings -> About on the receiver.
+   On a V3S that has ever been updated over Wi-Fi, the first command (or writing only `0x10000`) also needs the boot selection erased, see [Writing a release file over USB](#writing-a-release-file-over-usb).
+4. Check out the firmware version in **About** on the receiver.

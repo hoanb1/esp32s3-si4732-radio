@@ -10,6 +10,26 @@ The `v3s` firmware samples the receiver audio with the ESP32-S3 ADC. FT8/FT4 dec
 
 Solder it with the power and the battery disconnected. Tuning and the speaker do not depend on it. The standalone sketch `tools/v3s-probe` prints the DC level and signal swing measured on IO11, which tells whether the wire carries audio.
 
+### V3S board with the wire fitted
+
+![Opened V3S receiver with the red audio wire](../hardware/v3s-open.jpg)
+
+*The author's V3S unit, opened: board (top), battery and speaker (bottom). The loose red wire on the board is the audio mod. QR codes and serial numbers are covered.*
+
+![Close view of the wire from SI4732 pin 1 to IO11](../hardware/v3s-io11-wire.jpg)
+
+*The same unit: SI4732 `LOUT` (pin 1) to ESP32-S3 `IO11`. Use a thin insulated wire and check for solder bridges to the neighbouring pads.*
+
+### V3.2 board (unconfirmed)
+
+![V3.2 board with the IO11 pad and the SI4732 marked](../hardware/v32-board.jpg)
+
+*A board marked V3.2: where the IO11 pad and the SI4732 are.*
+
+```{warning}
+**Unconfirmed.** It is not verified that a V3.2 board needs this wire, that adding it is safe, or that Amberwave works on V3.2. The print under the module mentions GPIO11, so the board may already connect it. Measure first (`tools/v3s-probe`) and do not solder on the strength of this photo.
+```
+
 ## BOOT and RESET buttons
 
 Some of the ESP32-SI4732 receivers do not have the BOOT and RESET buttons soldered in. You will need these buttons if you want to recover a receiver that was bricked because of a failed flashing process.

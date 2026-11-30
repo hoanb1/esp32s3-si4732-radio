@@ -1,6 +1,6 @@
 # Amberwave
 
-**v2.36** · Source: [github.com/hoanb1/amberwave](https://github.com/hoanb1/amberwave)
+**Stable: v2.40** · Next: **2.41 beta** (pre-release, not fully tested) · Source: [github.com/hoanb1/amberwave](https://github.com/hoanb1/amberwave)
 
 ![](docs/source/_static/esp32-si4732-ui-theme.jpg)
 
@@ -15,7 +15,7 @@ The sketch folder and firmware file names are still `ats-mini` / `ats-mini.ino.*
 
 Wiring is defined in [`ats-mini/Board.h`](ats-mini/Board.h). Build with `arduino-cli compile --profile <profile> ats-mini`; for `v3s` use `PROFILE=v3s make -C ats-mini build`, which also selects the partition table needed for updates over Wi-Fi.
 
-Release 2.36 is dated 2026-11-29 (see the [changelog](CHANGELOG.md)). The About screen shows the build date; Makefile and CI builds add the git commit (`+` marks uncommitted changes). With plain `arduino-cli` pass `--build-property "compiler.cpp.extra_flags=-DGIT_HASH=$(git rev-parse --short=7 HEAD)"` to get it too.
+Changes are listed in the [changelog](CHANGELOG.md). The About screen shows the build date; Makefile and CI builds add the git commit (`+` marks uncommitted changes). With plain `arduino-cli` pass `--build-property "compiler.cpp.extra_flags=-DGIT_HASH=$(git rev-parse --short=7 HEAD)"` to get it too.
 
 Based on the following sources:
 
@@ -29,13 +29,45 @@ The shortwave schedule that "Load EiBi" downloads (<http://eibispace.de/dx/sked-
 by Eike Bierwirth, [EiBi](http://eibispace.de/), from sources that include HFCC. EiBi allows free use and
 distribution and gives no warranty.
 
-## Releases
+## Quick start (V3S)
 
-Check out the [Releases](https://github.com/hoanb1/amberwave/releases) page.
+| | Do | How |
+|---|---|---|
+| ⬇️ | **Install** | <https://hoan.uk/hardware/amberwave> in Chrome or Edge on a computer: hold **BOOT**, plug in USB, release, press **Install** |
+| 🎛️ | **Move** | Turn the knob to pick an element. Click opens it, hold (0.8 s) goes back |
+| 📻 | **Mode**, then **Band** | Click, turn in the drop list, click. Mode leads: Band offers only bands that mode can use |
+| 🔊 | **Volume** | Click the speaker, turn. Mute: see the [guide](docs/source/manual.md#quick-guide-v3s) |
+| 🔍 | **Scan** | Click **Scan**, turn through the stations found |
+| ★ | **Memory** | Click the station name |
+| 🔄 | **Update** | **Menu → System → Update**: **Check**, then **Install** twice |
+
+On the web page, click or tap the same items. Full steps: [user guide](docs/source/manual.md#quick-guide-v3s).
+
+## ⚠️ Notes and caution
+
+* The web page has **no password by default**. Anyone on your network can control the radio. Never expose it to the Internet.
+* A full USB flash (merged file or **First install**) **erases the settings**. [Back up first](docs/source/cautions.md#back-up-before-a-full-usb-flash).
+* Transmitting (classic board only) needs an **amateur radio licence**, a low-pass filter and a proper antenna or dummy load.
+
+All of them: [Notes and caution](docs/source/cautions.md). Hardware mod photos: [hardware mods](docs/source/mods.md#v3s-audio-wire-to-io11).
+
+## Versions
+
+| | Version | How to get it |
+|---|---|---|
+| ✅ Stable | **v2.40** | Online update, <https://hoan.uk/hardware/amberwave>, [Releases](https://github.com/hoanb1/amberwave/releases/latest) |
+| 🧪 Beta | **2.41 beta**, not fully tested | By hand from the GitHub [pre-release](https://github.com/hoanb1/amberwave/releases), at your own risk |
+
+The radio's online update and the hoan.uk installer follow only the latest stable release. See [Versions and beta](docs/source/versions.md).
 
 ## Documentation
 
-The hardware, software and flashing documentation is available at <https://esp32-si4732.github.io/ats-mini/>
+* [User guide and manual](docs/source/manual.md)
+* [Install, update and flash](docs/source/flash.md) · [Backup and recovery](docs/source/recovery.md)
+* [Notes and caution](docs/source/cautions.md) · [Versions and beta](docs/source/versions.md)
+* [Hardware mods](docs/source/mods.md) · [Hardware notes](docs/source/hardware.md)
+
+Documentation of the upstream ATS-Mini project: <https://esp32-si4732.github.io/ats-mini/>
 
 ## UI principle (V3S)
 
