@@ -13,6 +13,7 @@
 #include <esp_http_client.h>
 #include <esp_https_ota.h>
 #include <esp_ota_ops.h>
+#include <mbedtls/platform.h>
 #include <mbedtls/sha256.h>
 
 #define UPD_TASK_STACK    10240         // the TLS handshake runs on it
@@ -21,6 +22,7 @@
 #define UPD_MANIFEST_MAX  4096
 #define UPD_REDIRECTS     5
 #define UPD_URL_MAX       200
+#define UPD_TLS_PSRAM_MIN 512           // bytes: TLS blocks from this size come from PSRAM
 
 // Part of every image built for this board. An image without it is refused after the download,
 // whatever its manifest says (the chip alone does not tell ESP32-S3 boards apart)
@@ -396,8 +398,20 @@ static bool claim(uint8_t state, uint8_t from)
   return ok;
 }
 
+// The prebuilt mbedTLS allocates from internal RAM only, where the two 16 KB record buffers of
+// a TLS connection do not fit (mbedtls_ssl_setup -0x7F00). Blocks of some size go to PSRAM.
+// Both kinds are released by heap_caps_free, as is whatever the old allocator handed out
+static void *tlsCalloc(size_t n, size_t size)
+{
+  void *p = NULL;
+  if (size && n >= UPD_TLS_PSRAM_MIN / size)
+    p = heap_caps_calloc(n, size, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+  return p ? p : heap_caps_calloc(n, size, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+}
+
 static bool start(uint8_t state, uint8_t from, TaskFunction_t task)
 {
+  mbedtls_platform_set_calloc_free(tlsCalloc, heap_caps_free);
   if (updBusy()) return false;
   if (WiFi.status() != WL_CONNECTED) { fail("No Wi-Fi"); return false; }
   if (!claim(state, from)) return false;
