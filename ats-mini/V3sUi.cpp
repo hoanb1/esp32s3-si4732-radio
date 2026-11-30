@@ -31,8 +31,8 @@ static const V3sFont *const fonts[] =
 
 static const V3sIcon *const icons[] =
 {
-  &I_CLOCK13, &I_WIFI15, &I_SAVE12, &I_STEP11, &I_BW11, &I_VOL11, &I_AGC11, &I_STEREO16, &I_TOWER13,
-  &I_TUNE14, &I_VOL14, &I_MEM14, &I_MENU14, &I_CLOCK12, &I_WIFI14, &I_CLOCK11, &I_RX10, &I_UP10, &I_BOLT10,
+  &I_CLOCK13, &I_WIFI11, &I_SAVE12, &I_STEP11, &I_BW11, &I_VOL11, &I_AGC11, &I_STEREO16, &I_TOWER13,
+  &I_TUNE14, &I_MEM14, &I_MENU14, &I_CLOCK12, &I_WIFI14, &I_CLOCK11, &I_RX10, &I_UP10, &I_BOLT10,
   &I_BACK, &I_MODE, &I_BAND, &I_VIEW, &I_CLEAR, &I_VOLUME, &I_STEPS, &I_SEEK,
   &I_SCAN, &I_MEMORY, &I_SQUELCH, &I_BANDWIDTH, &I_AGC, &I_AVC, &I_SOFTMUTE, &I_GEAR,
   &I_TARGET, &I_INFO, &I_SUN, &I_RDS, &I_CLOCK, &I_GLOBE, &I_PALETTE, &I_LAYOUT,
@@ -309,7 +309,7 @@ static void statusVolume()
   bool focus = focused(V3E_VOLUME);
   bool edit = currentCmd == CMD_VOLUME;
   bool on = focus || edit;
-  if(on) spr.fillRoundRect(158, 2, 51, 15, 4, edit ? V3C_AMBER : V3C_LIME);
+  if(on) spr.fillRoundRect(183, 2, 49, 15, 4, edit ? V3C_AMBER : V3C_LIME);
 
   bool muted = muteOn(MUTE_MAIN) || ft8IsSpeakerMuted() || !powerSpeakerOn;
   char buf[12];
@@ -322,11 +322,11 @@ static void statusVolume()
   bool off = muted || ampOff();
   uint16_t color = muted ? V3C_RED : off ? V3C_AMBER : V3C_LIME;
   // Colours would vanish on the highlight: there the stroke and the word say it
-  v3sIcon(VI_VOL14, 161, 3, on ? V3C_BG : color);
-  if(off) strike(161, 3, 14, on ? V3C_BG : color, on ? (edit ? V3C_AMBER : V3C_LIME) : V3C_PANEL);
-  v3sText(178, 14, buf, VF_11X, on ? V3C_BG : muted ? V3C_RED : V3C_TEXT, V3_LEFT, 31);
+  v3sIcon(VI_VOL11, 186, 4, on ? V3C_BG : color);
+  if(off) strike(186, 4, 11, on ? V3C_BG : color, on ? (edit ? V3C_AMBER : V3C_LIME) : V3C_PANEL);
+  v3sText(200, 14, buf, VF_11X, on ? V3C_BG : muted ? V3C_RED : V3C_TEXT, V3_LEFT, 32);
   // Countdown to the auto exit
-  if(edit) spr.fillRect(158, 17, 51 * v3sIdleLeft / 10, 2, V3C_TEXT);
+  if(edit) spr.fillRect(183, 17, 49 * v3sIdleLeft / 10, 2, V3C_TEXT);
 }
 
 void v3sStatusBar()
@@ -343,7 +343,7 @@ void v3sStatusBar()
     v3sText(62, 14, TH.name, VF_105B, V3C_AMBER, V3_LEFT, 78);
   else
   {
-    int w = v3sText(62, 14, getWiFiIPAddress(), VF_105B, V3C_MUTED, V3_LEFT, sleepTimerLeft() ? 61 : 93);
+    int w = v3sText(62, 14, getWiFiIPAddress(), VF_105B, V3C_MUTED, V3_LEFT, sleepTimerLeft() ? 84 : 116);
     v3sFocusRing(V3E_IP, 59, 0, w + 6, 19);
   }
   // The running Sleep Timer and its minutes, between the address and the speaker
@@ -352,35 +352,35 @@ void v3sStatusBar()
     char left[4];
     snprintf(left, sizeof(left), "%u", sleepTimerLeft());
     // A crescent smaller than the menu icon: three digits must fit beside it
-    spr.fillSmoothCircle(131, 10, 5, V3C_AMBER);
-    spr.fillSmoothCircle(134, 8, 4, V3C_PANEL);
-    v3sText(155, 14, left, VF_105B, V3C_AMBER, V3_RIGHT);
-    v3sFocusRing(V3E_TIMER, 123, 0, 35, 19);
+    spr.fillSmoothCircle(156, 10, 5, V3C_AMBER);
+    spr.fillSmoothCircle(159, 8, 4, V3C_PANEL);
+    v3sText(180, 14, left, VF_105B, V3C_AMBER, V3_RIGHT);
+    v3sFocusRing(V3E_TIMER, 148, 0, 35, 19);
   }
 
-  if(switchThemeEditor()) v3sIcon(VI_SAVE12, 143, 3, V3C_AMBER);
+  if(switchThemeEditor()) v3sIcon(VI_SAVE12, 168, 3, V3C_AMBER);
   statusVolume();
 
-  V3sWifiState wifi = v3sWifiIcon(VI_WIFI15, 214, 2, 15);
+  V3sWifiState wifi = v3sWifiIcon(VI_WIFI11, 236, 4, 11);
   if(wifi == V3_WIFI_ON)
   {
     snprintf(buf, sizeof(buf), "%d", (int)WiFi.RSSI());
-    v3sText(231, 14, buf, VF_105B, V3C_TEXT);
+    v3sText(249, 14, buf, VF_105B, V3C_TEXT);
   }
   else if(wifi == V3_WIFI_AP)
-    v3sText(231, 14, "AP", VF_105B, V3C_AMBER);
-  v3sFocusRing(V3E_WIFI, 211, 0, 46, 19);
+    v3sText(249, 14, "AP", VF_105B, V3C_AMBER);
+  v3sFocusRing(V3E_WIFI, 233, 0, 40, 19);
 
   int percent = batteryPercent();
-  v3sBattery(262, 5, 15, 9, percent);
+  v3sBattery(275, 6, 13, 8, percent);
   if(percent < 0)
-    v3sIcon(VI_BOLT10, 288, 4, V3C_AMBER);
+    v3sIcon(VI_BOLT10, 295, 4, V3C_AMBER);
   else
   {
     snprintf(buf, sizeof(buf), "%d%%", percent);
-    v3sText(317, 14, buf, VF_11X, V3C_TEXT, V3_RIGHT);
+    v3sText(318, 14, buf, VF_105B, V3C_TEXT, V3_RIGHT);
   }
-  v3sFocusRing(V3E_BATTERY, 258, 0, 62, 19);
+  v3sFocusRing(V3E_BATTERY, 272, 0, 48, 19);
 }
 
 // Signal history, newest last

@@ -54,55 +54,93 @@ static const char *channelName()
   return(name);
 }
 
-static void drawSignalRow()
+// Signal meter, on the row of Mode and Band: S units, bar, RSSI and SNR
+static void drawSignal()
 {
   char buf[16];
   int strength = getStrength(rssi);   // 1..17: S0..S9, then +10..+60 dB
 
-  const char *name = getStationName();
-  if((uint8_t)*name == 0xFF) name++;
-  // A calling frequency name alone would read as "decoder on"
-  if(!strcmp(name, "FT8")) name = "FT8 dial";
-  else if(!strcmp(name, "SSTV")) name = "SSTV dial";
-  // This line leads to Memory: without a station name it says so
-  int w;
-  if(*name)
-  {
-    v3sIcon(VI_TOWER13, 83, 94, V3C_TEXT);
-    w = v3sText(99, 105, name, VF_13X, V3C_TEXT, V3_LEFT, 218);
-  }
-  else
-  {
-    const char *saved = channelName();
-    v3sIcon(VI_MEM14, 83, 93, *saved ? V3C_TEXT : V3C_MUTED);
-    w = *saved ? v3sText(99, 105, saved, VF_13X, V3C_TEXT, V3_LEFT, 218)
-               : v3sText(99, 105, "Memory", VF_11B, V3C_MUTED);
-  }
-  const char *rds = rdsLine();
-  if(*rds && 317 - (99 + w + 8) > 30)
-    v3sText(317, 105, rds, VF_11B, V3C_MUTED, V3_RIGHT, 317 - (99 + w + 8));
-
   if(strength <= 10) snprintf(buf, sizeof(buf), "S%d", strength - 1);
   else snprintf(buf, sizeof(buf), "+%d", (strength - 10) * 10);
-  v3sText(84, 119, buf, VF_11X, V3C_GOOD);
+  v3sText(171, 34, buf, VF_11X, V3C_GOOD);
 
   for(int i = 0 ; i < 12 ; i++)
   {
     bool on = i < strength * 12 / 17;
     // Starts clear of the widest label ("+60")
-    spr.fillRect(108 + i * 6, 110, 5, 10, !on ? V3C_OFF : i < 8 ? V3C_GOOD : V3C_AMBER);
+    spr.fillRect(193 + i * 3, 25, 2, 10, !on ? V3C_OFF : i < 8 ? V3C_GOOD : V3C_AMBER);
   }
 
-  int x = 188 + v3sText(188, 119, "RSSI ", VF_10B, V3C_MUTED);
-  snprintf(buf, sizeof(buf), "%u", rssi);
-  x += v3sText(x, 119, buf, VF_11X, V3C_TEXT);
-  v3sText(x, 119, " dBuV", VF_10B, V3C_MUTED);
+  // From the right: SNR, then RSSI before it
   snprintf(buf, sizeof(buf), "%u", snr);
-  w = v3sTextWidth(buf, VF_11X);
-  v3sText(317, 119, buf, VF_11X, V3C_TEXT, V3_RIGHT);
-  v3sText(317 - w, 119, "SNR ", VF_10B, V3C_MUTED, V3_RIGHT);
-  v3sFocusRing(V3E_STATION, 81, 91, 239, 18);
-  v3sFocusRing(V3E_SIGNAL, 81, 107, 239, 16);
+  int x = 318 - v3sTextWidth(buf, VF_11X);
+  v3sText(318, 34, buf, VF_11X, V3C_TEXT, V3_RIGHT);
+  x -= v3sText(x - 1, 34, "SNR", VF_10B, V3C_MUTED, V3_RIGHT) + 6;
+  snprintf(buf, sizeof(buf), "%u", rssi);
+  v3sText(x, 34, buf, VF_11X, V3C_TEXT, V3_RIGHT);
+  v3sText(x - v3sTextWidth(buf, VF_11X) - 1, 34, "RSSI", VF_10B, V3C_MUTED, V3_RIGHT);
+
+  v3sFocusRing(V3E_SIGNAL, 167, 20, 153, 20);
+}
+
+// The station name on one line, in the largest font it fits, else on two lines.
+// Returns the baseline of the last line used
+static int drawName(const char *name, bool oneLine)
+{
+  const int x = 99, maxW = 219;
+  static const V3sFontId fonts[] = { VF_17X, VF_15X, VF_13X };
+
+  // Beside the radio text only one smaller line is free
+  for(int i = oneLine ? 1 : 0 ; i < ITEM_COUNT(fonts) ; i++)
+    if(v3sTextWidth(name, fonts[i]) <= maxW)
+    {
+      int y = oneLine ? 106 : 112;
+      v3sText(x, y, name, fonts[i], V3C_TEXT);
+      return y;
+    }
+  if(oneLine)
+  {
+    v3sText(x, 106, name, VF_13X, V3C_TEXT, V3_LEFT, maxW);
+    return 106;
+  }
+
+  // Break at the last space the first line holds, else inside the word
+  char head[64];
+  int cut = 0, space = 0, len = strlen(name);
+  while(cut < len && cut < (int)sizeof(head) - 1)
+  {
+    memcpy(head, name, cut + 1);
+    head[cut + 1] = '\0';
+    // Never between the bytes of one UTF-8 character
+    if(((uint8_t)name[cut + 1] & 0xC0) != 0x80 && v3sTextWidth(head, VF_13X) > maxW) break;
+    if(name[cut] == ' ') space = cut;
+    cut++;
+  }
+  if(space) cut = space;
+  while(cut && ((uint8_t)name[cut] & 0xC0) == 0x80) cut--;
+  memcpy(head, name, cut);
+  head[cut] = '\0';
+  v3sText(x, 105, head, VF_13X, V3C_TEXT);
+  v3sText(x, 120, name + cut + (name[cut] == ' '), VF_13X, V3C_TEXT, V3_LEFT, maxW);
+  return 120;
+}
+
+static void drawStationRows()
+{
+  const char *name = getStationName();
+  if((uint8_t)*name == 0xFF) name++;
+  // A calling frequency name alone would read as "decoder on"
+  if(!strcmp(name, "FT8")) name = "FT8 dial";
+  else if(!strcmp(name, "SSTV")) name = "SSTV dial";
+  const char *rds = rdsLine();
+  // This line leads to Memory: without a station name it says so
+  bool rdsName = *name;
+  if(!rdsName) name = channelName();
+  v3sIcon(rdsName ? VI_TOWER13 : VI_MEM14, 83, 95, *name ? V3C_TEXT : V3C_MUTED);
+  if(*name) drawName(name, *rds);
+  else v3sText(99, 106, "Memory", VF_11B, V3C_MUTED);
+  if(*rds) v3sText(99, 120, rds, VF_11B, V3C_MUTED, V3_LEFT, 219);
+  v3sFocusRing(V3E_STATION, 81, 91, 239, 33);
 }
 
 // The V3S main screen of every mode (docs/design/unified-modes.md). The decoder
@@ -145,13 +183,15 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
 
   if(currentMode == FM && rx.getCurrentPilot())
   {
-    v3sIcon(VI_STEREO16, 250, 22, V3C_GOOD);
-    v3sText(317, 34, "Stereo", VF_11X, V3C_GOOD, V3_RIGHT);
-    v3sFocusRing(V3E_STEREO, 246, 20, 74, 20);
+    // Over the frequency unit
+    v3sIcon(VI_STEREO16, 290, 47, V3C_GOOD);
+    v3sText(318, 74, "Stereo", VF_105X, V3C_GOOD, V3_RIGHT);
+    v3sFocusRing(V3E_STEREO, 277, 43, 43, 35);
   }
 
+  drawSignal();
   v3sFrequency(hl);
-  drawSignalRow();
+  drawStationRows();
 
   // Left column: radio settings (menus have screens of their own)
   v3sInfoPanel();
