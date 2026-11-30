@@ -117,7 +117,7 @@ static void drawList(uint16_t cmd)
 
   if(nav || station) v3sFooter("move", "select", "back");
   else if(memory) v3sFooter("choose", push, "back");
-  else v3sFooter(cmd == CMD_PSKR || cmd == CMD_WIFIMODE ? "move" : "preview", push, "back");
+  else v3sFooter(cmd == CMD_PSKR || cmd == CMD_WIFIMODE || cmd == CMD_POWER ? "move" : "preview", push, "back");
 }
 
 static void scanFreqText(char *out, size_t size, uint32_t freq, bool fm)

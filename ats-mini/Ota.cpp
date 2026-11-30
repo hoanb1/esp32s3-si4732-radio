@@ -201,6 +201,8 @@ void otaRegisterRoutes(AsyncWebServer &server)
   }, otaUpload);
 }
 
+bool otaUnconfirmed() { return otaPending(); }
+
 void otaTickTime()
 {
   if (otaRestartAt && (int32_t)(millis() - otaRestartAt) >= 0)

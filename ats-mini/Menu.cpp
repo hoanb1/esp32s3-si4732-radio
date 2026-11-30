@@ -20,6 +20,7 @@
 #include "FreqUnit.h"
 #include "BandScan.h"
 #include "DecodeRx.h"
+#include "PowerSave.h"
 
 //
 // Bands Menu
@@ -155,11 +156,12 @@ static bool menuAvailable(int idx)
 #define MENU_SCROLL       8
 #define MENU_SLEEP        9
 #define MENU_SLEEPMODE    10
-#define MENU_LOADEIBI     11
-#define MENU_WIFIMODE     12
-#define MENU_STATION      13
-#define MENU_PSKR         14
-#define MENU_ABOUT        15
+#define MENU_POWER        11
+#define MENU_LOADEIBI     12
+#define MENU_WIFIMODE     13
+#define MENU_STATION      14
+#define MENU_PSKR         15
+#define MENU_ABOUT        16
 
 
 int8_t settingsIdx = MENU_BRIGHTNESS;
@@ -177,6 +179,7 @@ static const char *settings[] =
   "Scroll Dir.",
   "Sleep",
   "Sleep Mode",
+  "Power",
   "Load EiBi",
   "Wi-Fi",
   "Station",
@@ -726,6 +729,14 @@ static void clickWiFiMode(uint8_t mode, bool shortPress)
   netInit(mode);
 }
 
+// The highlighted power mode, applied when pushed
+static uint8_t powerPreview;
+
+static void doPowerMode(int16_t enc)
+{
+  powerPreview = wrap_range(powerPreview, enc, 0, POWER_MODES - 1);
+}
+
 static void doRDSMode(int16_t enc)
 {
   rdsModeIdx = wrap_range(rdsModeIdx, enc, 0, LAST_ITEM(rdsMode));
@@ -1194,6 +1205,7 @@ static void clickSettings(int cmd, bool shortPress)
       break;
     case MENU_STATION:    currentCmd = CMD_STATION; stationEditStart(); break;
     case MENU_PSKR:       currentCmd = CMD_PSKR;      break;
+    case MENU_POWER:      currentCmd = CMD_POWER; powerPreview = powerModeIdx; break;
     case MENU_ABOUT:      currentCmd = CMD_ABOUT;     break;
 
     case MENU_LOADEIBI:
@@ -1277,6 +1289,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_ABOUT:     doAbout(enc);break;
     case CMD_STATION:   stationEditRotate(enc);break;
     case CMD_PSKR:      pskrSetEnabled(!pskrEnabled());break;
+    case CMD_POWER:     doPowerMode(scrollDirection * enc);break;
     case CMD_FT8VIEW:   doFt8View(scrollDirection * enc);break;
     default:            return(false);
   }
@@ -1349,6 +1362,7 @@ bool clickHandler(uint16_t cmd, bool shortPress)
     case CMD_MEMORY:   clickMemory(memoryIdx, shortPress);break;
     case CMD_WIFIMODE: clickWiFiMode(wifiModeIdx, shortPress);break;
     case CMD_STATION:  stationEditClick();break;
+    case CMD_POWER:    currentCmd = CMD_NONE; powerSet(powerPreview); break;
     case CMD_AUTOCAL:  autoCalMenuClick();break;
     case CMD_CALMENU:  clickCalibration();break;
     case CMD_PPM:
@@ -1648,6 +1662,25 @@ static void drawWiFiMode(int x, int y, int sx)
 
     spr.setTextDatum(MC_DATUM);
     spr.drawString(wifiModeDesc[abs((wifiModeIdx+count+i)%count)], 40+x+(sx/2), 64+y+(i*16), 2);
+  }
+}
+
+static void drawPower(int x, int y, int sx)
+{
+  drawCommon(settings[MENU_POWER], x, y, sx, true);
+
+  for(int i=-1 ; i<2 ; i++)
+  {
+    const char *s = powerModeDesc[(powerPreview + POWER_MODES + i) % POWER_MODES];
+    if(i==0) {
+      drawZoomedMenu(s);
+      spr.setTextColor(TH.menu_hl_text, TH.menu_hl_bg);
+    } else {
+      spr.setTextColor(TH.menu_item);
+    }
+
+    spr.setTextDatum(MC_DATUM);
+    spr.drawString(s, 40+x+(sx/2), 64+y+(i*16), 2);
   }
 }
 
@@ -2146,6 +2179,7 @@ void drawSideBar(uint16_t cmd, int x, int y, int sx)
     case CMD_SLEEPMODE: drawSleepMode(x, y, sx); break;
     case CMD_WIFIMODE:  drawWiFiMode(x, y, sx);  break;
     case CMD_PSKR:      drawPskr(x, y, sx);      break;
+    case CMD_POWER:     drawPower(x, y, sx);     break;
     case CMD_ZOOM:      drawZoom(x, y, sx);      break;
     case CMD_SCROLL:    drawScrollDir(x, y, sx); break;
     case CMD_UTCOFFSET: drawUTCOffset(x, y, sx); break;

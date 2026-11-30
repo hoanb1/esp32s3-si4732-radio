@@ -9,6 +9,7 @@
 #include "AutoCal.h"
 #include "FreqUnit.h"
 #include "V3sUi.h"
+#include "PowerSave.h"
 
 // Time of inactivity to start writing preferences
 #define STORE_TIME    10000
@@ -337,6 +338,12 @@ void prefsSave(uint32_t items)
     prefs.putShort("UsbOfs",      usbOffsetHz);    // USB offset, Hz
     prefs.putShort("LsbOfs",      lsbOffsetHz);    // LSB offset, Hz
     prefs.putULong64("FreqUnit",  freqUnits);      // kHz/MHz choice per band
+    prefs.putUChar("PowerMode",   powerModeIdx);   // Power mode
+    prefs.putBool("PsValid",      powerSaved.valid);     // Values Normal restores
+    prefs.putUChar("PsWiFi",      powerSaved.wifi);
+    prefs.putUShort("PsBrt",      powerSaved.brt);
+    prefs.putUShort("PsSleep",    powerSaved.sleep);
+    prefs.putUChar("PsSlpMode",   powerSaved.sleepMode);
 
     // Done with global settings
     prefs.end();
@@ -430,6 +437,13 @@ bool prefsLoad(uint32_t items)
     usbOffsetHz    = prefs.getShort("UsbOfs", usbOffsetHz);     // USB offset, Hz
     lsbOffsetHz    = prefs.getShort("LsbOfs", lsbOffsetHz);     // LSB offset, Hz
     freqUnits      = prefs.getULong64("FreqUnit", freqUnits);   // kHz/MHz choice per band
+    powerModeIdx   = prefs.getUChar("PowerMode", powerModeIdx); // Power mode
+    if(powerModeIdx >= POWER_MODES) powerModeIdx = POWER_NORMAL;
+    powerSaved.valid     = prefs.getBool("PsValid", false);     // Values Normal restores
+    powerSaved.wifi      = prefs.getUChar("PsWiFi", wifiModeIdx);
+    powerSaved.brt       = prefs.getUShort("PsBrt", currentBrt);
+    powerSaved.sleep     = prefs.getUShort("PsSleep", currentSleep);
+    powerSaved.sleepMode = prefs.getUChar("PsSlpMode", sleepModeIdx);
 
     // Done with global settings
     prefs.end();

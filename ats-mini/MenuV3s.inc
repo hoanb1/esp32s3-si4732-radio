@@ -76,9 +76,10 @@ static const V3sItem v3sNetworkItems[] =
 };
 static const V3sItem v3sSystemItems[] =
 {
+  {"Power", VI_POWER, ACT_EDIT, CMD_POWER},
   {"Calibration", VI_TARGET, ACT_PAGE, PG_CAL},
   {"FM", VI_RDS, ACT_PAGE, PG_FM},
-  {"Sleep now", VI_POWER, ACT_SLEEPNOW, 0},
+  {"Sleep now", VI_MOON, ACT_SLEEPNOW, 0},
   {"About", VI_INFO, ACT_ABOUT, 0},
 };
 static const V3sItem v3sDspItems[] =
@@ -216,6 +217,7 @@ static bool v3sIsEditor(uint16_t cmd)
     case CMD_SOFTMUTE: case CMD_AVC: case CMD_SQUELCH: case CMD_FT8VIEW: case CMD_BRT: case CMD_CAL:
     case CMD_RDS: case CMD_UTCOFFSET: case CMD_FM_REGION: case CMD_THEME:
     case CMD_SCROLL: case CMD_SLEEP: case CMD_SLEEPMODE: case CMD_PSKR: case CMD_WIFIMODE: case CMD_PPM:
+    case CMD_POWER:
     case CMD_MEMORY: case CMD_FREQUNIT:
       return(true);
     default:
@@ -254,6 +256,7 @@ static int32_t v3sEditGet(uint16_t cmd)
     case CMD_WIFIMODE:  return(wifiModeIdx);
     case CMD_FT8VIEW:   return(ft8GetViewMode());
     case CMD_PSKR:      return(v3sPskrPreview);
+    case CMD_POWER:     return(powerPreview);
     case CMD_FREQUNIT:  return(freqUnitChoice(bandIdx));
     default:            return(0);
   }
@@ -322,6 +325,7 @@ static void v3sEditRestore(uint16_t cmd, int32_t v)
     case CMD_WIFIMODE:  wifiModeIdx = v; break;
     case CMD_FT8VIEW:   ft8SetViewMode(v); break;
     case CMD_PSKR:      v3sPskrPreview = v; break;
+    case CMD_POWER:     powerPreview = v; break;
     case CMD_FREQUNIT:  freqUnitSet(bandIdx, v); break;
   }
 }
@@ -424,6 +428,7 @@ void v3sEditSync()
     v3sOptCursor = 0;
     v3sEdit.parent = v3sIsNav(v3sLastCmd) ? v3sLastCmd : CMD_NONE;
     v3sPskrPreview = pskrEnabled();
+    powerPreview = powerModeIdx;
     v3sEdit.ppmDirty = ssbPpmDirty;
     if(v3sMovesRadio(currentCmd)) v3sSnapshotTake();
     v3sEdit.saved = v3sEdit.shown = v3sEditGet(currentCmd);
@@ -647,6 +652,7 @@ static bool v3sEditClick(uint16_t cmd)
 
   uint16_t parent = (v3sEdit.cmd == cmd) ? v3sEdit.parent : CMD_NONE;
   if(cmd == CMD_PSKR && v3sPskrPreview != pskrEnabled()) pskrSetEnabled(v3sPskrPreview);
+  if(cmd == CMD_POWER && powerPreview != powerModeIdx) powerSet(powerPreview);
   // Routine settings persist silently; only a calibration save is confirmed
   if(parent != CMD_NONE && (cmd == CMD_PPM || cmd == CMD_CAL)) v3sShowToast(true, cmd);
   v3sEdit.cmd = CMD_NONE;
@@ -739,6 +745,7 @@ static int v3sChoiceCount(uint16_t cmd)
     case CMD_FM_REGION: return(ITEM_COUNT(fmRegions));
     case CMD_THEME:     return(getTotalThemes());
     case CMD_SLEEPMODE: return(ITEM_COUNT(sleepModeDesc));
+    case CMD_POWER:     return(POWER_MODES);
     case CMD_WIFIMODE:  return(ITEM_COUNT(wifiModeDesc));
     case CMD_SCROLL: case CMD_PSKR: return(2);
     default:            return(0);
@@ -792,6 +799,7 @@ static void v3sChoiceName(uint16_t cmd, int i, V3sRow &r)
     case CMD_FM_REGION: name = fmRegions[i].desc; break;
     case CMD_THEME:     name = theme[i].name; break;
     case CMD_SLEEPMODE: name = sleepModeDesc[i]; break;
+    case CMD_POWER:     name = powerModeDesc[i]; break;
     case CMD_WIFIMODE:  name = wifiModeDesc[i]; break;
     case CMD_SCROLL:    name = i ? "Reverse" : "Normal"; break;
     case CMD_PSKR:      name = i ? "On" : "Off"; break;
@@ -863,6 +871,10 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
       if(currentSleep) snprintf(v, n, "%d s", currentSleep); else strlcpy(v, "Off", n);
       break;
     case CMD_SLEEPMODE: strlcpy(v, sleepModeDesc[sleepModeIdx], n); break;
+    case CMD_POWER:
+      strlcpy(v, powerModeDesc[powerModeIdx], n);
+      if(powerModeIdx == POWER_SAVER) r.flags |= V3ROW_GOOD;
+      break;
     case CMD_WIFIMODE:  strlcpy(v, wifiModeDesc[wifiModeIdx], n); break;
     case CMD_UTCOFFSET:
       snprintf(v, n, "%s %s", utcOffsets[utcOffsetIdx].desc, utcOffsets[utcOffsetIdx].city);

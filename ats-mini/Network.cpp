@@ -25,6 +25,7 @@
 #include "FreqUnit.h"
 #include "BandScan.h"
 #include "MenuScreen.h"
+#include "PowerSave.h"
 
 #include <WiFi.h>
 #include <AsyncTCP.h>
@@ -1347,6 +1348,10 @@ static void runControlAction(const ControlRequest &cr)
       currentBrt = (uint16_t)v;
       ledcWrite(PIN_LCD_BL, currentBrt);
       prefsRequestSave(SAVE_SETTINGS);
+    } else if (action == "power") {
+      // Normal or Saver; Custom only results from changing a setting
+      int v = getParamStr("val").toInt();
+      if (v == POWER_NORMAL || v == POWER_SAVER) powerSet(v);
     } else if (action == "lcdreset") {
       displayInit();
       drawScreen();
@@ -1730,7 +1735,7 @@ static int buildStatusJson(char *json, size_t cap)
     "\"agc\":%d,\"att_db\":%d,\"avc\":%d,\"softmute\":%d,\"squelch\":%u,"
     "\"rssi\":%u,\"snr\":%u,\"s_level\":%d,\"stereo\":%s,"
     "\"station\":\"%s\",\"rds_text\":\"%s\",\"local_time\":\"%s\",\"utc_off\":%d,\"vbat\":%.2f,"
-    "\"brt\":%u,\"theme\":%u,\"theme_name\":\"%s\",\"cmd\":%u,"
+    "\"brt\":%u,\"power\":%u,\"theme\":%u,\"theme_name\":\"%s\",\"cmd\":%u,"
     "\"lcd_layout\":%u,\"lcd_view\":%u,\"is_ap\":%s,\"ip\":\"%s\",\"ssid\":\"%s\","
     "\"synced\":%s,\"sync_src\":\"%s\",\"slot\":%u,\"decoding\":%s,"
     "\"last_duration_ms\":%lu,\"volume\":%u,\"mute\":%s,\"web_audio\":%s,"
@@ -1743,7 +1748,7 @@ static int buildStatusJson(char *json, size_t cap)
     (int)agcIdx, (int)agcNdx, (int)curAvc, (int)curSm, (unsigned int)currentSquelch,
     rssi, snr, getStrength(rssi), isStereo ? "true" : "false",
     stName, rdsTxt, tStr, getCurrentUTCOffset() * 15, batteryMonitor(),
-    (unsigned int)currentBrt, (unsigned int)themeIdx, TH.name, (unsigned int)currentCmd,
+    (unsigned int)currentBrt, (unsigned int)powerModeIdx, (unsigned int)themeIdx, TH.name, (unsigned int)currentCmd,
     (unsigned int)uiLayoutIdx, ft8GetViewMode(), isAp ? "true" : "false", ip.c_str(), cleanSsid,
     clockAvailable() ? "true" : "false", ntpIsAvailable() ? "NTP" : "Manual",
     ft8GetCurrentSlotSecond(), ft8IsDecodingNow() ? "true" : "false",

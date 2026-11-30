@@ -17,11 +17,14 @@ void otaTickTime();
 void otaLoopAlive();
 // Stops the loop watchdog (light sleep) until the next otaLoopAlive()
 void otaLoopPause();
+// True while a newly installed firmware still waits to be confirmed
+bool otaUnconfirmed();
 #else
 inline void otaBootGuard() {}
 inline void otaTickTime() {}
 inline void otaLoopAlive() {}
 inline void otaLoopPause() {}
+inline bool otaUnconfirmed() { return false; }
 #endif
 
 #endif // OTA_H

@@ -29,6 +29,7 @@
 #include "V3sUi.h"
 #include "MenuScreen.h"
 #include "BandScan.h"
+#include "PowerSave.h"
 
 SET_LOOP_TASK_STACK_SIZE(6144);
 
@@ -262,7 +263,9 @@ void setup()
   prefsMigrateSsbCal();
 
   // Ensure optimal SI4732 SSB AGC=ON (0), AVC=84 dB (clean non-saturating FT8 gain), and SoftMute=0
-  if(wifiModeIdx == NET_OFF || wifiModeIdx == NET_SYNC) wifiModeIdx = NET_AP_CONNECT;
+  // Wi-Fi comes back at power on, unless Saver keeps it off
+  if(powerModeIdx != POWER_SAVER && (wifiModeIdx == NET_OFF || wifiModeIdx == NET_SYNC))
+    wifiModeIdx = NET_AP_CONNECT;
   SsbSoftMuteIdx = 0;
   SsbAvcIdx = 84;
   SsbAgcIdx = 0;
@@ -1311,6 +1314,9 @@ void loop()
 
   // Tick NETWORK time, connecting to WiFi if requested
   netTickTime();
+
+  // Power mode: CPU clock, deferred Wi-Fi change, "Custom" detection
+  powerTick();
 
 #if defined(BOARD_V3S)
   // Runs a band scan asked for by the menu or the web (blocks until it ends)
