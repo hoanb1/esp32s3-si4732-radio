@@ -58,12 +58,13 @@ enum V3sElement
 {
   V3E_BACK,                                    // The Back pill, never saved
   V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY,
-  V3E_SEEK_DOWN, V3E_FREQ, V3E_SEEK_UP,
+  V3E_SEEK_DOWN, V3E_FREQ, V3E_SEEK_UP,        // The Seek buttons are gone (see V3E_SCALE)
   V3E_MODE, V3E_BAND, V3E_STEREO,
   V3E_STEP, V3E_BW, V3E_AGC,                   // Consecutive: the info tiles
   V3E_STATION, V3E_SIGNAL,
   V3E_MEMORY, V3E_SCAN, V3E_MENU,              // Scan and Menu; Memory: decoder tab only
   V3E_DECODER,                                 // Status row of the decoder screens
+  V3E_SCALE,                                   // Dial scale: seek
   V3E_COUNT
 };
 
@@ -74,7 +75,6 @@ extern uint8_t v3sIdleLeft;   // Tenths left before Volume or Tune gives the kno
 extern bool v3sTabHint;       // The tab hint is shown over the dial, the frequency dimmed
 extern bool v3sDigitSel;      // Tune: the knob picks the digit instead of tuning
 
-void v3sSeekButtons();        // Draws them
 void v3sTabsFocus();          // The knob moves to the screen, on the last used element
 
 uint8_t v3sFocusStep(uint8_t e, int dir);  // The next shown element
