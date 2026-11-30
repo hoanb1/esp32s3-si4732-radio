@@ -121,7 +121,7 @@ The LCD **Menu** starts with **Band** and **Mode**, then five groups (two levels
 
 Holding the encoder goes back one level without saving. Every list starts with a **Back** row, and lists below the tab bar end with **Exit**, which returns to the radio screen. Editors preview while you turn, push confirms and hold cancels. **Sleep Timer** (below **Mode**) and **Power** (in **System**) are described in [Power and Sleep Timer](#power-and-sleep-timer-v3s). A click on the About page does nothing. There is no Zoom Menu on the V3S.
 
-On the radio screen the knob moves a focus ring over the elements: turn to move, click to open the one under the ring. Every element that shows information leads to its function. The order is:
+On the radio screen the knob moves a focus ring over the elements: turn to move, click to open the one under the ring. Every element that shows information leads to its function. The web page (both boards) does the same: click the board name (About), the Wi-Fi badge or IP address (Wi-Fi), the clock or sync badge (Time zone), the battery (Power), the memory badge (System), the mode badge (mode buttons), the S-meter, RSSI and SNR (AGC), the stereo pill or the **BW** tile (Bandwidth), the station name (Memory sheet, or it starts FT8 when it says so), the BFO chip (BFO) and the spectrum (Waterfall card). The order is:
 
 | Element | Opens |
 |---------|-------|
