@@ -976,7 +976,11 @@ void loop()
 #endif
         case CMD_FREQ:
           // Select digit
+#if defined(BOARD_V3S)
+          v3sTuneSelect(encCount);
+#else
           doSelectDigit(encCount);
+#endif
           needRedraw = true;
           break;
         case CMD_SEEK:
@@ -1040,9 +1044,11 @@ void loop()
           break;
         case CMD_FREQ:
 #if defined(BOARD_V3S)
-          if(v3sDigitSel)
+          if(v3sDigitSel) { v3sTuneSelect(encCount); needRedraw = true; break; }
+          if(v3sTuneSeek)
           {
-            doSelectDigit(encCount);
+            v3sSeek(encCount > 0 ? 1 : -1);
+            currentTime = millis();
             needRedraw = true;
             break;
           }
@@ -1206,7 +1212,7 @@ void loop()
 #if defined(BOARD_V3S)
   needRedraw |= v3sRestSync();
   v3sEditSync();
-  if(currentCmd != CMD_FREQ) v3sDigitSel = false;
+  if(currentCmd != CMD_FREQ) v3sDigitSel = v3sTuneSeek = false;
   if(v3sToastExpired()) needRedraw = true;
   // Unused tabs: the focus returns to the last used tab. The decoder screens take
   // the knob back for their views

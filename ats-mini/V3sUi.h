@@ -62,6 +62,7 @@ extern uint8_t v3sTabSel;     // Last used tab, focused first by a push on the i
 extern uint8_t v3sIdleLeft;   // Tenths left before Volume or Tune gives the knob back
 extern bool v3sTabHint;       // The tab hint is shown over the dial, the frequency dimmed
 extern bool v3sDigitSel;      // Tune: the knob picks the digit instead of tuning
+extern bool v3sTuneSeek;      // Tune: Seek is picked, the knob seeks stations
 
 void v3sTabsFocus();          // The knob moves to the bottom tabs, on the last used one
 

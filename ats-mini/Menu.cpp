@@ -592,6 +592,11 @@ void doSelectDigit(int16_t enc)
   freqInputPos = clamp_range(freqInputPos, -enc, getMinFreqInputPos(), getMaxFreqInputPos());
 }
 
+bool freqInputAtTop()
+{
+  return freqInputPos >= getMaxFreqInputPos();
+}
+
 void doVolume(int16_t enc)
 {
   // In FT8/FT4 the knob sets the decoder level on GPIO34 (the same value the web slider shows);

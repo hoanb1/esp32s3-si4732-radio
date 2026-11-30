@@ -105,6 +105,7 @@ uint8_t seekMode(bool toggle = false);
 void drawSideBar(uint16_t cmd, int x, int y, int sx);
 bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca);
 void doSelectDigit(int16_t enc);
+bool freqInputAtTop();
 bool clickHandler(uint16_t cmd, bool shortPress);
 bool calibrationBack();  // long press in the calibration menus: one level up
 void selectBand(uint8_t idx, bool drawLoadingSSB = true);

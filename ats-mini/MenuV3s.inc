@@ -364,26 +364,25 @@ static void v3sMemPreview();
 static void v3sNote(const char *msg, bool good);
 static void v3sShowPage(uint8_t page);
 
-// Band scan list: 0 Back, 1 Seek down, 2 Seek up, 3..n+2 stations,
-// n+3 Rescan, n+4 Exit
+// Band scan list: 0 Back, 1..n stations, n+1 Rescan, n+2 Exit
 static int v3sScanPos = 0;
 
-int v3sScanSel() { return(min(v3sScanPos, bandScanPeakCount() + 4)); }
+int v3sScanSel() { return(min(v3sScanPos, bandScanPeakCount() + 2)); }
 
 void v3sScanMove(int enc)
 {
   if(bandScanRunning() || !enc) return;
-  int rows = bandScanPeakCount() + 5;
+  int rows = bandScanPeakCount() + 3;
   v3sScanPos = ((v3sScanSel() + enc) % rows + rows) % rows;
 }
 
-// Seek up gets the focus: both Seek rows and the first station show
+// The first station gets the focus, or Rescan when none was found
 void v3sScanDone()
 {
-  v3sScanPos = 2;
+  v3sScanPos = 1;
 }
 
-// Digital decoders hold the receiver: scanning and seeking end them
+// Digital decoders hold the receiver: scanning ends them
 void v3sStopDecoder()
 {
   if(ft8GetDigitalMode() == FT8_DIG_OFF) return;
@@ -424,15 +423,14 @@ static void v3sScanTune(int point)
   prefsRequestSave(SAVE_CUR_BAND);
 }
 
-// Next station below (dir < 0) or above the tuned frequency
-static void v3sScanSeek(int dir)
+// Tune page: next station below (dir < 0) or above the tuned frequency
+void v3sSeek(int dir)
 {
-  v3sStopDecoder();
   if(isSSB() && seekMode() == SEEK_DEFAULT)
   {
     // The chip cannot seek in SSB: step through the signals of the last sweep
     int count = bandScanCurrent() ? bandScanPeakCount() : 0;
-    if(!count) { v3sNote("Rescan first", false); return; }
+    if(!count) { v3sNote("Run Scan first", false); return; }
     uint32_t dial = bandScanTunedHz(), half = bandScanInfo().step / 2;
     int pick = dir > 0 ? 0 : count - 1;   // Wraps around the band
     for(int i = 0 ; i < count ; i++)
@@ -447,10 +445,18 @@ static void v3sScanSeek(int dir)
 
   seekStop = false;
   doSeek(dir, dir);
-  // Knob turns that stopped the seek do not move the list
+  // Knob turns that stopped the seek are dropped
   consumeEncoderCounts();
   seekStop = false;
   prefsRequestSave(SAVE_CUR_BAND);
+}
+
+// Tune page selector: Seek sits to the left of the highest digit
+void v3sTuneSelect(int enc)
+{
+  if(v3sTuneSeek) { if(enc > 0) v3sTuneSeek = false; }
+  else if(enc < 0 && freqInputAtTop()) v3sTuneSeek = true;
+  else doSelectDigit(enc);
 }
 
 static void v3sScanClick()
@@ -458,11 +464,10 @@ static void v3sScanClick()
   int sel = v3sScanSel(), count = bandScanPeakCount();
 
   if(sel == 0) v3sScanLeave();
-  else if(sel <= 2) v3sScanSeek(sel == 1 ? -1 : 1);
-  else if(sel == count + 4) currentCmd = CMD_NONE;
-  else if(sel == count + 3) v3sScanStart();
+  else if(sel == count + 2) currentCmd = CMD_NONE;
+  else if(sel == count + 1) v3sScanStart();
   else if(!bandScanCurrent()) v3sNote("Band changed: rescan", false);
-  else v3sScanTune(bandScanPeak(sel - 3));
+  else v3sScanTune(bandScanPeak(sel - 1));
 }
 
 void v3sEditSync()
@@ -659,7 +664,7 @@ static bool v3sEditClick(uint16_t cmd)
   if(v3sIsNav(cmd)) { v3sActivate(); return(true); }
   if(cmd == CMD_ABOUT) return(true);
 
-  // Tune: a push opens the digit (step) selector and confirms it
+  // Tune: a push opens the digit (step) and Seek selector and confirms it
   if(cmd == CMD_FREQ) { v3sDigitSel = !v3sDigitSel; return(true); }
   if(cmd == CMD_SEEK) { clickSeek(true); return(true); }
   if(cmd == CMD_SCAN) { v3sScanClick(); return(true); }
