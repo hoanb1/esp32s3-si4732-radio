@@ -95,11 +95,17 @@ V3sWifiState v3sWifiIcon(V3sIconId icon, int x, int y, int size);
 void v3sBattery(int x, int y, int w, int h, int percent);
 void v3sStatusBar();                                  // Top bar of the main screen
 void v3sInfoPanel();                                  // Step, BW, AGC, Scan and Menu
-void v3sModeBand(int modeX);                          // Mode and Band elements, from modeX
+void v3sModeBand(int modeX, int dy = 0);              // Mode and Band elements, from modeX
 void v3sDecoderButtons();                             // Memory, Scan and Menu of the decoder modes
-void v3sFrequency(uint8_t hl, bool compact = false);  // Dial frequency; compact: in the decoder row
+void v3sFrequency(uint8_t hl, bool compact = false, int dy = 0);  // compact: in the decoder row
 void v3sDial(uint32_t freq);                          // Tuning scale
 void v3sSignalHistory();                              // Signal strength over time
+// Decoder modes give the screen to the content area: the radio controls fold into one
+// slim line, until it is pushed or the knob rests on it
+bool v3sCompact();
+void v3sExpand();
+void v3sKnobMoved();                                  // The knob moved the focus ring
+int  v3sExpandTick(uint32_t idle);                    // idle: ms since the knob. 1: unfolded now, -1: folded
 void v3sFocusHint();                                  // What the knob does, while it moves
 void v3sMessage(const char *msg);       // Busy message box
 void v3sSignalSample(uint8_t level);                  // One point of the signal history

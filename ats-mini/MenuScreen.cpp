@@ -401,8 +401,9 @@ void drawV3sOverlay()
   {
     // The strip above the dial
     int h = 23;
-    spr.fillRect(0, 124, 320, h, V3C_PANEL);
-    v3sText(160, 124 + (h + 7) / 2, hint, VF_10X, V3C_LIME, V3_CENTER, 316);
+    int y = v3sCompact() ? 147 : 124;
+    spr.fillRect(0, y, 320, h, V3C_PANEL);
+    v3sText(160, y + (h + 7) / 2, hint, VF_10X, V3C_LIME, V3_CENTER, 316);
   }
   drawToast();
 }

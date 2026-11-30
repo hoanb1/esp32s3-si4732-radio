@@ -1408,6 +1408,9 @@ static void clickTabs(uint8_t element)
     prefsRequestSave(SAVE_SETTINGS);
   }
 
+  // A push on the slim line of a decoder mode brings the radio controls back
+  if(v3sCompact() && (element == V3E_FREQ || element == V3E_MODE || element == V3E_BAND)) v3sExpand();
+
   switch(element)
   {
     case V3E_CLOCK:   currentCmd = CMD_UTCOFFSET; break;
