@@ -45,6 +45,8 @@ static char imageUrl[UPD_URL_MAX + 64];
 static uint8_t imageSha[32];
 static uint32_t imageSize;
 static volatile bool installing, quiet;
+// Free internal RAM when an install started and after the radio was quieted, for /api/update
+static volatile uint32_t ramBefore, ramAfter;
 // Why the last install failed, kept over the restart that follows it
 static RTC_NOINIT_ATTR uint32_t failedMark;
 static RTC_NOINIT_ATTR char failedWhy[24];
@@ -443,18 +445,20 @@ static const char *download()
   return esp_https_ota_finish(ota) == ESP_OK ? NULL : "Bad image";
 }
 
-static void logInternal(const char *when)
+static uint32_t logInternal(const char *when)
 {
   const uint32_t caps = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+  uint32_t left = heap_caps_get_free_size(caps);
   Serial.printf("[UPD] Internal RAM %s: %u free, largest block %u\r\n", when,
-                (unsigned)heap_caps_get_free_size(caps), (unsigned)heap_caps_get_largest_free_block(caps));
+                (unsigned)left, (unsigned)heap_caps_get_largest_free_block(caps));
+  return left;
 }
 
 // Waits for the loop task to quiet the radio and for the tasks that end then
 static void enterUpdateMode()
 {
   static const char * const ending[] = { "ft8_adc", "ft8_dig", "ft8_dec", "textrx", "sstv" };
-  logInternal("before");
+  ramBefore = logInternal("before");
   installing = true;
   uint32_t start = millis();
   bool running = true;
@@ -464,7 +468,7 @@ static void enterUpdateMode()
     for (const char *name : ending) running |= xTaskGetHandle(name) != NULL;
   }
   vTaskDelay(pdMS_TO_TICKS(500));   // the idle tasks free the stacks, closed pages their buffers
-  logInternal("after quieting");
+  ramAfter = logInternal("after quieting");
 }
 
 static void installTask(void *)
@@ -574,6 +578,11 @@ static void sendInfo(AsyncWebServerRequest *request)
   field("board", BOARD_MARK + sizeof("AMBERWAVE-BOARD:") - 1);
   field("repo", repo);
   field("url", url);
+  if (ramAfter) {
+    snprintf(number, sizeof(number), ",\"ramBefore\":%lu,\"ramAfter\":%lu,\"ramMin\":%lu", (unsigned long)ramBefore,
+             (unsigned long)ramAfter, (unsigned long)heap_caps_get_minimum_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT));
+    out += number;
+  }
   out += '}';
   request->send(200, "application/json", out);
 }
