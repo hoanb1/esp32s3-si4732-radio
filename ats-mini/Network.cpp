@@ -1503,7 +1503,7 @@ class PresetList
     }
 
   private:
-    char text[448];
+    char text[768];   // A long note fits
     int next = 0, len = 0, sent = 0;
     bool opened = false, closed = false, first = true;
 

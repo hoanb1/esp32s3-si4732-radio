@@ -53,7 +53,9 @@ enum V3sAlign { V3_LEFT, V3_CENTER, V3_RIGHT };
 
 // Bottom tabs
 enum V3sTab { V3_TAB_TUNE, V3_TAB_VOLUME, V3_TAB_MEMORY, V3_TAB_SCAN, V3_TAB_MENU, V3_TABS };
-#define V3_TAB_BACK (V3_TABS + 4)   // the Back row of the tab chooser, after the four info tiles
+// Knob positions after the tabs: Step, BW, AGC, then the speaker in the status bar
+#define V3_TAB_SPEAKER (V3_TABS + 3)
+#define V3_TAB_BACK (V3_TABS + 4)   // the Back row of the tab chooser, after those four
 
 extern uint8_t v3sTabFocus;   // Tab under the encoder while currentCmd is CMD_TABS
 extern uint8_t v3sTabSel;     // Last used tab, focused first by a push on the idle screen. Saved
@@ -72,7 +74,7 @@ void v3sIcon(V3sIconId icon, int x, int y, uint16_t color);
 // Battery outline at (x, y), w x h, with the charge level; percent < 0: charging
 void v3sBattery(int x, int y, int w, int h, int percent);
 void v3sStatusBar();                                  // Top bar of the main screen
-void v3sInfoPanel();                                  // Step, BW, volume, AGC and signal history
+void v3sInfoPanel();                                  // Step, BW, AGC and signal history
 void v3sFrequency(uint8_t hl);                        // Dial frequency
 void v3sDial(uint32_t freq);                          // Tuning scale
 void v3sTabBar();                       // Bottom tabs
