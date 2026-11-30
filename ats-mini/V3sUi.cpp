@@ -234,18 +234,23 @@ static bool elementShown(uint8_t e)
   }
 }
 
-// Reading order of the knob: the same in every mode, only the content area differs
+// Order of the knob (docs/design/unified-modes.md): station, reception, finding,
+// Menu, then the status bar and Back. The same in every mode, only the second group
+// differs: the decoder's content stands after Menu, as reaching it folds the controls.
+// The first element must always be shown
 static const uint8_t radioRing[] =
 {
-  V3E_BACK, V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY,
-  V3E_FREQ, V3E_MODE, V3E_BAND, V3E_STEREO,
-  V3E_BW, V3E_AGC, V3E_SCAN, V3E_MENU, V3E_STATION, V3E_SIGNAL, V3E_SCALE,
+  V3E_MODE, V3E_BAND, V3E_FREQ, V3E_SCALE,
+  V3E_BW, V3E_AGC, V3E_SIGNAL, V3E_STEREO,
+  V3E_SCAN, V3E_STATION, V3E_MENU,
+  V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY, V3E_BACK,
 };
 static const uint8_t decoderRing[] =
 {
-  V3E_BACK, V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY,
-  V3E_FREQ, V3E_MODE, V3E_BAND, V3E_SCAN, V3E_MENU, V3E_MEMORY,
-  V3E_MORE, V3E_CONTENT, V3E_SCALE,
+  V3E_MODE, V3E_BAND, V3E_FREQ, V3E_SCALE,
+  V3E_SCAN, V3E_MEMORY, V3E_MENU,
+  V3E_CONTENT, V3E_MORE,
+  V3E_CLOCK, V3E_IP, V3E_TIMER, V3E_VOLUME, V3E_WIFI, V3E_BATTERY, V3E_BACK,
 };
 
 static const uint8_t *focusRing(int &count)
@@ -287,7 +292,7 @@ uint8_t v3sFocusVisible(uint8_t e)
   // Folded controls leave the focus on the content
   if(v3sCompact() && (i < 0 || !elementShown(e))) return V3E_CONTENT;
   if(i < 0) return V3E_MENU;
-  while(!elementShown(ring[i])) i--;   // Back, the first, is always there
+  while(!elementShown(ring[i])) i--;   // Mode, the first, is always there
   return ring[i];
 }
 
