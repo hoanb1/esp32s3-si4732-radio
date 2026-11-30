@@ -1380,8 +1380,8 @@ void loop()
     lastScheduleCheck = currentTime;
   }
 
-  // Periodically synchronize time via NTP
-  if((currentTime - lastNTPCheck) > NTP_CHECK_TIME)
+  // Synchronize time via NTP: as soon as a sync arrives, then periodically
+  if(ntpSyncArrived() || (currentTime - lastNTPCheck) > NTP_CHECK_TIME)
   {
     needRedraw |= ntpSyncTime();
     lastNTPCheck = currentTime;

@@ -733,6 +733,15 @@ bool ntpIsAvailable()
   return(sntpSynced);
 }
 
+bool ntpSyncArrived()
+{
+  static uint32_t seen = 0;
+  uint32_t syncs = sntpSyncs;
+  if(syncs == seen) return(false);
+  seen = syncs;
+  return(true);
+}
+
 bool ntpSyncTime()
 {
   // Mirror the SNTP system clock into the display clock (HH:MM); FT8 timing reads the system clock directly

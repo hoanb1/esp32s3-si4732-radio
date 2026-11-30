@@ -203,6 +203,7 @@ uint16_t rxTunedKhz();   // dial kHz from the last status read, no I2C
 void ssbPpmLoad();
 void ssbPpmSave();
 bool ntpSyncTime();
+bool ntpSyncArrived();   // once after each SNTP sync: show it without waiting
 
 void netRequestConnect();
 void netTickTime();
