@@ -1,0 +1,1 @@
+V3S: NAVTEX receive mode (SITOR-B with its error correction, 518 / 490 / 4209.5 kHz presets in the Coast group) on the radio screen and the web page, with the station letter, subject and number of the message. Needs the audio wire to IO11. Tested with generated audio, not yet confirmed on air.

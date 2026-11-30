@@ -1441,7 +1441,7 @@ static void runControlAction(const ControlRequest &cr)
       String v = getParamStr("val");
       int dm = v.length() == 1 && isDigit(v[0]) ? v[0] - '0' : -1;   // toInt() would read "" as FT8
 #ifdef BOARD_V3S
-      const int maxMode = FT8_DIG_RTTY;
+      const int maxMode = FT8_DIG_NAVTEX;
 #else
       const int maxMode = FT8_DIG_OFF;
 #endif
@@ -1785,7 +1785,7 @@ class PresetList
         first ? "" : ",", name, freq, memListUnit(p.freqHz, b), (unsigned long)p.freqHz, b, bands[b].bandName, m, bandModeDesc[m],
         p.dig == FT8_DIG_FT8 ? "FT8" : p.dig == FT8_DIG_FT4 ? "FT4" :
 #if defined(BOARD_V3S)
-        p.dig == FT8_DIG_RTTY ? "RTTY" : p.dig == FT8_DIG_SSTV ? "SSTV" : p.dig == FT8_DIG_CW ? "CWD" :
+        p.dig == FT8_DIG_NAVTEX ? "NAVTEX" : p.dig == FT8_DIG_RTTY ? "RTTY" : p.dig == FT8_DIG_SSTV ? "SSTV" : p.dig == FT8_DIG_CW ? "CWD" :
 #endif
         "", p.bwIdx,
         presetCategoryName[p.category], slot < 0 ? "true" : "false", slot,
