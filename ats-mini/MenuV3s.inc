@@ -229,7 +229,7 @@ static bool v3sIsEditor(uint16_t cmd)
     case CMD_SOFTMUTE: case CMD_AVC: case CMD_SQUELCH: case CMD_FT8VIEW: case CMD_BRT: case CMD_CAL:
     case CMD_RDS: case CMD_UTCOFFSET: case CMD_FM_REGION: case CMD_THEME:
     case CMD_SCROLL: case CMD_SLEEP: case CMD_SLEEPMODE: case CMD_PSKR: case CMD_WIFIMODE: case CMD_PPM:
-    case CMD_MEMORY: case CMD_FREQUNIT:
+    case CMD_MEMORY: case CMD_FREQUNIT: case CMD_SCAN:
       return(true);
     default:
       return(false);
@@ -239,7 +239,7 @@ static bool v3sIsEditor(uint16_t cmd)
 // Editors that move the receiver: cancel restores the whole tuning state
 static bool v3sMovesRadio(uint16_t cmd)
 {
-  return(cmd == CMD_MODE || cmd == CMD_BAND || cmd == CMD_MEMORY);
+  return(cmd == CMD_MODE || cmd == CMD_BAND || cmd == CMD_MEMORY || cmd == CMD_SCAN);
 }
 
 static int32_t v3sEditGet(uint16_t cmd)
@@ -248,6 +248,9 @@ static int32_t v3sEditGet(uint16_t cmd)
   {
     case CMD_MODE: case CMD_BAND: case CMD_MEMORY:
       return((int32_t)(currentFrequency ^ (bandIdx << 16) ^ (currentMode << 23) ^ (ft8GetDigitalMode() << 26)));
+    // A scan preview stays on the band and may differ from the old station by the BFO only
+    case CMD_SCAN:
+      return((int32_t)((currentFrequency * 1000UL + currentBFO) ^ ((uint32_t)bandIdx << 26)));
     case CMD_SQUELCH:   return(currentSquelch);
     case CMD_BRT:       return(currentBrt);
     case CMD_PPM:       return(ssbPpmCal10);
@@ -356,7 +359,7 @@ static void v3sEditCancel()
     v3sEditRestore(cmd, v3sEdit.saved);
 }
 
-// Web tuning wins over an open Mode, Band or Memory screen: it closes without
+// Web tuning wins over an open Mode, Band, Memory or Scan screen: it closes without
 // restoring, or a later knob turn and Back would bring the old station (and its decoder) back
 void v3sEditExternal()
 {
@@ -380,11 +383,40 @@ static int v3sScanPos = 0;
 
 int v3sScanSel() { return(min(v3sScanPos, bandScanPeakCount() + 2)); }
 
+static bool v3sScanTune(int point);
+
+// Back on the station the page was opened on
+static void v3sScanRestore()
+{
+  if(v3sEdit.cmd != CMD_SCAN || v3sEditGet(CMD_SCAN) == v3sEdit.saved) return;
+  v3sSnapshotRestore();
+  v3sEdit.shown = v3sEditGet(CMD_SCAN);
+  clearStationInfo();
+  identifyFrequency(currentFrequency + currentBFO / 1000);
+}
+
+// A station row is heard at once; the other rows go back to the old station
 void v3sScanMove(int enc)
 {
   if(bandScanRunning() || !enc) return;
-  int rows = bandScanPeakCount() + 3;
+  int count = bandScanPeakCount(), rows = count + 3;
   v3sScanPos = ((v3sScanSel() + enc) % rows + rows) % rows;
+  if(v3sEdit.cmd != CMD_SCAN) return;
+  if(v3sScanPos >= 1 && v3sScanPos <= count && bandScanCurrent())
+  {
+    if(v3sScanTune(bandScanPeak(v3sScanPos - 1))) v3sEdit.shown = v3sEditGet(CMD_SCAN);
+  }
+  else v3sScanRestore();
+}
+
+// How far below a CW signal the dial goes (LSB: above): the 0.5k and 1.0k SSB
+// filters are band-pass around 500 and 1000 Hz, a signal at zero beat is not heard
+int v3sScanPitch()
+{
+  if(!isSSB()) return(0);
+  int bw = bands[bandIdx].bandwidthIdx;
+  int pitch = bw == 0 ? 500 : bw == 1 ? 1000 : 0;
+  return(currentMode == LSB ? -pitch : pitch);
 }
 
 // The first station gets the focus, or Rescan when none was found
@@ -423,15 +455,21 @@ static void v3sScanLeave()
 }
 
 // Tune to a signal found by the sweep
-static void v3sScanTune(int point)
+static bool v3sScanTune(int point)
 {
-  uint32_t hz = bandScanFreq(point);
-  if(!updateFrequency(currentMode == FM ? hz / 10000 : hz / 1000, false)) return;
+  uint32_t peak = bandScanFreq(point), hz = peak - v3sScanPitch();
+  if(!updateFrequency(currentMode == FM ? hz / 10000 : hz / 1000, false))
+  {
+    // At the band edge the pitch offset may not fit
+    hz = peak;
+    if(!updateFrequency(currentMode == FM ? hz / 10000 : hz / 1000, false)) return(false);
+  }
   if(isSSB()) updateBFO(hz % 1000, false);
   clearStationInfo();
   rssi = snr = 0;
   identifyFrequency(currentFrequency + currentBFO / 1000);
   prefsRequestSave(SAVE_CUR_BAND);
+  return(true);
 }
 
 // Tune page: next station below (dir < 0) or above the tuned frequency
@@ -442,7 +480,7 @@ void v3sSeek(int dir)
     // The chip cannot seek in SSB: step through the signals of the last sweep
     int count = bandScanCurrent() ? bandScanPeakCount() : 0;
     if(!count) { v3sNote("Run Scan first", false); return; }
-    uint32_t dial = bandScanTunedHz(), half = bandScanInfo().step / 2;
+    uint32_t dial = bandScanTunedHz() + v3sScanPitch(), half = bandScanInfo().step / 2;
     int pick = dir > 0 ? 0 : count - 1;   // Wraps around the band
     for(int i = 0 ; i < count ; i++)
     {
@@ -476,9 +514,14 @@ static void v3sScanClick()
 
   if(sel == 0) v3sScanLeave();
   else if(sel == count + 2) currentCmd = CMD_NONE;
-  else if(sel == count + 1) v3sScanStart();
+  else if(sel == count + 1) { v3sScanRestore(); v3sScanStart(); }
   else if(!bandScanCurrent()) v3sNote("Band changed: rescan", false);
-  else v3sScanTune(bandScanPeak(sel - 1));
+  else if(v3sScanTune(bandScanPeak(sel - 1)))
+  {
+    // Kept: leaving the page no longer goes back
+    v3sEdit.cmd = CMD_NONE;
+    currentCmd = CMD_NONE;
+  }
 }
 
 void v3sEditSync()
@@ -744,6 +787,7 @@ void v3sBack()
   uint16_t cmd = currentCmd;
 
   if(cmd == CMD_MEMORY) { v3sMemHold(); return; }
+  if(cmd == CMD_SCAN) { v3sEditCancel(); v3sScanLeave(); return; }
 
   if(v3sIsEditor(cmd))
   {
@@ -761,8 +805,7 @@ void v3sBack()
   switch(cmd)
   {
     case CMD_ABOUT:    v3sShowPage(PG_SYSTEM); break;
-    case CMD_SEEK:
-    case CMD_SCAN:     v3sScanLeave(); break;
+    case CMD_SEEK:     v3sScanLeave(); break;
     case CMD_FREQ:
       if(v3sDigitSel) v3sDigitSel = false;
       else currentCmd = CMD_NONE;
