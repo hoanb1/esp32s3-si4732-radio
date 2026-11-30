@@ -10,6 +10,7 @@
 #include "Layout-FT8.h"
 #include "MenuScreen.h"
 #include "PowerSave.h"
+#include "AutoCal.h"
 
 #if defined(BOARD_V3S)
 
