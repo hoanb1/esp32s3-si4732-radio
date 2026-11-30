@@ -38,7 +38,7 @@ static uint32_t wifiPendingAt = 0;
 static bool panelOff = false;               // the Screen state as last applied to the panel
 
 static uint8_t timerMinutes = 0;            // bedtime Sleep Timer
-static uint32_t timerStart = 0;
+static uint32_t timerStartMs = 0;
 static uint32_t fadeStart = 0;
 static bool fading = false;
 static uint16_t fadeLevel = 256;            // 256 = full volume
@@ -184,7 +184,7 @@ void powerNetRestarted()
 void sleepTimerSet(uint8_t minutes)
 {
   timerMinutes = min(minutes, (uint8_t)SLEEP_TIMER_MAX);
-  timerStart = millis();
+  timerStartMs = millis();
   if(fading)
   {
     fading = false;
@@ -202,7 +202,7 @@ uint8_t sleepTimerMinutes()
 uint32_t sleepTimerLeftSeconds()
 {
   if(!timerMinutes) return 0;
-  int32_t left = (int32_t)(timerMinutes * 60000UL - (millis() - timerStart));
+  int32_t left = (int32_t)(timerMinutes * 60000UL - (millis() - timerStartMs));
   return left > 0 ? (left + 999) / 1000 : 0;
 }
 
