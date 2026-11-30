@@ -1,5 +1,6 @@
 #include <Update.h>
 #include "Common.h"
+#include "RigCtl.h"
 #include "Utils.h"
 #include "Storage.h"
 #include "Menu.h"
@@ -261,7 +262,7 @@ bool powerTick()
   uint32_t now = millis();
 
   // What holds a timer off: web clients for Wi-Fi, a running decoder for Sleep
-  if(netWebClients() || ft8WebAudioActive() || otaUnconfirmed() || updBusy()) since[POWER_WIFI] = now;
+  if(netWebClients() || rigCtlConnected() || ft8WebAudioActive() || otaUnconfirmed() || updBusy()) since[POWER_WIFI] = now;
   uint8_t dig = ft8GetDigitalMode();
   if(dig == FT8_DIG_FT8 || dig == FT8_DIG_FT4 || dig == FT8_DIG_SSTV || otaUnconfirmed() || Update.isRunning() || updBusy())
     since[POWER_SLEEP] = now;

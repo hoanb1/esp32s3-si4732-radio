@@ -17,6 +17,7 @@
 #include "Si5351Ctl.h"
 #include "PskReporter.h"
 #include "Options.h"
+#include "RigCtl.h"
 #include "WebUI.h"
 #include "WorldMap.h"
 #include "AutoCal.h"
@@ -516,6 +517,7 @@ static void heapWatchdog()
 
 void netUpdateMode()
 {
+  rigCtlStop();
   ws.closeAll(1012, "updating");
 }
 
@@ -526,6 +528,7 @@ void netTickTime()
   optionsApply();
   wsTick();
   processControlQueue();
+  rigCtlTick();
 
   wifiTick();
 
@@ -1234,6 +1237,43 @@ static void webKeepDigital(bool wasDigital)
   else ft8SetDigitalMode(FT8_DIG_OFF);
 }
 
+// Tune to a frequency in Hz (web and PC control). The mode leads: a frequency outside the band
+// switches to one that fits and takes the mode along. The caller checks the HF / FM limits.
+void netTuneHz(uint32_t hz)
+{
+  if (hz >= FM_MIN_KHZ * 1000UL) {
+    uint16_t fmFreq = (uint16_t)((hz + 5000UL) / 10000UL);
+    ft8SetDigitalMode(FT8_DIG_OFF);
+    if (uiLayoutIdx == UI_FT8) uiLayoutIdx = UI_DEFAULT;
+    if (bandIdx != 0 || currentMode != FM) {
+      bandIdx = 0;
+      bands[0].bandMode = FM;
+      bands[0].currentFreq = fmFreq;
+      selectBand(0, false);
+    }
+    updateFrequency(fmFreq, false);
+    clearStationInfo();
+  } else {
+    bool wasDigital = ft8GetDigitalMode() != FT8_DIG_OFF;
+    uint16_t khz = (uint16_t)(hz / 1000UL);
+    int16_t remBfo = (int16_t)(hz % 1000UL);
+    if (bandIdx == 0 || !isFreqInBand(getCurrentBand(), khz)) {
+      uint8_t mode = currentMode;
+      bool cw = mode == USB && getCurrentBand()->bandwidthIdx == 0;
+      bandIdx = findBandForKhz(khz);
+      bands[bandIdx].currentFreq = khz;
+      if (mode != FM) carryMode(bandIdx, mode, cw);
+      selectBand(bandIdx, false);
+    }
+    updateFrequency(khz, false);
+    if (isSSB()) updateBFO(remBfo, false);
+    clearStationInfo();
+    identifyFrequency(currentFrequency + currentBFO / 1000);
+    webKeepDigital(wasDigital);
+  }
+  prefsRequestSave(SAVE_ALL);
+}
+
 // Save a memory. Without hz it is the current station; with it, an imported entry.
 // The same frequency and mode is never stored twice, and a full list is never overwritten.
 // "over" is the web editor rewriting the slot it names (the page asks first)
@@ -1420,7 +1460,6 @@ static void runControlAction(const ControlRequest &cr)
       String u = getParamStr("unit");
       u.toLowerCase();
       if (f > 0) {
-        bool wasDigital = ft8GetDigitalMode() != FT8_DIG_OFF;
         // Normalize frequency according to unit or smart range detection
         double khzVal = 0.0;
         if (u == "mhz") {
@@ -1448,38 +1487,8 @@ static void runControlAction(const ControlRequest &cr)
           }
         }
 
-        if (khzVal >= FM_MIN_KHZ && khzVal <= FM_MAX_KHZ) {
-          uint16_t fmFreq = (uint16_t)round(khzVal / 10.0);
-          ft8SetDigitalMode(FT8_DIG_OFF);
-          if (uiLayoutIdx == UI_FT8) uiLayoutIdx = UI_DEFAULT;
-          if (bandIdx != 0 || currentMode != FM) {
-            bandIdx = 0;
-            bands[0].bandMode = FM;
-            bands[0].currentFreq = fmFreq;
-            selectBand(0, false);
-          }
-          updateFrequency(fmFreq, false);
-          clearStationInfo();
-          prefsRequestSave(SAVE_ALL);
-        } else if (khzVal >= HF_MIN_KHZ && khzVal <= HF_MAX_KHZ) {
-          uint32_t hz = (uint32_t)round(khzVal * 1000.0);
-          uint16_t khz = (uint16_t)(hz / 1000UL);
-          int16_t remBfo = (int16_t)(hz % 1000UL);
-          if (bandIdx == 0 || !isFreqInBand(getCurrentBand(), khz)) {
-            uint8_t mode = currentMode;
-            bool cw = mode == USB && getCurrentBand()->bandwidthIdx == 0;
-            bandIdx = findBandForKhz(khz);
-            bands[bandIdx].currentFreq = khz;
-            if (mode != FM) carryMode(bandIdx, mode, cw);
-            selectBand(bandIdx, false);
-          }
-          updateFrequency(khz, false);
-          if (isSSB()) updateBFO(remBfo, false);
-          clearStationInfo();
-          identifyFrequency(currentFrequency + currentBFO / 1000);
-          webKeepDigital(wasDigital);
-          prefsRequestSave(SAVE_ALL);
-        }
+        if ((khzVal >= FM_MIN_KHZ && khzVal <= FM_MAX_KHZ) || (khzVal >= HF_MIN_KHZ && khzVal <= HF_MAX_KHZ))
+          netTuneHz((uint32_t)round(khzVal * 1000.0));
       }
     } else if (action == "tune") {
       int delta = getParamStr("delta").toInt();   // kHz

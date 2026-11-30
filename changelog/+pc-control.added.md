@@ -1,0 +1,1 @@
+PC control: a Hamlib rigctld-compatible server on port 4532 lets WSJT-X and logging programs read and set frequency and mode (rig "NET rigctl"). Off by default: Menu > Network and Time > PC Control (classic: Settings), or the web page under Advanced options. Receive only; PTT is refused.

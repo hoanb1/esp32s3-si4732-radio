@@ -3,6 +3,7 @@
 #include "Themes.h"
 #include "Utils.h"
 #include "Menu.h"
+#include "Options.h"
 #include "Presets.h"
 #include "MemList.h"
 #include "Draw.h"
@@ -161,7 +162,8 @@ static bool menuAvailable(int idx)
 #define MENU_WIFIMODE     13
 #define MENU_STATION      14
 #define MENU_PSKR         15
-#define MENU_ABOUT        16
+#define MENU_PCCTL        16
+#define MENU_ABOUT        17
 
 
 int8_t settingsIdx = MENU_BRIGHTNESS;
@@ -184,6 +186,7 @@ static const char *settings[] =
   "Wi-Fi",
   "Station",
   "PSK Report",
+  "PC Control",
   "About",
 };
 
@@ -491,6 +494,16 @@ void setBandwidth()
       rx.setSSBSidebandCutoffFilter(idx==0 || idx==4 || idx==5? 0 : 1);
       break;
   }
+}
+
+void setBandwidthHz(long hz)
+{
+  if(currentMode == FM) return;
+  // The lists grow in width. SSB entry 0 (0.5k) means CW, which a voice passband never picks
+  int idx = isSSB() ? 1 : 0;
+  while(idx < getLastBandwidth(currentMode) && atof(bandwidths[currentMode][idx].desc) * 1000 < hz - 1) idx++;
+  bands[bandIdx].bandwidthIdx = idx;
+  setBandwidth();
 }
 
 // Seek mode. Pass true to toggle, false to return the current one
@@ -1250,6 +1263,7 @@ static void clickSettings(int cmd, bool shortPress)
       break;
     case MENU_STATION:    currentCmd = CMD_STATION; stationEditStart(); break;
     case MENU_PSKR:       currentCmd = CMD_PSKR;      break;
+    case MENU_PCCTL:      currentCmd = CMD_PCCTL;     break;
     case MENU_POWER:      currentCmd = CMD_POWER; powerRow = 0; break;
     case MENU_ABOUT:      currentCmd = CMD_ABOUT;     break;
 
@@ -1348,6 +1362,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_ABOUT:     doAbout(enc);break;
     case CMD_STATION:   stationEditRotate(enc);break;
     case CMD_PSKR:      pskrSetEnabled(!pskrEnabled());break;
+    case CMD_PCCTL:     optionSetRigCtl(!optionRigCtl());break;
     case CMD_POWER:     doPower(scrollDirection * enc);break;
     case CMD_FT8VIEW:   doFt8View(scrollDirection * enc);break;
     default:            return(false);
@@ -1729,12 +1744,12 @@ static void drawPower(int x, int y, int sx)
   }
 }
 
-static void drawPskr(int x, int y, int sx)
+static void drawOnOff(int item, bool on, int x, int y, int sx)
 {
-  drawCommon(settings[MENU_PSKR], x, y, sx, true);
+  drawCommon(settings[item], x, y, sx, true);
 
   static const char *const desc[] = { "Off", "On" };
-  int sel = pskrEnabled() ? 1 : 0;
+  int sel = on ? 1 : 0;
   for(int i=-1 ; i<2 ; i++)
   {
     const char *s = desc[(sel + 2 + i) % 2];
@@ -1748,6 +1763,16 @@ static void drawPskr(int x, int y, int sx)
     spr.setTextDatum(MC_DATUM);
     spr.drawString(s, 40+x+(sx/2), 64+y+(i*16), 2);
   }
+}
+
+static void drawPskr(int x, int y, int sx)
+{
+  drawOnOff(MENU_PSKR, pskrEnabled(), x, y, sx);
+}
+
+static void drawPcControl(int x, int y, int sx)
+{
+  drawOnOff(MENU_PCCTL, optionRigCtl(), x, y, sx);
 }
 
 static void drawTheme(int x, int y, int sx)
@@ -2220,6 +2245,7 @@ void drawSideBar(uint16_t cmd, int x, int y, int sx)
     case CMD_SLEEPMODE: drawSleepMode(x, y, sx); break;
     case CMD_WIFIMODE:  drawWiFiMode(x, y, sx);  break;
     case CMD_PSKR:      drawPskr(x, y, sx);      break;
+    case CMD_PCCTL:     drawPcControl(x, y, sx); break;
     case CMD_POWER:     drawPower(x, y, sx);     break;
     case CMD_ZOOM:      drawZoom(x, y, sx);      break;
     case CMD_SCROLL:    drawScrollDir(x, y, sx); break;

@@ -20,7 +20,7 @@ enum { ACT_PAGE, ACT_EDIT, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
        ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT,
        ACT_TEXTREV, ACT_TEXTCLEAR, ACT_POWER,
        ACT_SCANSAVE, ACT_SCANNAME, ACT_SCANSLOT, ACT_SCANCLOSE,
-       ACT_SSTVBROWSE, ACT_SSTVLIVE, ACT_UPDATE };
+       ACT_SSTVBROWSE, ACT_SSTVLIVE, ACT_UPDATE, ACT_RIGCTL };
 
 struct V3sItem
 {
@@ -77,6 +77,7 @@ static const V3sItem v3sNetworkItems[] =
   {"Wi-Fi", VI_WIFI, ACT_EDIT, CMD_WIFI},
   {"UTC Offset", VI_CLOCK, ACT_EDIT, CMD_UTCOFFSET},
   {"Load EiBi", VI_DOWNLOAD, ACT_EIBI, 0},
+  {"PC Control", VI_SEND, ACT_RIGCTL, 0},
 };
 static const V3sItem v3sSystemItems[] =
 {
@@ -768,6 +769,7 @@ static void v3sActivate()
       currentCmd = CMD_NONE;
       break;
     case ACT_TEXTREV: textRxSetReverse(!textRxReverse()); break;
+    case ACT_RIGCTL:  optionSetRigCtl(!optionRigCtl()); break;
     case ACT_TEXTCLEAR:
       textRxClear();
       currentCmd = CMD_NONE;
@@ -1052,6 +1054,11 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
     if(powerCfg[it.arg] == POWER_ON) r.flags |= V3ROW_GOOD;
   }
   else if(it.act == ACT_TEXTREV) strlcpy(v, textRxReverse() ? "Reverse" : "Normal", n);
+  else if(it.act == ACT_RIGCTL)
+  {
+    strlcpy(v, optionRigCtl() ? "On" : "Off", n);
+    if(optionRigCtl()) r.flags |= V3ROW_GOOD;
+  }
   else if(it.act == ACT_EIBI) strlcpy(v, eibiAvailable() ? "loaded" : "not loaded", n);
   else if(it.act == ACT_ABOUT) snprintf(v, n, "v%d.%02d", VER_APP / 100, VER_APP % 100);
   else if(it.act == ACT_STATION)

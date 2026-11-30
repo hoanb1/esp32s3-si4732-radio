@@ -190,6 +190,7 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 * **Sleep** - Automatic sleep interval in seconds (0 - disabled).
 * **Sleep Mode** - Locked - lock the encoder rotation during sleep; Unlocked - allow tuning the frequency in sleep mode; CPU Sleep - the maximum power saving mode. With the display being on, default brightness, and Wi-Fi the power consumption is about 170mA, without Wi-Fi 100mA, Locked/Unlocked modes draw about 70mA, CPU sleep mode draws about 40mA.
 * **Load EiBi** - download the EiBi [schedule](#schedule) (requires Wi-Fi internet connection).
+* **PC Control** - Let WSJT-X and logging programs read and set the radio over the network (off by default). See [PC control](#pc-control-wsjt-x-and-loggers).
 * **Wi-Fi** - Wi-Fi mode: Off (default), Access Point, Access Point + Connect, Connect, Sync Only. More details on that below.
 * **Station** - Callsign, grid locator and antenna text, entered with the encoder: rotate to pick a character, press to advance (`~` ends the text), long press to save. A second long press on an invalid entry discards it. The same values are on the web page.
 * **PSK Report** - Send FT8/FT4 decodes to [PSK Reporter](https://pskreporter.info) about every 5 minutes (off by default). Needs Wi-Fi, a callsign and a grid locator. Your callsign, locator and antenna text become public.
@@ -218,7 +219,7 @@ The LCD **Menu** starts with **Band** and **Mode**, then four groups (two levels
 |---|---|
 | Receiver | Bandwidth, AGC/ATT, Squelch, Audio DSP (AVC, Soft Mute) |
 | Display | Brightness, Theme, Units (kHz or MHz), Sleep Behaviour, Scroll Direction |
-| Network and Time | Wi-Fi, UTC Offset, Load EiBi |
+| Network and Time | Wi-Fi, UTC Offset, Load EiBi, PC Control |
 | System | Power, Memory groups, Calibration, FM (Region, RDS), About |
 
 Holding the encoder goes back one level without saving. Every list starts with a **Back** row, and **Memory** and **Menu** lists end with **Exit**, which returns to the radio screen. Editors preview while you turn, push confirms and hold cancels. **Sleep Timer** (below **Mode**) and **Power** (in **System**) are described in [Power and Sleep Timer](#power-and-sleep-timer-v3s). A click on the About page does nothing. There is no Zoom Menu on the V3S.
@@ -249,6 +250,22 @@ The radio screen has no tab bar; the dial scale is at the bottom edge. The signa
 Open the frequency to tune (click, or press and rotate, to select the digit; hold goes back, and so does 2 s idle, keeping the frequency). A click on the dial scale starts seek mode (amber frame): each turn of the knob seeks the next station up or down (AM and FM use the chip's seek; SSB and CW step through the signals of the last band scan; a click or turn stops a running seek), and a click, a hold or 3 s idle leaves it with the focus still on the scale. For a few seconds after the knob is used a hint over the signal history says what a click opens; after 3 s idle the focus returns to the last used element, which is remembered. A page opened straight from the radio screen (**Power**, **Network**, **FM**, **FT8**) goes back to it. In unlocked sleep a turn does not tune. **Mode** and **Band** drop a list under their label (five rows, the choice marked): turning scrolls it and the receiver follows, a click keeps the choice, and a hold or 5 s idle restores the old one. **BW**, **AGC** and **Volume** are changed where they are: the element turns amber and the receiver follows each turn. For **BW** and **AGC** a click or 2 s idle keeps the value with the focus still on the element (a hold restores the old value). In **Volume** (🧪 2.41 beta) a click mutes or unmutes the speaker, in every mode (also when the **Power** menu had switched it off), and the status bar shows **Mute** with a struck speaker; a hold or 2 s idle closes it, keeping the value. In v2.40 a click closes it. Turning to 0 also mutes, and turning up unmutes. In **Memory** a click recalls, and **Back**, **Exit** or a hold leave; to save, rename or delete, click the category row above the list, switch **Edit entries** on, and a click on a row opens its actions (an empty row always does). Deleting asks for confirmation. A group opens on the entry nearest the current frequency. **Menu → System → Memory groups** hides the groups you do not use from the list (the **Memories** group always stays; the web page still shows every group).
 
 On the web page the drawer groups follow the same order. The web page is one page for every mode: the mode buttons swap only the card under the receiver card (decode list, SSTV image or CW/RTTY text), and that card’s settings sit behind its **⋯** button. QSO/Transmit, WSPR, Heard me, the stations map and the waterfall palette stay on the page and have a link row in the drawer. Power and the Sleep Timer are in the **Display** group; Load EiBi is only in the radio menu.
+
+## PC control (WSJT-X and loggers)
+
+The radio can act as a [Hamlib](https://hamlib.github.io/) `rigctld` network server, so WSJT-X and logging programs read and set its frequency and mode. It is off by default. Switch it on with **PC Control** (V3S: **Menu > Network and Time**; classic board: **Settings**) or on the web page under **Advanced options > PC control**.
+
+In the program choose rig **Hamlib NET rigctl** (model 2) and the network server `<radio IP>:4532`. In WSJT-X (**Settings > Radio**) set **PTT Method** to **VOX**, **Split Operation** to **None** and **Mode** to **USB** or **Data/Pkt**. To try it from a terminal:
+
+```shell
+rigctl -m 2 -r <radio IP>:4532 F 7074000 M USB 3000
+```
+
+* **Frequency and mode** can be read and set: 150 kHz - 30 MHz in LSB, USB, CW and AM, and 64 - 108 MHz FM. The mode leads: a frequency outside the current band switches to a band that fits and keeps the mode. PKTUSB and PKTLSB work as USB and LSB. A passband picks the narrowest filter at least that wide (AM, LSB, USB).
+* **No transmit.** The radio cannot send the computer's audio, so PTT on is refused. There is one VFO (VFOA) and no split.
+* **One program at a time.** A second connection is refused. A program silent for 30 s loses its place: the next attempt closes it and the one after that connects.
+* While a program is connected and talking, the Wi-Fi off timer does not run.
+* The port has **no password**, even when the web page has a login. Switch it on only in a network you trust and never forward the port to the Internet.
 
 ## Wi-Fi
 

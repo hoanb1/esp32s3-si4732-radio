@@ -188,6 +188,7 @@ char *getWiFiIPAddress();
 void netInit(uint8_t netMode, bool showStatus = true);
 void netStop();
 int netWebClients();   // open web pages
+void netTuneHz(uint32_t hz);   // loop task: tune as the web page does
 bool ntpIsAvailable();
 uint32_t ntpSyncCount();       // SNTP updates received since boot
 extern int16_t ssbPpmCal10;

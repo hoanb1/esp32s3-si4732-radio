@@ -800,8 +800,9 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <label class="sw"><input type="checkbox" id="optLog" onchange="optSet('log',this.checked)"><span>Radio log</span></label>
       <label class="sw"><input type="checkbox" id="optWebwf" onchange="optSet('webwf',this.checked)"><span>Web waterfall</span></label>
       <label class="sw"><input type="checkbox" id="optHires" onchange="optSet('hires',this.checked)"><span>Full-resolution waterfall</span></label>
+      <label class="sw"><input type="checkbox" id="optRig" onchange="optSet('rigctl',this.checked)"><span>PC control (port 4532)</span></label>
     </div>
-    <div class="note">Off frees radio memory: log 2 KB, full-resolution rows 1.8 KB, and less memory per open page for each waterfall update. The LCD waterfall is not affected. Saved on the radio.</div>
+    <div class="note">Off frees radio memory: log 2 KB, full-resolution rows 1.8 KB, and less memory per open page for each waterfall update. The LCD waterfall is not affected. PC control lets WSJT-X and logging programs set frequency and mode (Hamlib NET rigctl, no password: keep it off on untrusted networks). Saved on the radio.</div>
    </div>
  </details>
  <details class="card grp" id="gAbout">
@@ -2635,7 +2636,7 @@ function renderMap() {
 let optState = null, optTimer = 0;
 function renderOpts(o) {
   optState = o;
-  for (const [id, k] of [['optLog', 'log'], ['optWebwf', 'webwf'], ['optHires', 'hires']])
+  for (const [id, k] of [['optLog', 'log'], ['optWebwf', 'webwf'], ['optHires', 'hires'], ['optRig', 'rigctl']])
     if (document.activeElement !== $(id)) $(id).checked = !!o[k];
   $('optHires').disabled = !o.webwf;
   T('optHeap', `heap ${(o.heap / 1024).toFixed(1)} KB · largest ${(o.largest / 1024).toFixed(1)} · low ${(o.heap_min / 1024).toFixed(1)}`);

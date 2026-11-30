@@ -55,7 +55,8 @@
 #define CMD_POWER      0x3600 // | Power item
 #define CMD_SLEEPTIMER 0x3700 // | V3S: bedtime Sleep Timer
 #define CMD_WIFI       0x3800 // | V3S: Wi-Fi page
-#define CMD_UPDATE     0x3900 //-+ V3S: online firmware update page
+#define CMD_UPDATE     0x3900 // | V3S: online firmware update page
+#define CMD_PCCTL      0x3A00 //-+ Classic: PC control on or off
 
 // UI Layouts
 #define UI_DEFAULT  0
@@ -106,6 +107,7 @@ bool calibrationBack();  // long press in the calibration menus: one level up
 void selectBand(uint8_t idx, bool drawLoadingSSB = true);
 int findBandForKhz(uint16_t khz);
 void setBandwidth();
+void setBandwidthHz(long hz);   // the narrowest AM / SSB filter that passes this width
 int getTotalBands();
 int getTotalModes();
 int getTotalMemories();
