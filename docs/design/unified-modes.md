@@ -29,3 +29,6 @@ Only this part differs: the FT8/FT4 table and waterfall, the SSTV image, the CW/
 
 ## Web
 One page. The mode switch swaps only the content card; its settings sit behind the same `⋯`.
+
+## Device screenshots (.37)
+![FM](unified-fm.png) ![FT8](unified-ft8.png)
