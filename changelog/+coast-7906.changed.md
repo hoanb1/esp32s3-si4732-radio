@@ -1,0 +1,1 @@
+- Memory list: the 17 Vietnam coast radio entries on 7906 kHz are now one, "VN Coast Radio 7906", with every station's weather time in its note (web).
