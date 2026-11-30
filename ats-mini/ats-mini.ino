@@ -1088,6 +1088,8 @@ void loop()
           needRedraw |= doSideBar(currentCmd, encCount, encCountAccel);
 #if defined(BOARD_V3S)
           v3sEditTurned();
+          // Changing mode or band takes a while: the idle time starts after it
+          if(v3sTileEditing()) currentTime = millis();
           // A previewed value is only saved when pushed
           if(!v3sEditing())
 #endif
@@ -1232,15 +1234,23 @@ void loop()
     needRedraw |= currentCmd != CMD_TABS || v3sTabFocus != focus;
   }
 
-  // Volume and Tune close by themselves, keeping the value and counting down on
-  // their tab, back to the tabs
-  if(currentCmd == CMD_VOLUME || currentCmd == CMD_FREQ)
+  // Volume, Tune and the values edited in place close by themselves, keeping the
+  // value and counting down on their element; the focus stays there
+  if(currentCmd == CMD_VOLUME || currentCmd == CMD_FREQ || v3sTileEditing())
   {
     long idle = max((long)(currentTime - elapsedCommand), 0L);
     if(idle >= V3S_VOLUME_TIMEOUT && !pb1st.isPressed)
     {
-      v3sTabFocus = currentCmd == CMD_VOLUME ? V3E_VOLUME : V3E_FREQ;
-      currentCmd = sleepOn() ? CMD_NONE : CMD_TABS;
+      if(v3sTileEditing())
+      {
+        v3sTileConfirm();
+        if(!sleepOn()) v3sTabsFocus();
+      }
+      else
+      {
+        v3sTabFocus = currentCmd == CMD_VOLUME ? V3E_VOLUME : V3E_FREQ;
+        currentCmd = sleepOn() ? CMD_NONE : CMD_TABS;
+      }
       elapsedCommand = currentTime;
       needRedraw = true;
     }

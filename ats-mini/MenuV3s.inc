@@ -552,7 +552,8 @@ void v3sEditSync()
   // The menu always opens on its first row
   if(currentCmd == CMD_MENU && (v3sLastCmd == CMD_NONE || v3sLastCmd == CMD_TABS || v3sLastCmd == CMD_FREQ))
     v3sIdx[PG_ROOT] = 0;
-  if(currentCmd != CMD_STEP && currentCmd != CMD_BANDWIDTH && currentCmd != CMD_AGC) v3sTile = false;
+  if(currentCmd != CMD_STEP && currentCmd != CMD_BANDWIDTH && currentCmd != CMD_AGC &&
+     currentCmd != CMD_MODE && currentCmd != CMD_BAND) v3sTile = false;
 
   if(currentCmd == CMD_NONE || currentCmd == CMD_TABS)
   {
@@ -758,10 +759,11 @@ static bool v3sEditClick(uint16_t cmd)
   if(cmd == CMD_SEEK) { clickSeek(true); return(true); }
   if(cmd == CMD_SCAN) { v3sScanClick(); return(true); }
 
-  // The volume applies at once; a push switches the sound off and on
+  // The volume applies at once; a push confirms and the focus stays on the speaker
   if(cmd == CMD_VOLUME)
   {
-    clickVolume(true);
+    v3sTabFocus = V3E_VOLUME;
+    currentCmd = sleepOn() ? CMD_NONE : CMD_TABS;
     prefsRequestSave(SAVE_ALL);
     return(true);
   }
@@ -861,6 +863,8 @@ void v3sBack()
 bool v3sMemEditing()        { return(v3sMemEdit); }
 bool v3sTileEditing()       { return(v3sTile && currentCmd != CMD_NONE); }
 void v3sTileOpen(uint16_t cmd) { currentCmd = cmd; v3sTile = true; }
+// Keeps the value, like a push
+void v3sTileConfirm()       { v3sEditClick(currentCmd); }
 
 //
 // List model
