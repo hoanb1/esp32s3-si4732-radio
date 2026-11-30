@@ -1,4 +1,5 @@
 #include "Ft8Tx.h"
+#include "Ft8Sync.h"
 #include "Si5351Ctl.h"
 #include "Common.h"
 #include "Utils.h"
@@ -131,7 +132,7 @@ bool ft8TxBusy() { return txOn || txTask != NULL; }
 static uint32_t txSlotNow(uint32_t *intoMs) {
   uint8_t h, m, s;
   uint16_t ms;
-  ft8GetCurrentUTC(&h, &m, &s, &ms);
+  ft8GetSlotTime(&h, &m, &s, &ms);
   uint32_t daySec = (uint32_t)h * 3600UL + (uint32_t)m * 60UL + s;
   if (intoMs) *intoMs = (daySec % 15) * 1000UL + ms;
   return daySec / 15;
@@ -387,7 +388,7 @@ static void txMessageTask(void *) {
   // Start 0.5 s into the next 15 s slot (DT = 0)
   uint8_t h, m, s;
   uint16_t ms;
-  ft8GetCurrentUTC(&h, &m, &s, &ms);
+  ft8GetSlotTime(&h, &m, &s, &ms);
   uint32_t intoSlot = (s % 15) * 1000UL + ms;
   int64_t t0 = esp_timer_get_time() + (int64_t)(15000UL - intoSlot + 500UL) * 1000;
   if (15000UL - intoSlot + 500UL > 15000UL) t0 -= 15000LL * 1000;   // still before 0.5 s of this slot

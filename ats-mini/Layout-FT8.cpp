@@ -11,6 +11,7 @@
 #include "FreqUnit.h"
 #include "Storage.h"
 #include "Ft8Tx.h"
+#include "Ft8Sync.h"
 #include "OnlineUpdate.h"
 #include "PskReporter.h"
 #include "SstvRx.h"
@@ -52,6 +53,7 @@ static volatile uint32_t adcDtMax = 0;
 #define FT8_RS_DOWN         8
 #define FT8_RS_TAPS         96    // taps per polyphase branch (prototype = 288 taps at 48 kHz)
 #define FT8_RAW_RING        2048  // 128 ms of raw 16 kHz samples (the resampler drains it every 4 ms)
+#define FT8_BLOCK_LATE      1000  // block numbers from here on: the slot start was missed
 #define FT8_RING_BLOCKS     4     // 4 x 160 ms = 640 ms ring buffer (absorbs WiFi/I2C jitter without dropping blocks)
 #define FT8_MAX_CANDIDATES  100
 #define FT8_LDPC_ITERATIONS 35
@@ -225,6 +227,7 @@ static uint32_t epochBaseSec = 0;
 static uint32_t epochBaseMs = 0;
 static bool hasManualEpoch = false;
 static bool slotDecoded = false;
+static uint8_t monSlotGen = 0;    // slot grid the current capture started on (Ft8Sync)
 
 // ADC spike filter: a sample more than spikeThr counts from both neighbours is replaced by their mean.
 // At 6 kHz a loud 2-3 kHz tone also jumps that far between samples, so the threshold is adjustable
@@ -349,7 +352,7 @@ void ft8GetCurrentUTC(uint8_t *h, uint8_t *m, uint8_t *s, uint16_t *msOut) {
 
 uint8_t ft8GetCurrentSlotSecond() {
   uint8_t h = 0, m = 0, s = 0;
-  ft8GetCurrentUTC(&h, &m, &s);
+  ft8GetSlotTime(&h, &m, &s);
   return s % 15;
 }
 
@@ -365,6 +368,7 @@ void ft8SyncSlotManual() {
     epochBaseSec = (nowSec / 15) * 15;
     epochBaseMs = millis();
   }
+  ft8SyncReset();
   ft8AbortDecode();
   if (monInitialized) monitor_reset(&liveMon);
   slotDecoded = false;
@@ -373,6 +377,10 @@ void ft8SyncSlotManual() {
 
 void ft8SetEpochTime(uint32_t epoch, uint16_t ms) {
   if (epoch < 1700000000UL) return;
+  uint8_t oh = 0, om = 0, os = 0;
+  uint16_t oms = 0;
+  ft8GetCurrentUTC(&oh, &om, &os, &oms);
+  int32_t moved = (int32_t)(epoch % 86400UL) * 1000 + ms % 1000 - (((int32_t)oh * 3600 + om * 60 + os) * 1000 + oms);
   struct timeval tv = { (time_t)epoch, (suseconds_t)(ms % 1000) * 1000 };
   settimeofday(&tv, NULL);
   epochBaseSec = epoch;
@@ -382,14 +390,16 @@ void ft8SetEpochTime(uint32_t epoch, uint16_t ms) {
   uint8_t m = (epoch % 3600UL) / 60UL;
   uint8_t s = epoch % 60UL;
   clockSet(h, m, s);
+  // The web page sets the time on every load: a clock that barely moved keeps its slot correction
+  if (abs(moved) > 500) ft8SyncReset();
   ft8AddLog("[INFO] UTC clock set: %02u:%02u:%02u", h, m, s);
 }
 
-// 15 s slot id and position inside the slot from the UTC clock
+// 15 s slot id and position inside the slot from the corrected slot clock
 static uint32_t ft8SlotId(uint32_t *msIntoSlot) {
   uint8_t h = 0, m = 0, s = 0;
   uint16_t ms = 0;
-  ft8GetCurrentUTC(&h, &m, &s, &ms);
+  ft8GetSlotTime(&h, &m, &s, &ms);
   uint32_t daySec = (uint32_t)h * 3600UL + (uint32_t)m * 60UL + s;
   if (msIntoSlot) *msIntoSlot = (daySec % 15) * 1000UL + ms;
   return daySec / 15;
@@ -502,6 +512,7 @@ static void adcTask(void *arg) {
   uint32_t slotId = 0xFFFFFFFF;
   uint32_t pendSlot = 0xFFFFFFFF;
   uint32_t pendInIdx = 0;               // raw index taken at the slot boundary
+  bool pendLate = false;                // the grid jumped: this boundary is long past
   const uint32_t groupDelay = (FT8_RS_TAPS - 1) / 2;   // FIR delay in raw samples
 
   for (;;) {
@@ -520,6 +531,7 @@ static void adcTask(void *arg) {
     if (nowSlot != slotId && nowSlot != pendSlot) {
       pendSlot = nowSlot;
       pendInIdx = head - msInto * (FT8_ADC_RATE / 1000);
+      pendLate = msInto > 300;
     }
     if (head - tail > FT8_RAW_RING - 64) {   // overrun: skip ahead and restart the resampler there
       tail = head - (FT8_RAW_RING - 64);
@@ -565,7 +577,7 @@ static void adcTask(void *arg) {
           slotId = pendSlot;
           pendSlot = 0xFFFFFFFF;
           sampleIdx = 0;
-          blockInSlot = 0;
+          blockInSlot = pendLate ? FT8_BLOCK_LATE : 0;
         }
 
         uint8_t wBuf = adcWriteBlock;
@@ -954,7 +966,11 @@ struct Ft8Job {
   uint16_t topFreqHz, bestErrFreqHz;
   float bestErrDt;
   uint32_t durationMs, syncMs, ldpcUs, ldpcMaxUs;
+  uint8_t syncGen;
 };
+
+static float syncDt[FT8_JOB_RESULTS];   // DTs of the decode being applied (main loop only)
+static int syncDtCount = 0;
 
 typedef void (*Ft8Emit)(const Ft8Job *job, const Ft8Result *res);
 
@@ -967,6 +983,7 @@ static bool ft8PrepareJob(Ft8Job *job, monitor_t *mon, bool isTest) {
   job->isTest = isTest;
   job->numBlocks = mon->wf.num_blocks;
   job->minLdpcErr = 999;
+  job->syncGen = monSlotGen;
   uint8_t utcH = 0, utcM = 0, utcS = 0;
   ft8GetCurrentUTC(&utcH, &utcM, &utcS);
   snprintf(job->timeStr, sizeof(job->timeStr), "%02u:%02u:%02u", utcH, utcM, utcS);
@@ -1087,6 +1104,7 @@ static void ft8ApplyResult(const Ft8Job *job, const Ft8Result *res) {
   entry->isCQ = isCQ;
 
   ft8TotalDecoded++;
+  if (!job->isTest && syncDtCount < FT8_JOB_RESULTS) syncDt[syncDtCount++] = res->dt;
 
   Serial.printf("  %s | %+3ddB | %+4.1fs | %4uHz | %-8s | %s\r\n",
                 job->timeStr, res->snr, entry->dt, res->freq, senderCall, res->text);
@@ -1102,6 +1120,11 @@ static void ft8FinishJob(const Ft8Job *job) {
   ft8LastDurationMs = job->durationMs;
   ft8LastDecodeCount = job->decoded;
   ft8IsDecoding = false;
+
+  if (!isTest) {
+    ft8SyncSlotDone(job->mon->wf.protocol == FTX_PROTOCOL_FT4, job->syncGen, job->decoded, syncDt, syncDtCount);
+    syncDtCount = 0;
+  }
 
   if (!isTest && spikeAB) {
     abSlots[spikeThr > 0]++;
@@ -1337,6 +1360,7 @@ static bool ft4Feed(const float *frame, uint32_t slot, uint16_t blockIndex) {
 bool ft8TickWaterfall() {
   if (!monInitialized) ft8Init();
   webAudioService();
+  ft8SyncPoll();
 
   bool needRedraw = ft8CollectDecode();
   if (g_webRedrawPending) {
@@ -1351,7 +1375,7 @@ bool ft8TickWaterfall() {
 
   uint8_t h = 0, m = 0, s = 0;
   uint16_t subMs = 0;
-  ft8GetCurrentUTC(&h, &m, &s, &subMs);
+  ft8GetSlotTime(&h, &m, &s, &subMs);
   uint8_t slotSec = s % 15;
   bool digActive = ft8DigitalMode != FT8_DIG_OFF && !autoCalActive() && (currentMode == USB || currentMode == LSB);
   bool ft4Mode = HAS_FT4 && digActive && ft8DigitalMode == FT8_DIG_FT4;
@@ -1408,6 +1432,7 @@ bool ft8TickWaterfall() {
       ft8VppSum = 0;
       ft8VppCnt = 0;
       monSlotId = blkSlot;
+      monSlotGen = ft8SyncGen();
       monSlotUsable = (adcBlockIndex[rBuf] == 0) && !reloaded;   // blocks were overwritten during the reload
       adcDroppedBlocks = 0;
       monitor_reset(&liveMon);
@@ -2404,25 +2429,31 @@ static void ft8DrawSlotRow() {
   char buf[32];
   uint8_t h = 0, m = 0, s = 0;
   uint16_t utcMs = 0;
-  ft8GetCurrentUTC(&h, &m, &s, &utcMs);
+  ft8GetSlotTime(&h, &m, &s, &utcMs);
   uint32_t slotLen = ft8GetDigitalMode() == FT8_DIG_FT4 ? 7500 : 15000;
   uint32_t slotMs = (s * 1000UL + utcMs) % slotLen;
   v3sIcon(VI_CLOCK11, 4, 49 + ftDy, V3C_LIME);
-  spr.fillRoundRect(18, 52 + ftDy, 70, 7, 3, V3C_BAR_BG);
-  int fill = slotMs * 70 / slotLen;
+  spr.fillRoundRect(18, 52 + ftDy, 40, 7, 3, V3C_BAR_BG);
+  int fill = slotMs * 40 / slotLen;
   if (fill >= 6) spr.fillRoundRect(18, 52 + ftDy, fill, 7, 3, ft8IsDecoding ? V3C_AMBER : V3C_LIME);
   snprintf(buf, sizeof(buf), "%u/%s s", (unsigned)(slotMs / 1000), slotLen == 7500 ? "7.5" : "15");
-  v3sText(93, 59 + ftDy, buf, VF_11X, V3C_TEXT);
+  v3sText(61, 59 + ftDy, buf, VF_11X, V3C_TEXT);
 
-  v3sIcon(VI_RX10, 140, 50 + ftDy, ft8IsDecoding ? V3C_AMBER : V3C_MUTED);
+  // Slot sync: how the grid is known, and the DT (while scanning: the offset being tried)
+  Ft8SyncState sync = ft8SyncState();
+  uint16_t syncColor = sync == FT8_SYNC_SCAN ? V3C_AMBER : V3C_GOOD;
+  v3sIcon(sync == FT8_SYNC_SCAN ? VI_SCAN : sync == FT8_SYNC_LOCK ? VI_CHECK : VI_GLOBE, 98, 48 + ftDy, syncColor);
+  v3sText(113, 59 + ftDy, ft8SyncText(buf, sizeof(buf)), VF_105B, syncColor);
+
+  v3sIcon(VI_RX10, 168, 50 + ftDy, ft8IsDecoding ? V3C_AMBER : V3C_MUTED);
   snprintf(buf, sizeof(buf), "Rx %d", ft8LastDecodeCount);
-  v3sText(153, 59 + ftDy, buf, VF_105X, ft8IsDecoding ? V3C_AMBER : V3C_TEXT);
+  v3sText(180, 59 + ftDy, buf, VF_105X, ft8IsDecoding ? V3C_AMBER : V3C_TEXT);
 
-  int afW = (lastAdcVpp * 28) / 1200;
-  if (afW > 28) afW = 28;
-  v3sText(186, 59 + ftDy, "AF", VF_10B, V3C_MUTED);
-  spr.fillRect(200, 53 + ftDy, 28, 6, V3C_BAR_BG);
-  spr.fillRect(200, 53 + ftDy, afW, 6, lastAdcMin < 16 ? V3C_RED : V3C_GOOD);
+  int afW = (lastAdcVpp * 20) / 1200;
+  if (afW > 20) afW = 20;
+  v3sText(210, 59 + ftDy, "AF", VF_10B, V3C_MUTED);
+  spr.fillRect(224, 53 + ftDy, 20, 6, V3C_BAR_BG);
+  spr.fillRect(224, 53 + ftDy, afW, 6, lastAdcMin < 16 ? V3C_RED : V3C_GOOD);
 
   if (pskrEnabled()) {
     bool error = pskrHasError();
@@ -2671,7 +2702,10 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
   drawWiFiIndicator(hasVoltage ? WIFI_OFFSET_X : BATT_OFFSET_X - 13, 1, FT_PANEL);
 
   // Slot progress (15 s), magenta while the decoder runs
-  uint32_t slotMs = (clockS % 15) * 1000UL + utcMs;
+  uint8_t slotH, slotM, slotS;
+  uint16_t slotSubMs;
+  ft8GetSlotTime(&slotH, &slotM, &slotS, &slotSubMs);
+  uint32_t slotMs = (slotS % 15) * 1000UL + slotSubMs;
   spr.fillRect(0, FT_TOP_H, 320, 3, FT_STRIPE);
   spr.fillRect(0, FT_TOP_H, (slotMs * 320) / 15000, 3, ft8IsDecoding ? FT_DECODE : FT_CQ);
 
@@ -2701,12 +2735,17 @@ void drawLayoutFT8(const char *statusLine1, const char *statusLine2) {
   } else {
     if (ft8IsDecoding) {
       spr.setTextColor(FT_DECODE);
-      snprintf(buf, sizeof(buf), "Decoding...");
+      spr.drawString("Decoding...", 4, FT_BOT_Y + 8, 2);
     } else {
       spr.setTextColor(FT_MUTED);
-      snprintf(buf, sizeof(buf), "Rx %d  Tot %lu", ft8LastDecodeCount, (unsigned long)ft8TotalDecoded);
+      snprintf(buf, sizeof(buf), "Rx %d", ft8LastDecodeCount);
+      spr.drawString(buf, 4, FT_BOT_Y + 8, 2);
+      // Slot sync: a dot (amber while scanning), the state and the DT or scan offset
+      uint16_t syncColor = ft8SyncState() == FT8_SYNC_SCAN ? FT_DECODE : FT_CQ;
+      spr.fillCircle(46, FT_BOT_Y + 8, 3, syncColor);
+      spr.setTextColor(syncColor);
+      spr.drawString(ft8SyncText(buf, sizeof(buf)), 52, FT_BOT_Y + 8, 2);
     }
-    spr.drawString(buf, 4, FT_BOT_Y + 8, 2);
 
     // Audio level meter: ADC peak-to-peak, red when the waveform hits the ADC floor (clipping)
     int afW = (lastAdcVpp * 32) / 1200;

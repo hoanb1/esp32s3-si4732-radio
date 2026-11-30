@@ -40,6 +40,7 @@ extern "C" {
 }
 #include <ESPmDNS.h>
 #include <esp_sntp.h>
+#include "Ft8Sync.h"
 #include <esp_system.h>
 #include <sys/time.h>
 
@@ -704,10 +705,12 @@ void netInit(uint8_t netMode, bool showStatus)
 }
 
 static volatile bool sntpSynced = false;
+static volatile uint32_t sntpSyncs = 0;
 
 static void sntpSyncCallback(struct timeval *tv)
 {
   sntpSynced = true;
+  sntpSyncs = sntpSyncs + 1;
 }
 
 // Start background SNTP (lwIP task, non-blocking); keeps the system clock UTC-accurate to ~10 ms
@@ -718,6 +721,11 @@ static void sntpStart()
   started = true;
   sntp_set_time_sync_notification_cb(sntpSyncCallback);
   configTime(0, 0, "pool.ntp.org", "time.google.com", "time.cloudflare.com");
+}
+
+uint32_t ntpSyncCount()
+{
+  return(sntpSyncs);
 }
 
 bool ntpIsAvailable()
@@ -2474,6 +2482,7 @@ static void webInit()
   // /api/timesync - Set UTC time from browser epoch
   ft8TxRegisterWeb(server);
   pskrRegisterWeb(server);
+  ft8SyncRegisterWeb(server);
   optionsRegisterWeb(server);
 #ifdef BOARD_V3S
   sstvRegisterWeb(server);

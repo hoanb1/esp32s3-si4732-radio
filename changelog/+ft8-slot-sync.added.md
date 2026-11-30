@@ -1,0 +1,1 @@
+FT8/FT4 work without network time: the decoder finds the slot grid from the signals (empty slots rotate it by a quarter slot, then the median DT of each slot steers it) and the transmitter uses the same grid. The FT8 screen shows Scan, Sync or NTP with the offset.

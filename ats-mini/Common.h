@@ -189,6 +189,7 @@ void netInit(uint8_t netMode, bool showStatus = true);
 void netStop();
 int netWebClients();   // open web pages
 bool ntpIsAvailable();
+uint32_t ntpSyncCount();       // SNTP updates received since boot
 extern int16_t ssbPpmCal10;
 extern bool ssbPpmDirty;
 void applySSBBfo();
