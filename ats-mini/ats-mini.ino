@@ -1076,6 +1076,7 @@ void loop()
         {
           // Move the focus ring over the elements of the screen
           v3sTabFocus = v3sFocusStep(v3sTabFocus, encCount > 0 ? 1 : -1);
+          v3sKnobMoved();
           needRedraw = true;
           break;
         }
@@ -1223,6 +1224,14 @@ void loop()
   if(v3sToastExpired()) needRedraw = true;
   needRedraw |= wifiPageTick();
   needRedraw |= updPageTick();
+  // The radio controls of a decoder mode unfold under a resting knob, and fold unused
+  if(!pb1st.isPressed)
+  {
+    int fold = v3sExpandTick(max((long)(currentTime - elapsedCommand), 0L));
+    if(fold > 0) elapsedCommand = currentTime;
+    needRedraw |= fold != 0;
+  }
+
   // Unused focus returns to the last used element
   if(currentCmd == CMD_TABS && !pb1st.isPressed && (long)(currentTime - elapsedCommand) >= V3S_TABS_TIMEOUT)
   {

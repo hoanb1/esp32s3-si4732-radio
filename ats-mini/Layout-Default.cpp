@@ -118,9 +118,17 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
 
   if(decoder)
   {
-    v3sModeBand(84);
-    v3sFrequency(hl, true);
-    v3sDecoderButtons();
+    bool compact = v3sCompact();
+    int dy = compact ? -2 : 0;
+    v3sModeBand(84, dy);
+    v3sFrequency(hl, true, dy);
+    if(compact)
+    {
+      // The slim line: a push on it brings the radio controls back
+      spr.fillTriangle(6, 25, 16, 25, 11, 31, V3C_LIME);
+      v3sText(21, 32, "Radio", VF_10B, V3C_MUTED);
+    }
+    else v3sDecoderButtons();
     ft8DrawContent(statusLine1);
     // A scan or a status message takes the place of the scale
     if(statusLine2)
@@ -128,7 +136,7 @@ void drawLayoutDefault(const char *statusLine1, const char *statusLine2)
       spr.fillRect(0, 147, 320, 23, V3C_BG);
       v3sText(160, 163, statusLine2, VF_11X, V3C_TEXT, V3_CENTER, 316);
     }
-    else v3sDial(dialFreq);
+    else if(!compact) v3sDial(dialFreq);
     v3sFocusHint();
     return;
   }

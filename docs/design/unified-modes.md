@@ -20,6 +20,15 @@ place, seek on the dial scale, the knob focus ring, Scan, Menu and Memory.
 | Volume, mute | The status bar speaker; turning down to the bottom mutes in decoder modes |
 | Power, Sleep Timer | Unchanged |
 
+## Folded radio controls (LCD)
+In a decoder mode the content area has the screen: under the status bar only a slim line stays
+(`▼ Radio`, Mode, Band, frequency). Scan, Memory, Menu and the dial scale are folded away.
+- A push on Mode, Band or the frequency, or the knob resting 3 s on one of them, unfolds the
+  controls (the push also opens the editor).
+- They fold again when the knob returns to the content area or `⋯`, after 10 s unused, or when
+  the decoder mode changes. Leaving the decoder modes gives the normal radio screen.
+- Folded: FT8/FT4 list 7 messages (5 unfolded), CW/RTTY 7 lines, the SSTV image is 127 px high.
+
 ## Content area
 Only this part differs: the FT8/FT4 table and waterfall, the SSTV image, the CW/RTTY text.
 - A push on the content hands it the knob (FT8/FT4: view, SSTV: saved images, CW/RTTY: scroll);
@@ -32,3 +41,4 @@ One page. The mode switch swaps only the content card; its settings sit behind t
 
 ## Device screenshots (.37)
 ![FM](unified-fm.png) ![FT8](unified-ft8.png)
+![FT8 folded](unified-ft8-folded.png)
