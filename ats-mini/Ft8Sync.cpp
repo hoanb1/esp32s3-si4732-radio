@@ -11,7 +11,8 @@
 #define NTP_TRUST_MS     (2 * 3600000UL + 300000UL)   // SNTP asks every hour
 #define DT_IGNORE        0.05f   // DT comes in 0.1 s units: smaller medians are noise
 #define DT_GAIN          0.5f
-#define DT_MIN_DECODES   2
+#define DT_MIN_DECODES   2    // from one slot, or gathered over several on a quiet band
+#define DT_MAX           32
 #define BOUNDARY_MARGIN  100  // ms: a DT correction never moves the time across a slot boundary
 
 void ft8GetCurrentUTC(uint8_t *h, uint8_t *m, uint8_t *s, uint16_t *msOut);   // Layout-FT8.cpp
@@ -24,6 +25,9 @@ static uint8_t empty = 0;
 static bool haveDt = false;
 static float lastDt = 0.0f;
 static int lastDecodes = 0;
+static float pool[DT_MAX];               // DTs waiting for a correction, all on grid generation poolGen
+static int pooled = 0;
+static uint8_t poolGen = 0;
 static uint32_t ntpSeen = 0, ntpSeenMs = 0;
 static bool ntpDistrusted = false;       // test offset injected: behave as without network time
 static uint32_t searchStartMs = 0, lockTookMs = 0;
@@ -44,6 +48,13 @@ void ft8GetSlotTime(uint8_t *h, uint8_t *m, uint8_t *s, uint16_t *ms) {
   *m = (t / 60000) % 60;
   *s = (t / 1000) % 60;
   if (ms) *ms = t % 1000;
+}
+
+static float median(const float *dt, int n) {
+  float v[DT_MAX];
+  memcpy(v, dt, n * sizeof(float));
+  std::sort(v, v + n);
+  return (n & 1) ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2.0f;
 }
 
 // Set the correction, kept within half a slot either way
@@ -118,16 +129,20 @@ void ft8SyncSlotDone(bool ft4, uint8_t slotGen, int decodes, const float *dt, in
   empty = 0;
   if (dtCount <= 0) return;
 
-  float v[32];
-  int n = min(dtCount, 32);
-  memcpy(v, dt, n * sizeof(float));
-  std::sort(v, v + n);
-  lastDt = (n & 1) ? v[n / 2] : (v[n / 2 - 1] + v[n / 2]) / 2.0f;
+  dtCount = min(dtCount, DT_MAX);
+  lastDt = median(dt, dtCount);
   haveDt = true;
-  if (n < DT_MIN_DECODES || fabsf(lastDt) < DT_IGNORE) return;
+  if (poolGen != gen) pooled = 0;
+  poolGen = gen;
+  for (int i = 0; i < dtCount && pooled < DT_MAX; i++) pool[pooled++] = dt[i];
+  if (pooled < DT_MIN_DECODES) return;
+  const int n = pooled;
+  const float mid = median(pool, n);
+  pooled = 0;
+  if (fabsf(mid) < DT_IGNORE) return;
 
   // Late signals (DT > 0) mean our slots start early: move them later (less correction)
-  int32_t d = -(int32_t)lroundf(lastDt * DT_GAIN * 1000.0f);
+  int32_t d = -(int32_t)lroundf(mid * DT_GAIN * 1000.0f);
   uint8_t h, m, s;
   uint16_t ms;
   ft8GetSlotTime(&h, &m, &s, &ms);
@@ -135,7 +150,7 @@ void ft8SyncSlotDone(bool ft4, uint8_t slotGen, int decodes, const float *dt, in
   d = constrain(d, min((int32_t)0, BOUNDARY_MARGIN - into), max((int32_t)0, 15000 - BOUNDARY_MARGIN - into));
   if (!d) return;
   setPhase(phaseMs + d, slotLen);
-  ft8AddLog("[SYNC] DT %+.2f s (%d): offset %+ld ms", lastDt, n, (long)phaseMs);
+  ft8AddLog("[SYNC] DT %+.2f s (%d): offset %+ld ms", mid, n, (long)phaseMs);
 }
 
 Ft8SyncState ft8SyncState() {
