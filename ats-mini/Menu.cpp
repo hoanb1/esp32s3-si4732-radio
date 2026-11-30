@@ -213,7 +213,7 @@ static int8_t calIdx = CAL_PPM;
 
 static const char *calItems[] = { "PPM", "Auto", "USB offset", "LSB offset" };
 
-// For lists with nothing to hide, such as bands: changeBand() adjusts the mode
+// For lists with nothing to hide
 static bool allAvailable(int idx) { return(true); }
 
 // Index of the |enc|-th available item from idx in direction of enc, wrapping around;
@@ -890,9 +890,9 @@ static int getModeMenuIdx()
 
 //
 // Band and mode switching rules, shared by the encoder, serial and web controls.
-// FM exists only on the VHF band and all other modes only outside it: picking a band
-// keeps the mode if the band allows it, picking a mode keeps the band and frequency
-// unless the band does not allow it. Neither starts a decoder.
+// The mode is the master. FM exists only on the VHF band and all other modes only outside
+// it: Band offers only the bands the current mode can use and never changes the mode;
+// picking a mode keeps the band and frequency unless the band cannot use it.
 //
 static const int VHF_BAND_IDX = 0;
 static const int ALL_BAND_IDX = 1;
@@ -939,9 +939,39 @@ void carryMode(int idx, uint8_t mode, bool cw)
     bands[idx].bandwidthIdx = defaultBwIdx[mode];
 }
 
+// A band the current mode can use (the tuned one always counts)
+static bool bandAllowed(int idx)
+{
+  if (idx == bandIdx) return true;
+  if (currentMode == FM || idx == VHF_BAND_IDX) return false;
+#ifndef BOARD_V3S
+  // The classic decoders run on their dial frequencies only
+  uint8_t dig = ft8GetDigitalMode();
+  if (dig != FT8_DIG_OFF) return hasDigitalDial(idx, dig);
+#endif
+  return true;
+}
+
+#ifdef BOARD_V3S
+// The Band list counts allowed bands only: position of a band in it, and back
+static int bandChoiceOf(int idx)
+{
+  int n = 0;
+  for (int i = 0; i < idx; i++) n += bandAllowed(i);
+  return n;
+}
+
+static int bandOfChoice(int n)
+{
+  for (int i = 0; i < getTotalBands(); i++)
+    if (bandAllowed(i) && !n--) return i;
+  return bandIdx;
+}
+#endif
+
 void changeBand(int idx, bool drawLoadingSSB)
 {
-  if (idx < 0 || idx >= getTotalBands()) return;
+  if (idx < 0 || idx >= getTotalBands() || !bandAllowed(idx)) return;
 
   uint8_t dig = ft8GetDigitalMode();
   uint8_t mode = currentMode;
@@ -966,11 +996,7 @@ void changeBand(int idx, bool drawLoadingSSB)
     digitalOff();
   }
 
-  // The mode goes along; coming from FM the band's own is used (ALL has none of its own: AM)
-  if (idx != VHF_BAND_IDX && mode != FM)
-    carryMode(idx, mode, cw);
-  else if (idx == ALL_BAND_IDX)
-    setBandMode(idx, AM);
+  if (idx != VHF_BAND_IDX) carryMode(idx, mode, cw);   // the mode goes along
 
   selectBand(idx, drawLoadingSSB);
   ft8SetDigitalMode(FT8_DIG_OFF);
@@ -1089,7 +1115,8 @@ void doSoftMute(int16_t enc)
 
 void doBand(int16_t enc)
 {
-  changeBand(wrap_range(bandIdx, enc, 0, LAST_ITEM(bands)), true);
+  int idx = stepAvailable(bandIdx, enc, getTotalBands(), bandAllowed);
+  if (idx != bandIdx) changeBand(idx, true);
 }
 
 void doBandwidth(int16_t enc)
@@ -1603,7 +1630,7 @@ static void drawScan(int x, int y, int sx)
 
 static void drawBand(int x, int y, int sx)
 {
-  drawList(menu[MENU_BAND], bandName, bandIdx, getTotalBands(), allAvailable, x, y, sx);
+  drawList(menu[MENU_BAND], bandName, bandIdx, getTotalBands(), bandAllowed, x, y, sx);
 }
 
 static void drawBandwidth(int x, int y, int sx)

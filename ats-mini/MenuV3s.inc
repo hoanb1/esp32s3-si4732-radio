@@ -933,7 +933,7 @@ static int v3sChoiceCount(uint16_t cmd)
   switch(cmd)
   {
     case CMD_MODE:      return(ITEM_COUNT(modeMenuDesc));
-    case CMD_BAND:      return(getTotalBands());
+    case CMD_BAND:      return(bandChoiceOf(getTotalBands()));
     case CMD_AGC:       return((currentMode == FM ? FM_AGC_MAX : isSSB() ? SSB_AGC_MAX : AM_AGC_MAX) + 1);
     case CMD_BANDWIDTH: return(getLastBandwidth(currentMode) + 1);
     case CMD_FT8VIEW:   return(ITEM_COUNT(v3sViewDesc));
@@ -955,14 +955,14 @@ static int v3sChoiceIndex(uint16_t cmd, int32_t value)
 {
   if(cmd == CMD_SCROLL) return(value < 0);
   if(cmd == CMD_MODE) return(getModeMenuIdx());
-  if(cmd == CMD_BAND) return(bandIdx);
+  if(cmd == CMD_BAND) return(bandChoiceOf(bandIdx));
   return(value);
 }
 
 static int v3sSavedChoice(uint16_t cmd)
 {
   if(v3sEdit.cmd != cmd) return(v3sChoiceIndex(cmd, v3sEditGet(cmd)));
-  if(cmd == CMD_BAND) return(v3sSnap.bandIdx);
+  if(cmd == CMD_BAND) return(bandChoiceOf(v3sSnap.bandIdx));
   if(cmd == CMD_MODE)
   {
     if(v3sSnap.mode == FM) return(LAST_ITEM(modeMenuDesc));
@@ -981,7 +981,7 @@ static void v3sChoiceName(uint16_t cmd, int i, V3sRow &r)
   switch(cmd)
   {
     case CMD_MODE:      name = modeMenuDesc[i]; break;
-    case CMD_BAND:      name = bands[i].bandName; break;
+    case CMD_BAND:      name = bands[bandOfChoice(i)].bandName; break;
     case CMD_AGC:
       if(!i) name = "AGC on";
       else { snprintf(r.name, sizeof(r.name), "Att %02d", i - 1); return; }

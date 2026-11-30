@@ -1488,6 +1488,11 @@ function applyStatus(d) {
   const dial = d.raw_freq + (d.bfo || 0) / 1000;
   if (dial !== scanTuned) { scanTuned = dial; drawScanCanvas(); }
   const bs = $('dialBandSelect');
+  // The mode is the master: only the bands it can use are offered (the classic decoders: ham bands)
+  const classicDig = d.tx !== false && d.dig_mode !== undefined && d.dig_mode !== 2;
+  [...bs.options].forEach((o, i) => {
+    o.hidden = o.disabled = i !== d.band_id && (d.mode_id === 0 || i === 0 || (classicDig && !BANDS[i].includes(' Ham ')));
+  });
   if (bs !== document.activeElement && bs.value !== String(d.band_id)) bs.value = d.band_id;
   const activeMode = d.dig_mode === 4 ? 'CWD' : (dig || isSstv || mode === 'CW' || mode === 'RTTY') ? mode : ['FM', 'LSB', 'USB', 'AM'][d.mode_id];
   for (const m in MODE_CMD) { const b = $('mBtn' + m); if (b) b.classList.toggle('on', m === activeMode); }
@@ -3110,10 +3115,11 @@ wsConnect();
   const q = new URLSearchParams(location.search);
   if (![...q.keys()].length) return;
   await new Promise(r => setTimeout(r, 1500));   // let the first status arrive
-  const band = (q.get('band') || '').toLowerCase();
-  if (band) { const i = BANDS.findIndex(t => t.split(' (')[0].toLowerCase() === band); if (i >= 0) await sendCtrl('band', { id: i }); }
   const mode = (q.get('mode') || '').toUpperCase();
   if (MODE_CMD[mode]) await selectRadioMode(mode);
+  // After the mode: the radio refuses a band the mode cannot use
+  const band = (q.get('band') || '').toLowerCase();
+  if (band) { const i = BANDS.findIndex(t => t.split(' (')[0].toLowerCase() === band); if (i >= 0) await sendCtrl('band', { id: i }); }
   const fm = /^\s*([0-9]*\.?[0-9]+)\s*(hz|khz|k|mhz|m)?\s*$/i.exec(q.get('freq') || '');
   if (fm) {   // unit: suffix, else >= 1e6 means Hz, otherwise kHz; the radio picks the band itself
     const u = (fm[2] || '').toLowerCase(), n = parseFloat(fm[1]);
