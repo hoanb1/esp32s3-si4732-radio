@@ -339,11 +339,13 @@ void prefsSave(uint32_t items)
     prefs.putShort("UsbOfs",      usbOffsetHz);    // USB offset, Hz
     prefs.putShort("LsbOfs",      lsbOffsetHz);    // LSB offset, Hz
     prefs.putULong64("FreqUnit",  freqUnits);      // kHz/MHz choice per band
-    prefs.putBool("PwScreen",     powerScreenOn);  // Power switches
-    prefs.putBool("PwWiFi",       powerWifiOn);
-    prefs.putBool("PwSpk",        powerSpeakerOn);
+    prefs.putUChar("PwScr",       powerCfg[POWER_SCREEN]);   // Power items
+    prefs.putUChar("PwNet",       powerCfg[POWER_WIFI]);
+    prefs.putUChar("PwAmp",       powerCfg[POWER_SPEAKER]);
+    prefs.putUChar("PwSlp",       powerCfg[POWER_SLEEP]);
     // Keys of the Normal/Saver/Custom power modes, replaced by the switches
-    for(const char *key : { "PowerMode", "PsValid", "PsWiFi", "PsBrt", "PsSleep", "PsSlpMode" })
+    for(const char *key : { "PowerMode", "PsValid", "PsWiFi", "PsBrt", "PsSleep", "PsSlpMode",
+                            "PwScreen", "PwWiFi", "PwSpk" })
       if(prefs.isKey(key)) prefs.remove(key);
 
     // Done with global settings
@@ -442,9 +444,6 @@ bool prefsLoad(uint32_t items)
     usbOffsetHz    = prefs.getShort("UsbOfs", usbOffsetHz);     // USB offset, Hz
     lsbOffsetHz    = prefs.getShort("LsbOfs", lsbOffsetHz);     // LSB offset, Hz
     freqUnits      = prefs.getULong64("FreqUnit", freqUnits);   // kHz/MHz choice per band
-    powerScreenOn  = prefs.getBool("PwScreen", powerScreenOn);  // Power switches
-    powerWifiOn    = prefs.getBool("PwWiFi", powerWifiOn);
-    powerSpeakerOn = prefs.getBool("PwSpk", powerSpeakerOn);
     // Older firmware had Normal (0), Saver (1) and Custom (2) modes. What Saver changed and the
     // user has not changed since goes back to the earlier value; all switches stay on.
     // The next save removes the old keys
@@ -460,6 +459,29 @@ bool prefsLoad(uint32_t items)
       }
       prefsRequestSave(SAVE_SETTINGS);
     }
+
+    // Power items. Older firmware had on/off switches and, on every board, the screen timer
+    if(prefs.isKey("PwScr"))
+    {
+      powerCfg[POWER_SCREEN]  = prefs.getUChar("PwScr", POWER_ON);
+      powerCfg[POWER_WIFI]    = prefs.getUChar("PwNet", POWER_ON);
+      powerCfg[POWER_SPEAKER] = prefs.getUChar("PwAmp", POWER_ON);
+      powerCfg[POWER_SLEEP]   = prefs.getUChar("PwSlp", POWER_ON);
+    }
+    else if(prefs.isKey("Version"))
+    {
+      if(!prefs.getBool("PwWiFi", true)) powerCfg[POWER_WIFI] = POWER_OFF_NOW;
+      if(!prefs.getBool("PwSpk", true)) powerCfg[POWER_SPEAKER] = POWER_OFF_NOW;
+      if(!prefs.getBool("PwScreen", true)) powerCfg[POWER_SCREEN] = POWER_OFF_NOW;
+#if defined(BOARD_V3S)
+      else if(currentSleep) powerCfg[POWER_SCREEN] = powerNearestDelay(POWER_SCREEN, currentSleep);
+#endif
+      prefsRequestSave(SAVE_SETTINGS);
+    }
+#if defined(BOARD_V3S)
+    currentSleep = 0;   // the screen timer is part of Power > Screen
+#endif
+    powerLoaded();
 
     // Done with global settings
     prefs.end();

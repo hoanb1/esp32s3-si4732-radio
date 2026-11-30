@@ -52,7 +52,8 @@
 #define CMD_CALMENU   0x3200 // |
 #define CMD_FREQUNIT   0x3400 // | V3S: frequency unit of the band
 #define CMD_RENAME     0x3500 // | V3S: memory or preset name
-#define CMD_POWER      0x3600 //-+ Power mode
+#define CMD_POWER      0x3600 // | Power item
+#define CMD_SLEEPTIMER 0x3700 //-+ V3S: bedtime Sleep Timer
 
 // UI Layouts
 #define UI_DEFAULT  0
@@ -105,7 +106,6 @@ uint8_t seekMode(bool toggle = false);
 void drawSideBar(uint16_t cmd, int x, int y, int sx);
 bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca);
 void doSelectDigit(int16_t enc);
-bool freqInputAtTop();
 bool clickHandler(uint16_t cmd, bool shortPress);
 bool calibrationBack();  // long press in the calibration menus: one level up
 void selectBand(uint8_t idx, bool drawLoadingSSB = true);

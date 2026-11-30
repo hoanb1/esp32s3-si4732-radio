@@ -56,6 +56,9 @@ enum V3sTab { V3_TAB_TUNE, V3_TAB_VOLUME, V3_TAB_MEMORY, V3_TAB_SCAN, V3_TAB_MEN
 // Knob positions after the tabs: Step, BW, AGC, then the speaker in the status bar
 #define V3_TAB_SPEAKER (V3_TABS + 3)
 #define V3_TAB_BACK (V3_TABS + 4)   // the Back row of the tab chooser, after those four
+// The Seek buttons beside the frequency of the main screen
+#define V3_TAB_SEEK_DOWN (V3_TABS + 5)
+#define V3_TAB_SEEK_UP   (V3_TABS + 6)
 
 extern uint8_t v3sTabFocus;   // Tab under the encoder while currentCmd is CMD_TABS
 extern uint8_t v3sTabSel;     // Last used tab, focused first by a push on the idle screen. Saved
@@ -63,8 +66,8 @@ extern uint16_t v3sMemHidden; // Memory groups left out of the list, one bit per
 extern uint8_t v3sIdleLeft;   // Tenths left before Volume or Tune gives the knob back
 extern bool v3sTabHint;       // The tab hint is shown over the dial, the frequency dimmed
 extern bool v3sDigitSel;      // Tune: the knob picks the digit instead of tuning
-extern bool v3sTuneSeek;      // Tune: Seek is picked, the knob seeks stations
 
+void v3sSeekButtons();        // Draws them
 void v3sTabsFocus();          // The knob moves to the bottom tabs, on the last used one
 
 int v3sTextWidth(const char *text, V3sFontId font);

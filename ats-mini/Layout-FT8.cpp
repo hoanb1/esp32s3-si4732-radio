@@ -1677,6 +1677,13 @@ int ft8NearestBand(uint32_t khz) {
 // Single place that decides SI4732 volume and speaker amplifier state.
 // FT8/FT4 need a fixed, high SI4732 line level on GPIO34 (volume <= 36 is below the ADC noise floor),
 // so in digital modes the speaker is silenced with the amplifier instead of the SI4732 volume.
+// The SI4732 level for the current use, faded while the Sleep Timer runs out
+void ft8ApplyVolume() {
+  bool digital = autoCalActive() || ft8GetDigitalMode() != FT8_DIG_OFF;
+  if (!autoCalActive() && (muteOn(MUTE_MAIN) || muteOn(MUTE_SQUELCH))) return;
+  rx.setVolume(powerFadeVolume(digital ? ft8AdcVolume : ft8SpeakerMuted && webAudRing ? webAudVolume : volume));
+}
+
 // The speaker and GPIO34 share the SI4732 line out: with the speaker on, the user volume wins
 // (decoding is best near ft8AdcVolume); with it off, the ADC level is used.
 void ft8ApplyAudio() {
@@ -1696,7 +1703,7 @@ void ft8ApplyAudio() {
   if (!speaker) digitalWrite(PIN_AMP_EN, LOW);   // before a level change, so the speaker never gets the high level
 #endif
   if (autoCalActive() || (!muteOn(MUTE_MAIN) && !muteOn(MUTE_SQUELCH))) {
-    rx.setVolume(digital ? ft8AdcVolume : ft8SpeakerMuted && webAudRing ? webAudVolume : volume);
+    ft8ApplyVolume();
     rx.setAudioMute(false);
   }
 #if PIN_AMP_EN >= 0

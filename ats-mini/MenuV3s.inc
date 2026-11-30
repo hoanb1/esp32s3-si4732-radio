@@ -11,14 +11,14 @@ static const char * const v3sUnitDesc[] = { "Auto", "kHz", "MHz" };  // FREQ_UNI
 // Menu tree (docs/source/manual.md): seven root groups, at most two levels,
 // fixed rows. A row that does not apply is greyed with a short reason
 //
-enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, PG_SLEEP, PG_FM,
+enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, PG_FM,
        PG_CLEAR, PG_CAL, PG_MEMACT, PG_PREACT, PG_MEMCAT, PG_GROUPSHOW,
        PG_DELOK, PG_REPOK, PG_RSTOK, PG_TEXT, PG_POWER,
        PG_SCANACT, PG_SCANSLOT, PG_SCANREP, PG_COUNT };
 
 enum { ACT_PAGE, ACT_EDIT, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
-       ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT, ACT_SLEEPNOW,
-       ACT_TEXTREV, ACT_TEXTCLEAR, ACT_TOGGLE,
+       ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT,
+       ACT_TEXTREV, ACT_TEXTCLEAR, ACT_POWER,
        ACT_SCANSAVE, ACT_SCANNAME, ACT_SCANSLOT, ACT_SCANCLOSE };
 
 struct V3sItem
@@ -33,6 +33,7 @@ static const V3sItem v3sRootItems[] =
 {
   {"Band", VI_BAND, ACT_EDIT, CMD_BAND},
   {"Mode", VI_MODE, ACT_EDIT, CMD_MODE},
+  {"Sleep Timer", VI_MOON, ACT_EDIT, CMD_SLEEPTIMER},
   {"Receiver", VI_BANDWIDTH, ACT_PAGE, PG_RECEIVER},
   {"FT8", VI_DOWNLOAD, ACT_PAGE, PG_FT8},
   {"CW/RTTY", VI_DOWNLOAD, ACT_PAGE, PG_TEXT},
@@ -65,7 +66,7 @@ static const V3sItem v3sDisplayItems[] =
   {"Brightness", VI_SUN, ACT_EDIT, CMD_BRT},
   {"Theme", VI_PALETTE, ACT_EDIT, CMD_THEME},
   {"Units", VI_VIEW, ACT_EDIT, CMD_FREQUNIT},
-  {"Sleep", VI_MOON, ACT_PAGE, PG_SLEEP},
+  {"Sleep Behaviour", VI_POWER, ACT_EDIT, CMD_SLEEPMODE},
   {"Scroll Direction", VI_SCROLL, ACT_EDIT, CMD_SCROLL},
 };
 static const V3sItem v3sNetworkItems[] =
@@ -84,20 +85,15 @@ static const V3sItem v3sSystemItems[] =
 };
 static const V3sItem v3sPowerItems[] =
 {
-  {"Screen", VI_VIEW, ACT_TOGGLE, POWER_SCREEN},
-  {"Wi-Fi", VI_WIFI, ACT_TOGGLE, POWER_WIFI},
-  {"Speaker", VI_VOLUME, ACT_TOGGLE, POWER_SPEAKER},
-  {"Sleep", VI_MOON, ACT_SLEEPNOW, 0},
+  {"Screen", VI_VIEW, ACT_POWER, POWER_SCREEN},
+  {"Wi-Fi", VI_WIFI, ACT_POWER, POWER_WIFI},
+  {"Speaker", VI_VOLUME, ACT_POWER, POWER_SPEAKER},
+  {"Sleep", VI_MOON, ACT_POWER, POWER_SLEEP},
 };
 static const V3sItem v3sDspItems[] =
 {
   {"AVC", VI_AVC, ACT_EDIT, CMD_AVC},
   {"Soft Mute", VI_SOFTMUTE, ACT_EDIT, CMD_SOFTMUTE},
-};
-static const V3sItem v3sSleepItems[] =
-{
-  {"Sleep Timer", VI_MOON, ACT_EDIT, CMD_SLEEP},
-  {"Sleep Behaviour", VI_POWER, ACT_EDIT, CMD_SLEEPMODE},
 };
 static const V3sItem v3sFmItems[] =
 {
@@ -177,7 +173,6 @@ static const struct
   V3S_PAGE("Network and Time", VI_GLOBE, PG_ROOT, v3sNetworkItems),
   V3S_PAGE("System", VI_GEAR, PG_ROOT, v3sSystemItems),
   V3S_PAGE("Audio DSP", VI_AVC, PG_RECEIVER, v3sDspItems),
-  V3S_PAGE("Sleep", VI_MOON, PG_DISPLAY, v3sSleepItems),
   V3S_PAGE("FM", VI_RDS, PG_SYSTEM, v3sFmItems),
   V3S_PAGE("Clear FT8 log?", VI_CLEAR, PG_FT8, v3sClearItems),
   V3S_PAGE("Calibration", VI_TARGET, PG_SYSTEM, v3sCalRows),
@@ -232,6 +227,8 @@ static uint16_t v3sLastCmd = CMD_NONE;
 static bool v3sMemEdit;       // A push on a memory row opens its actions instead of tuning to it
 static void v3sMemNearest();
 static bool v3sPskrPreview;
+static uint8_t v3sPowerItem, v3sPowerPreview;   // Power item being edited and its choice
+static uint8_t v3sTimerPreview;                 // Sleep Timer choice under the knob
 static char v3sToastMsg[40];
 static bool v3sToastGood;
 static uint32_t v3sToastAt;
@@ -245,7 +242,7 @@ static bool v3sIsEditor(uint16_t cmd)
     case CMD_SOFTMUTE: case CMD_AVC: case CMD_SQUELCH: case CMD_FT8VIEW: case CMD_BRT: case CMD_CAL:
     case CMD_RDS: case CMD_UTCOFFSET: case CMD_FM_REGION: case CMD_THEME:
     case CMD_SCROLL: case CMD_SLEEP: case CMD_SLEEPMODE: case CMD_PSKR: case CMD_WIFIMODE: case CMD_PPM:
-    case CMD_MEMORY: case CMD_FREQUNIT:
+    case CMD_MEMORY: case CMD_FREQUNIT: case CMD_POWER: case CMD_SLEEPTIMER:
       return(true);
     default:
       return(false);
@@ -284,6 +281,8 @@ static int32_t v3sEditGet(uint16_t cmd)
     case CMD_FT8VIEW:   return(ft8GetViewMode());
     case CMD_PSKR:      return(v3sPskrPreview);
     case CMD_FREQUNIT:  return(freqUnitChoice(bandIdx));
+    case CMD_POWER:     return(v3sPowerPreview);
+    case CMD_SLEEPTIMER: return(v3sTimerPreview);
     default:            return(0);
   }
 }
@@ -352,6 +351,8 @@ static void v3sEditRestore(uint16_t cmd, int32_t v)
     case CMD_FT8VIEW:   ft8SetViewMode(v); break;
     case CMD_PSKR:      v3sPskrPreview = v; break;
     case CMD_FREQUNIT:  freqUnitSet(bandIdx, v); break;
+    case CMD_POWER:     v3sPowerPreview = v; break;
+    case CMD_SLEEPTIMER: v3sTimerPreview = v; break;
   }
 }
 
@@ -472,7 +473,7 @@ static bool v3sScanTune(int point)
   return(true);
 }
 
-// Tune page: next station below (dir < 0) or above the tuned frequency
+// Seek buttons: next station below (dir < 0) or above the tuned frequency
 void v3sSeek(int dir)
 {
   if(isSSB() && seekMode() == SEEK_DEFAULT)
@@ -500,14 +501,6 @@ void v3sSeek(int dir)
   prefsRequestSave(SAVE_CUR_BAND);
 }
 
-// Tune page selector: Seek sits to the left of the highest digit
-void v3sTuneSelect(int enc)
-{
-  if(v3sTuneSeek) { if(enc > 0) v3sTuneSeek = false; }
-  else if(enc < 0 && freqInputAtTop()) v3sTuneSeek = true;
-  else doSelectDigit(enc);
-}
-
 static void v3sScanClick()
 {
   int sel = v3sScanSel(), count = bandScanPeakCount();
@@ -517,6 +510,16 @@ static void v3sScanClick()
   else if(sel == count + 1) v3sScanStart();
   else if(!bandScanCurrent()) v3sNote("Band changed: rescan", false);
   else if(v3sScanTune(bandScanPeak(sel - 1))) v3sOpenPage(PG_SCANACT);
+}
+
+// The Sleep Timer choice that is running
+static uint8_t v3sTimerIndex()
+{
+  uint8_t i = SLEEP_TIMER_CHOICES - 1;
+  while(i && sleepTimerChoice[i] > sleepTimerMinutes()) i--;
+  // A time set from the web can fall between two choices
+  if(!i && sleepTimerMinutes()) i = 1;
+  return(i);
 }
 
 void v3sEditSync()
@@ -529,6 +532,8 @@ void v3sEditSync()
     v3sOptCursor = 0;
     v3sEdit.parent = v3sIsNav(v3sLastCmd) ? v3sLastCmd : CMD_NONE;
     v3sPskrPreview = pskrEnabled();
+    v3sPowerPreview = powerCfg[v3sPowerItem];
+    v3sTimerPreview = v3sTimerIndex();
     v3sEdit.ppmDirty = ssbPpmDirty;
     if(v3sMovesRadio(currentCmd)) v3sSnapshotTake();
     v3sEdit.saved = v3sEdit.shown = v3sEditGet(currentCmd);
@@ -717,11 +722,10 @@ static void v3sActivate()
       if(calIdx == CAL_AUTO) { currentCmd = CMD_AUTOCAL; autoCalMenuOpen(); }
       else currentCmd = calIdx == CAL_PPM ? CMD_PPM : CMD_CAL;
       break;
-    case ACT_SLEEPNOW:
-      currentCmd = CMD_NONE;
-      powerSleepNow();
+    case ACT_POWER:
+      v3sPowerItem = it.arg;
+      currentCmd = CMD_POWER;
       break;
-    case ACT_TOGGLE:  powerSet(it.arg, !powerGet(it.arg)); break;
     default:          v3sMemAction(it); break;
   }
 }
@@ -736,7 +740,7 @@ static bool v3sEditClick(uint16_t cmd)
   if(v3sIsNav(cmd)) { v3sActivate(); return(true); }
   if(cmd == CMD_ABOUT) return(true);
 
-  // Tune: a push opens the digit (step) and Seek selector and confirms it
+  // Tune: a push opens the digit (step) selector and confirms it
   if(cmd == CMD_FREQ) { v3sDigitSel = !v3sDigitSel; return(true); }
   if(cmd == CMD_SEEK) { clickSeek(true); return(true); }
   if(cmd == CMD_SCAN) { v3sScanClick(); return(true); }
@@ -770,6 +774,16 @@ static bool v3sEditClick(uint16_t cmd)
 
   uint16_t parent = (v3sEdit.cmd == cmd) ? v3sEdit.parent : CMD_NONE;
   if(cmd == CMD_PSKR && v3sPskrPreview != pskrEnabled()) pskrSetEnabled(v3sPskrPreview);
+  if(cmd == CMD_POWER)
+  {
+    powerSet(v3sPowerItem, v3sPowerPreview);
+    // With the screen off or asleep the knob goes back to tuning
+    if(v3sPowerPreview == POWER_OFF_NOW && (v3sPowerItem == POWER_SCREEN || v3sPowerItem == POWER_SLEEP))
+      parent = CMD_NONE;
+  }
+  // A push on the running choice leaves its countdown alone
+  if(cmd == CMD_SLEEPTIMER && v3sTimerPreview != v3sEdit.saved)
+    sleepTimerSet(sleepTimerChoice[v3sTimerPreview]);
   // Routine settings persist silently; only a calibration save is confirmed
   if(parent != CMD_NONE && (cmd == CMD_PPM || cmd == CMD_CAL)) v3sShowToast(true, cmd);
   v3sEdit.cmd = CMD_NONE;
@@ -857,6 +871,8 @@ static int v3sChoiceCount(uint16_t cmd)
     case CMD_STEP:      return(getLastStep(currentMode) + 1);
     case CMD_FT8VIEW:   return(ITEM_COUNT(v3sViewDesc));
     case CMD_FREQUNIT:  return(ITEM_COUNT(v3sUnitDesc));
+    case CMD_POWER:     return(powerChoices(v3sPowerItem));
+    case CMD_SLEEPTIMER: return(SLEEP_TIMER_CHOICES);
     case CMD_RDS:       return(ITEM_COUNT(rdsMode));
     case CMD_UTCOFFSET: return(getTotalUTCOffsets());
     case CMD_FM_REGION: return(ITEM_COUNT(fmRegions));
@@ -918,6 +934,22 @@ static void v3sChoiceName(uint16_t cmd, int i, V3sRow &r)
     case CMD_WIFIMODE:  name = wifiModeDesc[i]; break;
     case CMD_SCROLL:    name = i ? "Reverse" : "Normal"; break;
     case CMD_PSKR:      name = i ? "On" : "Off"; break;
+    case CMD_POWER:
+    {
+      uint32_t d = powerDelay(v3sPowerItem, i);
+      if(!d) name = i == POWER_OFF_NOW ? "Off now" : "On";
+      else
+      {
+        snprintf(r.name, sizeof(r.name), "Off after %u %s", (unsigned)(d < 60 ? d : d < 3600 ? d / 60 : d / 3600),
+                 d < 60 ? "s" : d < 3600 ? "min" : "h");
+        return;
+      }
+      break;
+    }
+    case CMD_SLEEPTIMER:
+      if(!sleepTimerChoice[i]) name = "Off";
+      else { snprintf(r.name, sizeof(r.name), "%u min", sleepTimerChoice[i]); return; }
+      break;
   }
   strlcpy(r.name, name, sizeof(r.name));
 }
@@ -938,10 +970,10 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
     else if(it.arg == CAL_AUTO) strlcpy(v, autoCalChoiceName(autoCalChoice()), n);
     else snprintf(v, n, "%+d Hz", it.arg == CAL_LSB ? lsbOffsetHz : usbOffsetHz);
   }
-  else if(it.act == ACT_TOGGLE)
+  else if(it.act == ACT_POWER)
   {
-    strlcpy(v, powerGet(it.arg) ? "On" : "Off", n);
-    if(powerGet(it.arg)) r.flags |= V3ROW_GOOD;
+    powerValue(it.arg, powerCfg[it.arg], v, n);
+    if(powerCfg[it.arg] == POWER_ON) r.flags |= V3ROW_GOOD;
   }
   else if(it.act == ACT_TEXTREV) strlcpy(v, textRxReverse() ? "Reverse" : "Normal", n);
   else if(it.act == ACT_EIBI) strlcpy(v, eibiAvailable() ? "loaded" : "not loaded", n);
@@ -954,10 +986,6 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
   else if(it.act == ACT_PAGE)
   {
     if(it.arg == PG_FM) strlcpy(v, fmRegions[FmRegionIdx].desc, n);
-    else if(it.arg == PG_SLEEP)
-    {
-      if(currentSleep) snprintf(v, n, "%d s", currentSleep); else strlcpy(v, "Off", n);
-    }
     else if(it.arg != PG_CLEAR) strlcpy(v, ">", n);
   }
   else if(it.act == ACT_MEMCONFIRM || it.act == ACT_MEMCAT || it.act == ACT_MEMEDIT) v3sMemItemValue(it, r);
@@ -989,6 +1017,10 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
       if(currentSleep) snprintf(v, n, "%d s", currentSleep); else strlcpy(v, "Off", n);
       break;
     case CMD_SLEEPMODE: strlcpy(v, sleepModeDesc[sleepModeIdx], n); break;
+    case CMD_SLEEPTIMER:
+      if(!sleepTimerMinutes()) strlcpy(v, "Off", n);
+      else snprintf(v, n, "%u min left", sleepTimerLeft());
+      break;
     case CMD_WIFIMODE:  strlcpy(v, wifiModeDesc[wifiModeIdx], n); break;
     case CMD_UTCOFFSET:
       snprintf(v, n, "%s %s", utcOffsets[utcOffsetIdx].desc, utcOffsets[utcOffsetIdx].city);
@@ -1131,6 +1163,7 @@ void v3sListHeader(uint16_t cmd, char *title, size_t size, uint8_t *icon)
   }
 
   if(cmd == CMD_STATION) { t = "My Station"; *icon = VI_PERSON; }
+  else if(cmd == CMD_POWER) { t = powerName[v3sPowerItem]; *icon = v3sPowerItems[v3sPowerItem].icon; }
   else if(cmd == CMD_MEMORY) { t = v3sMemCatName[v3sMemCat]; *icon = VI_MEMORY; }
   else for(int page = 0; page < PG_COUNT; page++)
     for(int i = 0; i < v3sPages[page].count; i++)

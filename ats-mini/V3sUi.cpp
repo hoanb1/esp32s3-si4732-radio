@@ -23,7 +23,6 @@ uint16_t v3sMemHidden;
 uint8_t v3sIdleLeft = 0;
 bool v3sTabHint = false;
 bool v3sDigitSel = false;
-bool v3sTuneSeek = false;
 
 static const V3sFont *const fonts[] =
 {
@@ -199,7 +198,17 @@ void v3sStatusBar()
   if(switchThemeEditor())
     v3sText(62, 14, TH.name, VF_105B, V3C_AMBER, V3_LEFT, 78);
   else
-    v3sText(62, 14, getWiFiIPAddress(), VF_105B, V3C_MUTED, V3_LEFT, 94);
+    v3sText(62, 14, getWiFiIPAddress(), VF_105B, V3C_MUTED, V3_LEFT, sleepTimerLeft() ? 62 : 94);
+  // The running Sleep Timer and its minutes, between the address and the speaker
+  if(!switchThemeEditor() && sleepTimerLeft())
+  {
+    char left[4];
+    snprintf(left, sizeof(left), "%u", sleepTimerLeft());
+    // A crescent smaller than the menu icon: three digits must fit beside it
+    spr.fillSmoothCircle(131, 10, 5, V3C_AMBER);
+    spr.fillSmoothCircle(134, 8, 4, V3C_PANEL);
+    v3sText(157, 14, left, VF_105B, V3C_AMBER, V3_RIGHT);
+  }
 
   if(switchThemeEditor()) v3sIcon(VI_SAVE12, 143, 3, V3C_AMBER);
   statusVolume();
@@ -271,6 +280,27 @@ void v3sInfoPanel()
     if(h > 0) spr.drawFastVLine(8 + i, 119 - h, h, V3C_LIME);
   }
   spr.drawFastHLine(8, 119, SIG_POINTS, V3C_LINE);
+}
+
+// The "<" and ">" Seek buttons beside the frequency, focused by the knob like a tile
+void v3sSeekButtons()
+{
+  for(int i = 0 ; i < 2 ; i++)
+  {
+    int x = i ? 298 : 276, cx = x + 10, d = i ? 5 : -5;
+    bool focus = currentCmd == CMD_TABS && v3sTabFocus == (i ? V3_TAB_SEEK_UP : V3_TAB_SEEK_DOWN);
+    if(focus)
+    {
+      spr.fillRoundRect(x, 48, 21, 21, 6, V3C_TEXT);
+      spr.fillRoundRect(x + 2, 50, 17, 17, 4, V3C_LIME);
+    }
+    else
+    {
+      spr.fillRoundRect(x, 48, 21, 21, 6, V3C_PANEL);
+      spr.drawRoundRect(x, 48, 21, 21, 6, V3C_LINE);
+    }
+    spr.fillTriangle(cx + d, 58, cx - d, 52, cx - d, 64, focus ? V3C_BG : V3C_LIME);
+  }
 }
 
 // hl: digit selected by the encoder (see getFreqInputPos), top bit: digit selector on, 100: none

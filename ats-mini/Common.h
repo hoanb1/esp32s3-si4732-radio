@@ -187,6 +187,7 @@ int8_t getWiFiStatus();
 char *getWiFiIPAddress();
 void netInit(uint8_t netMode, bool showStatus = true);
 void netStop();
+int netWebClients();   // open web pages
 bool ntpIsAvailable();
 extern int16_t ssbPpmCal10;
 extern bool ssbPpmDirty;

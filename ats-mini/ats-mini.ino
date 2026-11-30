@@ -898,6 +898,10 @@ void loop()
 
   ButtonTracker::State pb1st = pb1.update(digitalRead(ENCODER_PUSH_BUTTON) == LOW);
 
+  // The real knob, before serial and web commands join in: only it restarts all Power timers
+  bool knobPush = pb1st.wasClicked || pb1st.wasShortPressed || pb1st.isLongPressed;
+  if(encCount || pb1st.isPressed || knobPush) powerKnob();
+
   // Periodically print status to serial
   remoteTickTime();
   ft8TxPoll();
@@ -953,11 +957,11 @@ void loop()
   needRedraw |= v3sRestSync();
 #endif
 
-  // With the Screen switch off a push only brings the screen back
-  if(!powerScreenOn && !sleepOn() &&
-     (pb1st.wasClicked || pb1st.wasShortPressed || (pb1st.isLongPressed && !longPressUsed)))
+  // A knob push turns back on what a timer turned off. With the screen off a push, remote
+  // ones too, only brings the screen back
+  bool pushed = pb1st.wasClicked || pb1st.wasShortPressed || (pb1st.isLongPressed && !longPressUsed);
+  if(pushed && !sleepOn() && (knobPush || !powerScreenOn) && powerKnobPush())
   {
-    powerSet(POWER_SCREEN, true);
     if(pb1st.isLongPressed) longPressUsed = true;
     pb1st.wasClicked = pb1st.wasShortPressed = false;
     elapsedSleep = elapsedCommand = millis();
@@ -986,11 +990,7 @@ void loop()
 #endif
         case CMD_FREQ:
           // Select digit
-#if defined(BOARD_V3S)
-          v3sTuneSelect(encCount);
-#else
           doSelectDigit(encCount);
-#endif
           needRedraw = true;
           break;
         case CMD_SEEK:
@@ -1054,11 +1054,9 @@ void loop()
           break;
         case CMD_FREQ:
 #if defined(BOARD_V3S)
-          if(v3sDigitSel) { v3sTuneSelect(encCount); needRedraw = true; break; }
-          if(v3sTuneSeek)
+          if(v3sDigitSel)
           {
-            v3sSeek(encCount > 0 ? 1 : -1);
-            currentTime = millis();
+            doSelectDigit(encCount);
             needRedraw = true;
             break;
           }
@@ -1079,12 +1077,13 @@ void loop()
 #if defined(BOARD_V3S)
         case CMD_TABS:
         {
-          // Move the highlight along the bottom tabs, then the info tiles if the screen has them
-          // Position 0 is Back
-          int count = (ft8GetDigitalMode() == FT8_DIG_OFF ? V3_TABS + 4 : V3_TABS) + 1;
-          int pos = v3sTabFocus == V3_TAB_BACK ? 0 : v3sTabFocus + 1;
+          // Move the highlight along the bottom tabs, then, if the screen has them, the info
+          // tiles, the speaker and the Seek buttons. Position 0 is Back, which has no place
+          // in the focus numbers, so the Seek buttons are their own positions
+          int count = (ft8GetDigitalMode() == FT8_DIG_OFF ? V3_TABS + 6 : V3_TABS) + 1;
+          int pos = v3sTabFocus == V3_TAB_BACK ? 0 : v3sTabFocus > V3_TAB_BACK ? v3sTabFocus : v3sTabFocus + 1;
           pos = (pos + count + (encCount > 0 ? 1 : -1)) % count;
-          v3sTabFocus = pos ? pos - 1 : V3_TAB_BACK;
+          v3sTabFocus = !pos ? V3_TAB_BACK : pos > V3_TAB_BACK ? pos : pos - 1;
           needRedraw = true;
           break;
         }
@@ -1153,7 +1152,11 @@ void loop()
       {
         // Exit sleep via a button press of any duration, so users don't need to figure out that a
         // long press is required. Unlocked sleep without a timeout keeps the click for the volume
+#if defined(BOARD_V3S)
+        if(true)
+#else
         if(currentSleep || sleepModeIdx != SLEEP_UNLOCKED)
+#endif
         {
           sleepOn(false);
           needRedraw = true;
@@ -1222,7 +1225,7 @@ void loop()
 #if defined(BOARD_V3S)
   needRedraw |= v3sRestSync();
   v3sEditSync();
-  if(currentCmd != CMD_FREQ) v3sDigitSel = v3sTuneSeek = false;
+  if(currentCmd != CMD_FREQ) v3sDigitSel = false;
   if(v3sToastExpired()) needRedraw = true;
   // Unused tabs: the focus returns to the last used tab. The decoder screens take
   // the knob back for their views
@@ -1279,7 +1282,8 @@ void loop()
     elapsedCommand = currentTime;
   }
 
-  // Display sleep timeout
+#if !defined(BOARD_V3S)
+  // Display sleep timeout (the V3S has Power > Screen instead)
   if(currentSleep && powerScreenOn && !sleepOn() && ((currentTime - elapsedSleep) > currentSleep * 1000))
   {
     Serial.println("[SLEEP] on: timeout");
@@ -1287,6 +1291,7 @@ void loop()
     // CPU sleep can take long time, renew the timestamps
     elapsedSleep = elapsedCommand = currentTime = millis();
   }
+#endif
 
   // Tick real-time FT8 ADC waterfall & automatic 15s slot decoder
   uint32_t ft8Start = micros();
@@ -1331,8 +1336,8 @@ void loop()
   // Tick NETWORK time, connecting to WiFi if requested
   netTickTime();
 
-  // Power mode: CPU clock, deferred Wi-Fi change, "Custom" detection
-  powerTick();
+  // Power timers, Sleep Timer and deferred Screen and Wi-Fi changes
+  needRedraw |= powerTick();
 
 #if defined(BOARD_V3S)
   // Runs a band scan asked for by the menu or the web (blocks until it ends)
@@ -1355,7 +1360,9 @@ void loop()
 #if defined(BOARD_V3S)
   needRedraw |= v3sRestSync();
   // The tab hint covers the dial only for a while after the knob was used
-  bool hint = currentCmd == CMD_TABS && (long)(currentTime - elapsedSleep) < V3S_TABS_TIMEOUT;
+  // The Seek buttons keep the frequency in full view
+  bool hint = currentCmd == CMD_TABS && v3sTabFocus != V3_TAB_SEEK_DOWN && v3sTabFocus != V3_TAB_SEEK_UP &&
+              (long)(currentTime - elapsedSleep) < V3S_TABS_TIMEOUT;
   needRedraw |= hint != v3sTabHint;
   v3sTabHint = hint;
 #endif

@@ -117,7 +117,8 @@ static void drawList(uint16_t cmd)
 
   if(nav || station) v3sFooter("move", "select", "back");
   else if(memory) v3sFooter("choose", push, "back");
-  else v3sFooter(cmd == CMD_PSKR || cmd == CMD_WIFIMODE ? "move" : "preview", push, "back");
+  else v3sFooter(cmd == CMD_PSKR || cmd == CMD_WIFIMODE || cmd == CMD_POWER || cmd == CMD_SLEEPTIMER ?
+                   "move" : "preview", push, "back");
 }
 
 static void scanFreqText(char *out, size_t size, uint32_t freq, bool fm)
@@ -379,26 +380,6 @@ void v3sMessage(const char *msg)
   drawPill(msg, VI_CLOCK, V3C_AMBER);
 }
 
-// Tune page: the Seek action and what the knob does
-static void drawTuneStrip()
-{
-  spr.fillRect(0, 124, 320, 15, V3C_PANEL);
-
-  // The chip is red while the selector is on it, lime while the knob seeks
-  uint16_t fill = !v3sTuneSeek ? V3C_PANEL : v3sDigitSel ? V3C_RED : V3C_LIME;
-  uint16_t ink = v3sTuneSeek ? V3C_BG : V3C_TEXT;
-  spr.fillRoundRect(2, 124, 76, 15, 7, fill);
-  if(!v3sTuneSeek) spr.drawRoundRect(2, 124, 76, 15, 7, V3C_LINE);
-  spr.fillTriangle(9, 131, 14, 127, 14, 135, ink);
-  spr.fillTriangle(70, 131, 65, 127, 65, 135, ink);
-  v3sText(40, 135, "Seek", VF_11X, ink, V3_CENTER);
-
-  const char *hint = v3sDigitSel ? "Turn: select - Push: OK - Hold: back"
-    : v3sTuneSeek ? "Turn: seek - Push: step - Hold: back"
-    : "Turn: tune - Push: step - Hold: back";
-  v3sText(199, 135, hint, VF_10X, V3C_LIME, V3_CENTER, 238);
-}
-
 // Over the main screen: the hint of seek, scan and tile editing, and the toast
 void drawV3sOverlay()
 {
@@ -406,11 +387,12 @@ void drawV3sOverlay()
   const char *hint = nullptr;
 
   if(cmd == CMD_VOLUME) hint = "Turn: level - Push: mute - Hold: back";
+  else if(cmd == CMD_FREQ) hint = v3sDigitSel ? "Turn: digit - Push: OK - Hold: back"
+                                              : "Turn: tune - Push: step - Hold: back";
   else if(cmd == CMD_SEEK) hint = "Seek - Turn: direction - Push: mode - Hold: back";
   else if(v3sTileEditing()) hint = "Turn: change - Push: OK - Hold: back";
 
-  if(cmd == CMD_FREQ) drawTuneStrip();
-  else if(hint)
+  if(hint)
   {
     // The volume needs no scale: its hint covers everything down to the tabs
     int h = cmd == CMD_VOLUME ? 23 : 15;

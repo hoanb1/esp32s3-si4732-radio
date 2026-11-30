@@ -290,6 +290,7 @@ static bool forceLightSleep = false;
 
 void powerSleepNow()
 {
+  powerScreenForMessage();
   drawMessage("Push knob to wake");
   delay(2000);
   forceLightSleep = true;
@@ -361,12 +362,14 @@ bool sleepOn(int x)
       sleepOn(false);
       // Enable WiFi
       netInit(wifiModeIdx, false);
+      powerNetRestarted();
     }
   }
   else if((x==0) && sleep_on)
   {
     sleep_on = false;
     Serial.println("[SLEEP] off");
+    powerWake();   // what a timer turned off comes back
     if(powerScreenOn) displayOn();
     elapsedSleep = millis();   // a wake from the web restarts the sleep timeout too
     // Restore speaker audio on wake unless explicitly muted
