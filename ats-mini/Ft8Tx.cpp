@@ -365,7 +365,7 @@ static void txStop() {
     gpio_set_direction((gpio_num_t)txPin, GPIO_MODE_INPUT);
     if (txPin == PIN_LCD_BL) {
       ledcAttach(PIN_LCD_BL, 16000, 8);
-      ledcWrite(PIN_LCD_BL, sleepOn() ? 0 : currentBrt);
+      ledcWrite(PIN_LCD_BL, screenDark() ? 0 : currentBrt);
     }
   }
   I2S0.clkm_conf.clk_en = 0;

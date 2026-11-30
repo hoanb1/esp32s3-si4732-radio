@@ -497,7 +497,7 @@ int remoteDoCommand(char key)
                       ok ? "ON" : "FAIL", ok ? (unsigned long)ledcReadFreq(PIN_LCD_BL) : 0UL);
       } else {
         ledcAttach(PIN_LCD_BL, 16000, 8);
-        ledcWrite(PIN_LCD_BL, sleepOn() ? 0 : currentBrt);
+        ledcWrite(PIN_LCD_BL, screenDark() ? 0 : currentBrt);
         Serial.println("[TEST] Carrier OFF, backlight restored");
       }
       break;

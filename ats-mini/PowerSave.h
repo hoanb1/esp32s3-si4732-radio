@@ -4,29 +4,19 @@
 #include <stdint.h>
 
 //
-// Settings > Power. "Saver" turns Wi-Fi off, sleeps after 20 s in CPU sleep, dims the
-// screen and slows the CPU while no decoder runs. "Normal" puts back the values in use
-// before Saver; changing any of them by hand makes the mode "Custom".
+// Settings > Power: independent switches, each saved, none changes another.
+// Screen off stops the backlight and LCD drawing (a knob press turns it on again),
+// Wi-Fi off stops the network, Speaker off powers down the amplifier. Sleep is an
+// action (powerSleepNow, Utils.h) that leaves the switches as they are.
 //
-#define POWER_NORMAL 0
-#define POWER_SAVER  1
-#define POWER_CUSTOM 2
-#define POWER_MODES  3
+enum { POWER_SCREEN, POWER_WIFI, POWER_SPEAKER, POWER_SWITCHES };
 
-// The values Normal restores
-struct PowerSnapshot
-{
-  bool valid;
-  uint8_t wifi, sleepMode;
-  uint16_t brt, sleep;
-};
+extern bool powerScreenOn, powerWifiOn, powerSpeakerOn;
+extern const char *const powerName[POWER_SWITCHES];
 
-extern uint8_t powerModeIdx;
-extern PowerSnapshot powerSaved;
-extern const char *const powerModeDesc[POWER_MODES];
-
-// Applies a mode and saves it. Wi-Fi follows shortly after, from powerTick()
-void powerSet(uint8_t mode);
+bool powerGet(uint8_t sw);
+// Sets a switch and saves it. The panel and Wi-Fi follow from powerTick()
+void powerSet(uint8_t sw, bool on);
 // Call from loop()
 void powerTick();
 

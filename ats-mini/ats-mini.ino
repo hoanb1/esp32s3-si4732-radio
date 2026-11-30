@@ -263,8 +263,8 @@ void setup()
   prefsMigrateSsbCal();
 
   // Ensure optimal SI4732 SSB AGC=ON (0), AVC=84 dB (clean non-saturating FT8 gain), and SoftMute=0
-  // Wi-Fi comes back at power on, unless Saver keeps it off
-  if(powerModeIdx != POWER_SAVER && (wifiModeIdx == NET_OFF || wifiModeIdx == NET_SYNC))
+  // Wi-Fi comes back at power on (the Power > Wi-Fi switch can still keep it off)
+  if((wifiModeIdx == NET_OFF || wifiModeIdx == NET_SYNC))
     wifiModeIdx = NET_AP_CONNECT;
   SsbSoftMuteIdx = 0;
   SsbAvcIdx = 84;
@@ -273,7 +273,7 @@ void setup()
   // Audio Amplifier Enable. G8PTN: Added
   // After the SI4732 has been setup, enable the audio amplifier
 #if PIN_AMP_EN >= 0
-  digitalWrite(PIN_AMP_EN, HIGH);
+  if(powerSpeakerOn) digitalWrite(PIN_AMP_EN, HIGH);
 #endif
 
   // SI4732 STARTUP!
@@ -286,7 +286,7 @@ void setup()
 
   // Draw display for the first time
   drawScreen();
-  ledcWrite(PIN_LCD_BL, currentBrt);
+  if(powerScreenOn) ledcWrite(PIN_LCD_BL, currentBrt);
 
   // Interrupt actions for Rotary encoder
   // Note: Moved to end of setup to avoid inital interrupt actions
@@ -953,6 +953,16 @@ void loop()
   needRedraw |= v3sRestSync();
 #endif
 
+  // With the Screen switch off a push only brings the screen back
+  if(!powerScreenOn && !sleepOn() &&
+     (pb1st.wasClicked || pb1st.wasShortPressed || (pb1st.isLongPressed && !longPressUsed)))
+  {
+    powerSet(POWER_SCREEN, true);
+    if(pb1st.isLongPressed) longPressUsed = true;
+    pb1st.wasClicked = pb1st.wasShortPressed = false;
+    elapsedSleep = elapsedCommand = millis();
+  }
+
   // Block encoder rotation when in the locked sleep mode
   if(encCount && sleepOn() && sleepModeIdx==SLEEP_LOCKED) encCount = encCountAccel = 0;
 
@@ -1270,7 +1280,7 @@ void loop()
   }
 
   // Display sleep timeout
-  if(currentSleep && !sleepOn() && ((currentTime - elapsedSleep) > currentSleep * 1000))
+  if(currentSleep && powerScreenOn && !sleepOn() && ((currentTime - elapsedSleep) > currentSleep * 1000))
   {
     Serial.println("[SLEEP] on: timeout");
     sleepOn(true);

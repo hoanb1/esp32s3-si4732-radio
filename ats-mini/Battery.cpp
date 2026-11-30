@@ -91,7 +91,7 @@ int batteryPercent()
 //
 bool drawBattery(int x, int y)
 {
-  if(sleepOn()) return false;
+  if(screenDark()) return false;
 
   // Measure battery voltage and status
   batteryMonitor();

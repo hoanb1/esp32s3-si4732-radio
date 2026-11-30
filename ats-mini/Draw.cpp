@@ -257,7 +257,7 @@ void drawZoomedMenu(const char *text, bool force)
 //
 void drawMessage(const char *msg)
 {
-  if(sleepOn()) return;
+  if(screenDark()) return;
 
   // Redraw the current screen with the message on top, as the sprite holds only one band
   drawBands([msg]() {
@@ -736,7 +736,7 @@ void drawScreen(const char *statusLine1, const char *statusLine2)
     return;
   }
 
-  if(sleepOn()) return;
+  if(screenDark()) return;
 
   uint32_t start = micros();
   drawBands([statusLine1, statusLine2]() {

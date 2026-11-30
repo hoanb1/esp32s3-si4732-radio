@@ -555,7 +555,7 @@ void netTickTime()
                     (unsigned)ws.count(), (unsigned long)netRefused, (unsigned long)netBusy);
       netRefused = netBusy = 0;
     }
-    if (wifiModeIdx > NET_AP_ONLY) {
+    if (powerWifiOn && wifiModeIdx > NET_AP_ONLY) {
 #if defined(BOARD_V3S)
       static uint8_t apRetries = 0, apIdleTicks = 0;
       if (WiFi.status() == WL_CONNECTED) apRetries = apIdleTicks = 0;
@@ -663,6 +663,7 @@ void netInit(uint8_t netMode, bool showStatus)
 {
   netStop();
   loginLoad();   // the hotspot-only mode serves the web pages too
+  if(!powerWifiOn) netMode = NET_OFF;   // Power > Wi-Fi; the saved Wi-Fi mode stays
 
   switch(netMode)
   {
@@ -1346,16 +1347,15 @@ static void runControlAction(const ControlRequest &cr)
       if (v < BRT_MIN) v = BRT_MIN;
       if (v > BRT_MAX) v = BRT_MAX;
       currentBrt = (uint16_t)v;
-      ledcWrite(PIN_LCD_BL, currentBrt);
+      if (!screenDark()) ledcWrite(PIN_LCD_BL, currentBrt);
       prefsRequestSave(SAVE_SETTINGS);
     } else if (action == "power") {
-      // Normal or Saver; Custom only results from changing a setting
-      int v = getParamStr("val").toInt();
-      if (v == POWER_NORMAL || v == POWER_SAVER) powerSet(v);
+      // One Power switch; Sleep is not offered, the web could not wake the radio again
+      String sw = getParamStr("sw"), val = getParamStr("val");
+      int i = sw == "screen" ? POWER_SCREEN : sw == "wifi" ? POWER_WIFI : sw == "speaker" ? POWER_SPEAKER : -1;
+      if (i >= 0 && (val == "0" || val == "1")) powerSet(i, val == "1");
     } else if (action == "lcdreset") {
-      displayInit();
-      drawScreen();
-      ledcWrite(PIN_LCD_BL, currentBrt);
+      if (!screenDark()) displayOn();
     } else if (action == "utc_off") {
       // Minutes east of UTC; unknown values are ignored
       int v = getParamStr("val").toInt();
@@ -1735,7 +1735,7 @@ static int buildStatusJson(char *json, size_t cap)
     "\"agc\":%d,\"att_db\":%d,\"avc\":%d,\"softmute\":%d,\"squelch\":%u,"
     "\"rssi\":%u,\"snr\":%u,\"s_level\":%d,\"stereo\":%s,"
     "\"station\":\"%s\",\"rds_text\":\"%s\",\"local_time\":\"%s\",\"utc_off\":%d,\"vbat\":%.2f,"
-    "\"brt\":%u,\"power\":%u,\"theme\":%u,\"theme_name\":\"%s\",\"cmd\":%u,"
+    "\"brt\":%u,\"screen_on\":%s,\"wifi_on\":%s,\"speaker_on\":%s,\"theme\":%u,\"theme_name\":\"%s\",\"cmd\":%u,"
     "\"lcd_layout\":%u,\"lcd_view\":%u,\"is_ap\":%s,\"ip\":\"%s\",\"ssid\":\"%s\","
     "\"synced\":%s,\"sync_src\":\"%s\",\"slot\":%u,\"decoding\":%s,"
     "\"last_duration_ms\":%lu,\"volume\":%u,\"mute\":%s,\"web_audio\":%s,"
@@ -1748,7 +1748,7 @@ static int buildStatusJson(char *json, size_t cap)
     (int)agcIdx, (int)agcNdx, (int)curAvc, (int)curSm, (unsigned int)currentSquelch,
     rssi, snr, getStrength(rssi), isStereo ? "true" : "false",
     stName, rdsTxt, tStr, getCurrentUTCOffset() * 15, batteryMonitor(),
-    (unsigned int)currentBrt, (unsigned int)powerModeIdx, (unsigned int)themeIdx, TH.name, (unsigned int)currentCmd,
+    (unsigned int)currentBrt, powerScreenOn ? "true" : "false", powerWifiOn ? "true" : "false", powerSpeakerOn ? "true" : "false", (unsigned int)themeIdx, TH.name, (unsigned int)currentCmd,
     (unsigned int)uiLayoutIdx, ft8GetViewMode(), isAp ? "true" : "false", ip.c_str(), cleanSsid,
     clockAvailable() ? "true" : "false", ntpIsAvailable() ? "NTP" : "Manual",
     ft8GetCurrentSlotSecond(), ft8IsDecodingNow() ? "true" : "false",
