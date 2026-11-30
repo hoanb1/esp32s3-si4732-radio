@@ -1,0 +1,1 @@
+Choosing a band keeps the current mode (USB stays USB, so 41M no longer switches to AM) and never starts FT8/FT4; V3S: scrolling the mode list past FT8, FT4 or SSTV no longer leaves the radio on their dial frequency.

@@ -891,7 +891,8 @@ static int getModeMenuIdx()
 //
 // Band and mode switching rules, shared by the encoder, serial and web controls.
 // FM exists only on the VHF band and all other modes only outside it: picking a band
-// switches to a mode it allows, picking a mode moves to a band that allows it.
+// keeps the mode if the band allows it, picking a mode keeps the band and frequency
+// unless the band does not allow it. Neither starts a decoder.
 //
 static const int VHF_BAND_IDX = 0;
 static const int ALL_BAND_IDX = 1;
@@ -927,7 +928,18 @@ static void setBandMode(int idx, uint8_t mode)
   bands[idx].bandwidthIdx = defaultBwIdx[mode];
 }
 
-void changeBand(int idx, bool drawLoadingSSB, bool autoDigital)
+// Take a mode to a band. CW = USB with the narrowest (0.5k) filter, which a voice
+// mode never picks up from the band
+void carryMode(int idx, uint8_t mode, bool cw)
+{
+  setBandMode(idx, mode);
+  if (cw)
+    bands[idx].bandwidthIdx = 0;
+  else if ((mode == LSB || mode == USB) && bands[idx].bandwidthIdx == 0)
+    bands[idx].bandwidthIdx = defaultBwIdx[mode];
+}
+
+void changeBand(int idx, bool drawLoadingSSB)
 {
   if (idx < 0 || idx >= getTotalBands()) return;
 
@@ -954,15 +966,14 @@ void changeBand(int idx, bool drawLoadingSSB, bool autoDigital)
     digitalOff();
   }
 
-  // The all-band receiver keeps the current mode; FM is not valid there
-  if (idx == ALL_BAND_IDX) {
-    setBandMode(idx, mode == FM ? AM : mode);
-    if (cw) bands[idx].bandwidthIdx = 0;
-  }
+  // The mode goes along; coming from FM the band's own is used (ALL has none of its own: AM)
+  if (idx != VHF_BAND_IDX && mode != FM)
+    carryMode(idx, mode, cw);
+  else if (idx == ALL_BAND_IDX)
+    setBandMode(idx, AM);
 
   selectBand(idx, drawLoadingSSB);
-  if (autoDigital) ft8CheckFrequencyDigitalMode(currentFrequency, currentMode);
-  else ft8SetDigitalMode(FT8_DIG_OFF);
+  ft8SetDigitalMode(FT8_DIG_OFF);
 }
 
 void changeMode(uint8_t mode, bool cw, bool drawLoadingSSB)
@@ -972,6 +983,7 @@ void changeMode(uint8_t mode, bool cw, bool drawLoadingSSB)
 
   digitalOff();
   saveBandState();
+  int hz = currentBFO % 1000;   // The band keeps whole kHz only
 
   int idx = bandIdx;
   if (mode == FM)
@@ -979,13 +991,10 @@ void changeMode(uint8_t mode, bool cw, bool drawLoadingSSB)
   else if (idx == VHF_BAND_IDX)
     idx = lastHfBand >= 0 ? lastHfBand : cw ? 20 : mode == AM ? 16 : 22; // 40M, MW2, 20M
 
-  setBandMode(idx, mode);
-  if (cw)
-    bands[idx].bandwidthIdx = 0;   // CW = USB with the narrowest (0.5k) filter
-  else if ((mode == LSB || mode == USB) && bands[idx].bandwidthIdx == 0)
-    bands[idx].bandwidthIdx = defaultBwIdx[mode];
-
+  bool stays = idx == bandIdx;
+  carryMode(idx, mode, cw);
   selectBand(idx, drawLoadingSSB);
+  if (stays && hz && isSSB()) updateBFO(hz);
 }
 
 void changeDigitalMode(uint8_t dig)
@@ -1019,8 +1028,15 @@ void changeDigitalMode(uint8_t dig)
   ft8TuneBandDigitalFreq(idx, dig);
 }
 
+#ifdef BOARD_V3S
+static void v3sModeFromStart();
+#endif
+
 static void setModeIdx(int mIdx)
 {
+#ifdef BOARD_V3S
+  v3sModeFromStart();
+#endif
   if (mIdx == 3 || mIdx == 4)
     changeDigitalMode(mIdx == 4 ? FT8_DIG_FT4 : FT8_DIG_FT8);
 #ifdef BOARD_V3S
@@ -1258,15 +1274,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_BANDWIDTH: doBandwidth(scrollDirection * enc);break;
     case CMD_VOLUME:    doVolume(enca);break;
     case CMD_SOFTMUTE:  doSoftMute(enc);break;
-#if defined(BOARD_V3S)
-    case CMD_BAND:
-      // On the radio screen a band never starts a decoder under the knob
-      if(v3sTileEditing()) changeBand(wrap_range(bandIdx, scrollDirection * enc, 0, LAST_ITEM(bands)), true, false);
-      else doBand(scrollDirection * enc);
-      break;
-#else
     case CMD_BAND:      doBand(scrollDirection * enc);break;
-#endif
     case CMD_AVC:       doAvc(enc);break;
     case CMD_FM_REGION: doFmRegion(scrollDirection * enc);break;
     case CMD_SETTINGS:  doSettings(scrollDirection * enc);break;

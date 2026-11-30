@@ -326,6 +326,14 @@ static void v3sSnapshotRestore()
   ft8ApplyAudio();
 }
 
+// A mode picked while editing starts from the station the edit began on: scrolling
+// past FT8/FT4/SSTV, which tune to their dial, does not lose it
+static void v3sModeFromStart()
+{
+  if(v3sEdit.cmd == CMD_MODE && (bandIdx != v3sSnap.bandIdx || currentFrequency != v3sSnap.frequency))
+    v3sSnapshotRestore();
+}
+
 static void v3sEditRestore(uint16_t cmd, int32_t v)
 {
   if(v3sMovesRadio(cmd)) { v3sSnapshotRestore(); return; }

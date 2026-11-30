@@ -1444,9 +1444,10 @@ static void runControlAction(const ControlRequest &cr)
           int16_t remBfo = (int16_t)(hz % 1000UL);
           if (bandIdx == 0 || !isFreqInBand(getCurrentBand(), khz)) {
             uint8_t mode = currentMode;
+            bool cw = mode == USB && getCurrentBand()->bandwidthIdx == 0;
             bandIdx = findBandForKhz(khz);
             bands[bandIdx].currentFreq = khz;
-            if (mode != FM) bands[bandIdx].bandMode = mode;
+            if (mode != FM) carryMode(bandIdx, mode, cw);
             selectBand(bandIdx, false);
           }
           updateFrequency(khz, false);
@@ -1477,9 +1478,10 @@ static void runControlAction(const ControlRequest &cr)
         uint8_t keepMode = currentMode;
         bool wasDigital = ft8GetDigitalMode() != FT8_DIG_OFF;
         if (!isFreqInBand(getCurrentBand(), (uint16_t)newKhz)) {
+          bool cw = keepMode == USB && getCurrentBand()->bandwidthIdx == 0;
           bandIdx = findBandForKhz((uint16_t)newKhz);
           bands[bandIdx].currentFreq = (uint16_t)newKhz;
-          bands[bandIdx].bandMode = keepMode;
+          carryMode(bandIdx, keepMode, cw);
           selectBand(bandIdx, false);
         }
         updateFrequency((uint16_t)newKhz, false);
@@ -1673,7 +1675,7 @@ static void runControlAction(const ControlRequest &cr)
     } else if (action == "band") {
       int bId = getParamStr("id").toInt();
       if (bId >= 0 && bId < getTotalBands()) {
-        changeBand(bId, false, false);
+        changeBand(bId, false);
         prefsRequestSave(SAVE_ALL);
       }
     }

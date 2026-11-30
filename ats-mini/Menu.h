@@ -130,7 +130,8 @@ void doBrt(int16_t enc);
 void doCal(int16_t enc);
 void doMode(int16_t enc);
 void doBand(int16_t enc);
-void changeBand(int idx, bool drawLoadingSSB, bool autoDigital = true);   // autoDigital: a dial frequency turns FT8/FT4 on
+void changeBand(int idx, bool drawLoadingSSB);
+void carryMode(int idx, uint8_t mode, bool cw);
 void changeMode(uint8_t mode, bool cw, bool drawLoadingSSB);   // FM, LSB, USB, AM
 void changeDigitalMode(uint8_t dig);                           // FT8_DIG_*
 bool memoryDeletePending(uint8_t idx);   // second push deletes this slot
