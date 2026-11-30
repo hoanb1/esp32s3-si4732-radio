@@ -73,6 +73,7 @@ struct Case {
   double centre = 1000, snr = 10, skipSec = 0, clockPpm = 0;
   bool inverted = false;
   double burstEvery = 0, burstSec = 0;      // Signal drops (fading), the noise stays
+  double spur = 0;                          // Two steady tones at 400 and 570 Hz, times the signal
 };
 
 static std::vector<int16_t> modulate(const std::string &bits, const Case &c, double amp = 6000)
@@ -83,7 +84,7 @@ static std::vector<int16_t> modulate(const std::string &bits, const Case &c, dou
   double phase = 0, perBit = FS / 100.0 * (1 + c.clockPpm * 1e-6);
   size_t lead = FS, total = lead + (size_t)(bits.size() * perBit) + 2 * FS;
   for (size_t i = 0; i < total; i++) {
-    double x = noise(rng);
+    double x = noise(rng) + c.spur * amp * (sin(PI2 * 400 * i / FS) + sin(PI2 * 570 * i / FS));
     if (i >= lead) {
       size_t b = (size_t)((i - lead) / perBit);
       if (b < bits.size()) {
@@ -109,7 +110,8 @@ static std::string decode(const std::vector<int16_t> &pcm)
   nav.onChar = [](void *ctx, char ch) { *(std::string *)ctx += ch; };
   nav.ctx = &got;
   nav.reset();
-  demod.configure(navtex::SAMPLES_PER_BIT, navtex::CENTER_HZ - rtty::SHIFT_HZ / 2);
+  const int low = navtex::CENTER_HZ - rtty::SHIFT_HZ / 2;
+  demod.configure(navtex::SAMPLES_PER_BIT, low, low - navtex::SEARCH_HZ, low + navtex::SEARCH_HZ);
   demod.onSoft = [](void *, float v) { nav.sample(v); };
   demod.reset();
   for (size_t i = 0; i < pcm.size(); i += 300)
@@ -218,8 +220,9 @@ int main(int argc, char **argv)
     { "0 dB",                     { 1000, 0 }, 0 },
     { "-3 dB",                    { 1000, -3 }, 3 },
     { "-5 dB",                    { 1000, -5 }, 15 },
-    { "off tune, 1130 Hz",        { 1130, 3 }, 0 },
-    { "high tones, 1700 Hz",      { 1700, 3 }, 0 },
+    { "off tune, 800 Hz",         { 800, 3 }, 0 },
+    { "off tune, 1250 Hz",        { 1250, 3 }, 0 },
+    { "strong tones at 400/570",  { 1000, 10, 0, 0, false, 0, 0, 1.0 }, 0 },
     { "inverted tones",           { 1000, 5, 0, 0, true }, 0 },
     { "clock +200 ppm",           { 1000, 5, 0, 200 }, 0 },
     { "clock -200 ppm",           { 1000, 5, 0, -200 }, 0 },

@@ -33,11 +33,13 @@ public:
 
   static const int DEFAULT_BIT = 132;  // Samples per bit at 45.45 baud, the longest
 
-  // Samples per bit (up to DEFAULT_BIT) and the lower tone to start from.
-  // Takes effect with the next reset()
-  void configure(int samplesPerBit, float startLowHz) {
+  // Samples per bit (up to DEFAULT_BIT), the lower tone to start from and the range it is searched
+  // in. Takes effect with the next reset()
+  void configure(int samplesPerBit, float startLowHz, float minLowHz = TONE_LO, float maxLowHz = TONE_HI) {
     bitLen = samplesPerBit < DEFAULT_BIT ? samplesPerBit : DEFAULT_BIT;
     startLow = startLowHz;
+    searchLo = minLowHz;
+    searchHi = maxLowHz;
   }
 
   bool locked() const { return lockHold > 0; }      // A tone pair stands out of the noise
@@ -74,6 +76,7 @@ private:
   int lockHold;                       // Samples the lock still holds
   int bitLen = BIT;
   float startLow = 2125;
+  float searchLo = TONE_LO, searchHi = TONE_HI;
   bool reverse = false;
   bool last;                          // Previous slicer output (true: mark)
   int timer, bit, shiftReg;           // Framer: samples to the next bit centre, bit number

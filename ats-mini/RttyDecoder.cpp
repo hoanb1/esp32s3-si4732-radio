@@ -90,7 +90,7 @@ void Decoder::searchTones()
   };
 
   float best = 0, bestHz = low;
-  for (float f = TONE_LO; f <= TONE_HI; f += 3.0f) {
+  for (float f = searchLo; f <= searchHi; f += 3.0f) {
     float s = at(f) * at(f + SHIFT_HZ);
     if (s > best) { best = s; bestHz = f; }
   }

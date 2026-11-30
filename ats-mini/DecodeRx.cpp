@@ -98,7 +98,8 @@ static void textRxTask(void *)
       }
       if (kind == TEXTRX_NAVTEX) {
         navDec->reset();
-        rttyDec->configure(navtex::SAMPLES_PER_BIT, navtex::CENTER_HZ - rtty::SHIFT_HZ / 2);
+        const int low = navtex::CENTER_HZ - rtty::SHIFT_HZ / 2;
+        rttyDec->configure(navtex::SAMPLES_PER_BIT, low, low - navtex::SEARCH_HZ, low + navtex::SEARCH_HZ);
         rttyDec->onSoft = onSoft;
         rttyDec->reset();
       }
