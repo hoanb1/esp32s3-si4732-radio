@@ -1052,8 +1052,8 @@ function renderFreq(d) {
   }
   drawDigits(statusHz(d), d.mode_id, !!d.mhz);
 }
-// freq_khz is in MHz in FM
-function statusHz(d) { return Math.round(parseFloat(d.freq_khz) * (d.mode_id === 0 ? 1e6 : 1e3)); }
+// Tuned frequency in Hz (raw_freq counts 10 kHz steps in FM)
+function statusHz(d) { return d.mode_id === 0 ? d.raw_freq * 10000 : d.raw_freq * 1000 + (d.bfo || 0); }
 // Thousands set apart: 7906 -> 7 906 (medium wave stays 1071)
 const khzText = khz => khz >= 1800 ? `${Math.floor(khz / 1000)} ${String(khz % 1000).padStart(3, '0')}` : String(khz);
 // 7.906 01 MHz or 7 906.01 kHz (SSB, with the Hz), 7.906 MHz or 7 906 kHz (AM); FM 96.00 MHz or 96 000 kHz
@@ -1721,7 +1721,6 @@ async function resetAllPresets() {
 
 const nameTooLong = n => new TextEncoder().encode(n).length > NAME_BYTES;
 
-const statusHz = d => d.mode_id === 0 ? d.raw_freq * 10000 : d.raw_freq * 1000 + (d.bfo || 0);
 async function saveCurrentBookmark() {
   const inp = $('bmNameInput'), d = curStatus, name = inp.value.trim();
   if (nameTooLong(name)) return toast('err', 'Name too long', 5000);

@@ -1315,8 +1315,8 @@ static void clickTabs(uint8_t tab)
   {
     case V3_TABS + 0: v3sTileOpen(CMD_STEP); break;
     case V3_TABS + 1: v3sTileOpen(CMD_BANDWIDTH); break;
-    case V3_TABS + 2: currentCmd = CMD_VOLUME; break;
-    case V3_TABS + 3: v3sTileOpen(CMD_AGC); break;
+    case V3_TABS + 2: v3sTileOpen(CMD_AGC); break;
+    case V3_TAB_SPEAKER: currentCmd = CMD_VOLUME; break;
     case V3_TAB_TUNE:
       // Leaves FT8/FT4/SSTV; the knob then tunes, digit by digit. The CW/RTTY
       // decoders stay on and go on decoding while the radio is tuned
