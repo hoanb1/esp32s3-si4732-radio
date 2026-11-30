@@ -84,7 +84,7 @@ def main() -> None:
         # -B: the build id is a compiler flag, which make does not track. --clean: the
         # cached core would keep the build machine's paths
         subprocess.run(["make", "-B", "-C", str(SKETCH), f"PROFILE={board}", f"GIT_HASH={build_id}",
-                        "CLI_FLAGS=--clean"],
+                        "CLI_FLAGS=--clean --jobs 4"],  # more jobs can exhaust the laptop
                        check=True, env=os.environ)
         name = f"amberwave-{board}.bin"
         shutil.copyfile(SKETCH / "build" / build_dir / "ats-mini.ino.bin", out / name)
