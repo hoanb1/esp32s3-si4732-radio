@@ -19,7 +19,7 @@ enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, 
 enum { ACT_PAGE, ACT_EDIT, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
        ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT,
        ACT_TEXTREV, ACT_TEXTCLEAR, ACT_POWER,
-       ACT_SCANSAVE, ACT_SCANNAME, ACT_SCANSLOT, ACT_SCANCLOSE };
+       ACT_SCANSAVE, ACT_SCANNAME, ACT_SCANSLOT, ACT_SCANCLOSE, ACT_UPDATE };
 
 struct V3sItem
 {
@@ -81,6 +81,7 @@ static const V3sItem v3sSystemItems[] =
   {"Memory groups", VI_MEMORY, ACT_PAGE, PG_GROUPSHOW},
   {"Calibration", VI_TARGET, ACT_PAGE, PG_CAL},
   {"FM", VI_RDS, ACT_PAGE, PG_FM},
+  {"Update", VI_DOWNLOAD, ACT_UPDATE, 0},
   {"About", VI_INFO, ACT_ABOUT, 0},
 };
 static const V3sItem v3sPowerItems[] =
@@ -741,6 +742,7 @@ static void v3sActivate()
     case ACT_STATION: currentCmd = CMD_STATION; stationEditStart(); break;
     case ACT_EIBI:    currentCmd = CMD_NONE; eibiLoadSchedule(); break;
     case ACT_ABOUT:   currentCmd = CMD_ABOUT; break;
+    case ACT_UPDATE:  updPageOpen(); break;
     case ACT_CAL:
       calIdx = it.arg;
       if(calIdx == CAL_AUTO) { currentCmd = CMD_AUTOCAL; autoCalMenuOpen(); }
@@ -764,6 +766,7 @@ static bool v3sEditClick(uint16_t cmd)
   if(v3sIsNav(cmd)) { v3sActivate(); return(true); }
   if(cmd == CMD_WIFI) { wifiPageClick(); return(true); }
   if(cmd == CMD_ABOUT) return(true);
+  if(cmd == CMD_UPDATE) { if(!updPageClick()) v3sShowPage(PG_SYSTEM); return(true); }
 
   // Tune: a push opens the digit (step) selector and confirms it
   if(cmd == CMD_FREQ) { v3sDigitSel = !v3sDigitSel; return(true); }
@@ -847,7 +850,8 @@ void v3sBack()
 
   switch(cmd)
   {
-    case CMD_ABOUT:    v3sShowPage(PG_SYSTEM); break;
+    case CMD_ABOUT:
+    case CMD_UPDATE:   v3sShowPage(PG_SYSTEM); break;
     case CMD_WIFI:     wifiPageBack(); break;
     case CMD_SEEK:     v3sSeekDone(); break;
     case CMD_SCAN:     v3sScanLeave(); break;

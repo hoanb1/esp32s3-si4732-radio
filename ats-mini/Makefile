@@ -37,8 +37,15 @@ endif
 DEFINES += -DGIT_HASH=$(GIT_HASH)
 endif
 
+# Published images must not name the build machine's directories (they hold the user name)
+PREFIX_MAP = -ffile-prefix-map=/$(HOME)/= -ffile-prefix-map=$(HOME)/=
+
+# Extra arduino-cli options, e.g. --clean (the cached core keeps the flags it was built with)
+CLI_FLAGS ?=
+
 OPTIONS = \
-	--build-property "compiler.cpp.extra_flags=$(DEFINES)" \
+	--build-property "compiler.cpp.extra_flags=$(DEFINES) $(PREFIX_MAP)" \
+	--build-property "compiler.c.extra_flags=$(PREFIX_MAP)" \
 	--warnings all \
 	$(PARTITIONS)
 
@@ -57,7 +64,7 @@ help:
 build: $(ELF)
 
 $(ELF): $(INO) $(SRC) $(HEADERS)
-	$(ARDUINO_CLI) compile -e -m $(PROFILE) $(OPTIONS)
+	$(ARDUINO_CLI) compile -e -m $(PROFILE) $(CLI_FLAGS) $(OPTIONS)
 
 upload: build
 	$(ARDUINO_CLI) upload -m $(PROFILE) -p $(PORT)

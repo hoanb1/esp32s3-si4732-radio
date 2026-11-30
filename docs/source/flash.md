@@ -48,9 +48,15 @@ So, you need to flash your receiver using **just one** of the following two ways
 
 Only the V3S can be updated this way; the classic board is always flashed over USB.
 
+### Online update
+
+On the radio: **Menu** -> **System** -> **Update**, then **Check** and **Install** (push twice). On the web page: **Settings** -> **Firmware** -> **Online**. The radio reads `manifest.json` of the latest GitHub release of the repository, downloads the V3S image over HTTPS and switches to it only if its size, SHA-256 and board match. The new version is then confirmed or rolled back as below. Under **Source** the repository or the whole manifest address can be changed (plain `http` only for LAN addresses).
+
+### From a file
+
 1. Download the `-v3s` archive and unpack it.
 2. Open the web page of the receiver, then **Settings** -> **Firmware**.
-3. Choose **`ats-mini.ino.bin`** (not the merged file), press **Update** and confirm.
+3. Choose **`ats-mini.ino.bin`** (not the merged file), press **Upload** and confirm.
 4. Keep the receiver powered until the page reloads, and for 30 more seconds while the new version is being confirmed. A reset or power loss during that time brings back the previous version. So does a new version that cannot bring up Wi-Fi.
 
 Your settings are kept.

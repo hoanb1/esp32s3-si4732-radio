@@ -19,6 +19,10 @@ void otaLoopAlive();
 void otaLoopPause();
 // True while a newly installed firmware still waits to be confirmed
 bool otaUnconfirmed();
+// Why no update may be written now, NULL if one may (used by OnlineUpdate.cpp)
+const char *otaRefuseReason();
+// Restarts into the new boot slot from otaTickTime(), after the replies went out
+void otaRestartSoon();
 #else
 inline void otaBootGuard() {}
 inline void otaTickTime() {}

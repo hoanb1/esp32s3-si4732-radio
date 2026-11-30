@@ -54,7 +54,8 @@
 #define CMD_RENAME     0x3500 // | V3S: memory or preset name
 #define CMD_POWER      0x3600 // | Power item
 #define CMD_SLEEPTIMER 0x3700 // | V3S: bedtime Sleep Timer
-#define CMD_WIFI       0x3800 //-+ V3S: Wi-Fi page
+#define CMD_WIFI       0x3800 // | V3S: Wi-Fi page
+#define CMD_UPDATE     0x3900 //-+ V3S: online firmware update page
 
 // UI Layouts
 #define UI_DEFAULT  0

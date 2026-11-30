@@ -105,6 +105,8 @@ Once you are happy, add the resulting colors to `Themes.cpp`.
 
 ## Release process
 
+The online update of the radio needs three files on the release, written by `python3 tools/release.py --notes "..."` into `dist/` from a clean tree: `amberwave-v3s.bin`, `amberwave-classic.bin` and `manifest.json`. Attach all three to the release tagged `v<version>`. The script publishes nothing. For a test, serve `dist/` on the LAN (`python3 -m http.server`) and set that `manifest.json` address as the update source.
+
 1. Bump the `VER_APP` constant in the `Common.h` file
 2. If the new version has a different preferences layout, bump `VER_SETTINGS`, `VER_BANDS`, or `VER_MEMORIES` as well (it will force the corresponding preferences section reset)
 3. Generate the CHANGELOG.md by running `uv run towncrier build --version X.XX`

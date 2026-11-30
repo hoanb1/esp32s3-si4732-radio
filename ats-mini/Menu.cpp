@@ -15,6 +15,7 @@
 #include "V3sUi.h"
 #include "MenuScreen.h"
 #include "WifiPage.h"
+#include "UpdatePage.h"
 #include "Ft8Tx.h"
 #include "Storage.h"
 #include "PerfMon.h"
@@ -1343,6 +1344,7 @@ bool doSideBar(uint16_t cmd, int16_t enc, int16_t enca)
     case CMD_WIFIMODE:  doWiFiMode(scrollDirection * enc);break;
 #if defined(BOARD_V3S)
     case CMD_WIFI:      wifiPageTurn(scrollDirection * enc, scrollDirection * enca);break;
+    case CMD_UPDATE:    updPageTurn(scrollDirection * enc);break;
 #endif
     case CMD_ZOOM:      doZoom(enc);break;
     case CMD_SCROLL:    doScrollDir(enc);break;

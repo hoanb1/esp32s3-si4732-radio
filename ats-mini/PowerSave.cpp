@@ -5,6 +5,7 @@
 #include "Menu.h"
 #include "Layout-FT8.h"
 #include "Ota.h"
+#include "OnlineUpdate.h"
 #include "PowerSave.h"
 
 #define WIFI_DELAY_MS 800     // lets a web reply leave before Wi-Fi goes away
@@ -226,7 +227,7 @@ static void goToSleep()
 
 static void tickSleepTimer()
 {
-  if(!timerMinutes || sleepTimerLeftSeconds() || Update.isRunning()) return;
+  if(!timerMinutes || sleepTimerLeftSeconds() || Update.isRunning() || updBusy()) return;
 
   static uint32_t stepAt;
   uint32_t now = millis();
@@ -260,9 +261,9 @@ bool powerTick()
   uint32_t now = millis();
 
   // What holds a timer off: web clients for Wi-Fi, a running decoder for Sleep
-  if(netWebClients() || ft8WebAudioActive() || otaUnconfirmed()) since[POWER_WIFI] = now;
+  if(netWebClients() || ft8WebAudioActive() || otaUnconfirmed() || updBusy()) since[POWER_WIFI] = now;
   uint8_t dig = ft8GetDigitalMode();
-  if(dig == FT8_DIG_FT8 || dig == FT8_DIG_FT4 || dig == FT8_DIG_SSTV || otaUnconfirmed() || Update.isRunning())
+  if(dig == FT8_DIG_FT8 || dig == FT8_DIG_FT4 || dig == FT8_DIG_SSTV || otaUnconfirmed() || Update.isRunning() || updBusy())
     since[POWER_SLEEP] = now;
 
   bool due[POWER_ITEMS];
@@ -302,7 +303,7 @@ bool powerTick()
 
   // A new firmware is confirmed over Wi-Fi: turning it off first would roll it back
   if(wifiPending && millis() - wifiPendingAt >= WIFI_DELAY_MS &&
-     !(!powerWifiOn && otaUnconfirmed()))
+     !(!powerWifiOn && (otaUnconfirmed() || updBusy())))
   {
     wifiPending = false;
     netInit(wifiModeIdx, false);   // stops Wi-Fi first; stays stopped while Wi-Fi is off

@@ -22,6 +22,7 @@
 #include "AutoCal.h"
 #include "PerfMon.h"
 #include "Ota.h"
+#include "OnlineUpdate.h"
 #include "FreqUnit.h"
 #include "BandScan.h"
 #include "MenuScreen.h"
@@ -2669,6 +2670,7 @@ static void webInit()
 
 #ifdef BOARD_V3S
   otaRegisterRoutes(server);
+  updRegisterRoutes(server);
 #endif
 
   server.onNotFound([] (AsyncWebServerRequest *request) {

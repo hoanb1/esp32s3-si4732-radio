@@ -1,6 +1,7 @@
 #include "Common.h"
 #include "Utils.h"
 #include "Ota.h"
+#include "OnlineUpdate.h"
 
 #if defined(BOARD_V3S)
 
@@ -115,7 +116,7 @@ static const char *otaCheck(AsyncWebServerRequest *request, const uint8_t *data,
   // A custom header makes browsers refuse this request coming from another web site
   if (!request->hasHeader("X-OTA-Confirm")) return "not confirmed";
   if (otaRestartAt) return "restarting";
-  if (otaOwner) return "another update is running";
+  if (otaOwner || updBusy()) return "another update is running";
   if (!otaTarget()) return "no second app slot: flash this version over USB first";
   if (otaPending()) return "new firmware not confirmed yet: try again in a minute";
 
@@ -125,6 +126,20 @@ static const char *otaCheck(AsyncWebServerRequest *request, const uint8_t *data,
   if ((data[12] | (data[13] << 8)) != OTA_CHIP_ESP32S3) return "wrong chip: use the v3s firmware";
   if (desc != OTA_DESC_MAGIC) return "not an application image: use ats-mini.ino.bin";
   return NULL;
+}
+
+const char *otaRefuseReason()
+{
+  if (otaRestartAt) return "Restarting";
+  if (otaOwner) return "Busy";
+  if (!otaTarget()) return "No second slot";
+  if (otaPending()) return "Not confirmed yet";
+  return NULL;
+}
+
+void otaRestartSoon()
+{
+  otaRestartAt = (millis() + OTA_RESTART_MS) | 1;
 }
 
 // Remember the first error in the request (freed with it) and drop the half-written image
