@@ -2373,8 +2373,7 @@ static void ft8DrawHeader() {
   snprintf(buf, sizeof(buf), "%02u:%02u:%02u", clockH, clockM, clockS);
   v3sText(196, 16, buf, VF_12X, V3C_TEXT);
 
-  int8_t wifi = getWiFiStatus();
-  if (wifi) v3sIcon(VI_WIFI14, 256, 4, wifi == 2 ? V3C_GOOD : wifi == 1 ? V3C_AMBER : V3C_OFF);
+  v3sWifiIcon(VI_WIFI14, 256, 4, 14);
   int percent = batteryPercent();
   v3sBattery(274, 7, 13, 8, percent);
   if (percent < 0) v3sIcon(VI_BOLT10, 296, 6, V3C_AMBER);

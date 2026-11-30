@@ -38,6 +38,8 @@ body:not(.notx) .rxonly{display:none}
 .badge{padding:2px var(--s2);border-radius:999px;font-size:.72rem;font-weight:600;background:var(--btn);border:1px solid var(--border);display:inline-flex;align-items:center;gap:var(--s1);white-space:nowrap}
 #status .badge{background:none;border-color:transparent;padding:2px}
 .badge.ok,#status .badge.ok{color:var(--green)}
+.badge.dim{opacity:.55}
+button.struck .ic,.side .vr.struck .ic{color:var(--red)}
 .badge.ok{background:color-mix(in srgb,var(--green) 12%,transparent);border-color:color-mix(in srgb,var(--green) 45%,transparent)}
 .badge.warn,#status .badge.warn{color:var(--amber)}
 .badge.warn{background:color-mix(in srgb,var(--amber) 14%,transparent);border-color:color-mix(in srgb,var(--amber) 45%,transparent)}
@@ -355,7 +357,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
 <div id="loadBar" role="status"><span class="spin"></span>Loading radio…</div>
 <div id="toast" class="hidden" role="status" aria-live="polite"><span class="tic"></span><span id="toastMsg"></span><button class="s hidden" id="toastBtn"></button></div>
 <dialog id="askDlg" aria-labelledby="askTitle"><form method="dialog"><h3 id="askTitle"></h3><p><b id="askName"></b><br><span class="note" id="askDetail"></span></p><div id="askBtns"></div></form></dialog>
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 6-5 4 3 3-2 5 4M15 9h1"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-step" viewBox="0 0 24 24"><path d="M3 18h5v-6h5V6h8"/></symbol><symbol id="i-bw" viewBox="0 0 24 24"><path d="M3 19c5 0 4-13 9-13s4 13 9 13"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 15 4-5"/></symbol><symbol id="i-squelch" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol><symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 11v10M8 21h8M8.5 14a5 5 0 0 1 0-8M15.5 6a5 5 0 0 1 0 8M5.5 17a9 9 0 0 1 0-14M18.5 3a9 9 0 0 1 0 14"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol><symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 13a10 10 0 0 1 13 0M9 17a5 5 0 0 1 6 0"/><path d="M12 20.5v.1"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 11v2M10 11v2"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5 9 12l10 7zM5 5v14"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol><symbol id="i-phones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2l2-7 4 14 3-10 2 5 2-2h3"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.1M4 12h.1M4 18h.1"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.5-5.4M4 4v4h4"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8z"/></symbol><symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="m6 9 11-6"/><circle cx="15.5" cy="14.5" r="2.5"/><path d="M7 13h3M7 16h3"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></symbol><symbol id="i-ruler" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v4M10 8v3M14 8v4M18 8v3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 0 0-14 0c0 4.900 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol></svg>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 16 6-5 4 3 3-2 5 4M15 9h1"/></symbol><symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></symbol><symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/></symbol><symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol><symbol id="i-step" viewBox="0 0 24 24"><path d="M3 18h5v-6h5V6h8"/></symbol><symbol id="i-bw" viewBox="0 0 24 24"><path d="M3 19c5 0 4-13 9-13s4 13 9 13"/></symbol><symbol id="i-gauge" viewBox="0 0 24 24"><path d="M4 18a9 9 0 1 1 16 0"/><path d="m12 15 4-5"/></symbol><symbol id="i-squelch" viewBox="0 0 24 24"><path d="M3 5h18l-7 8v6l-4-2v-4z"/></symbol><symbol id="i-antenna" viewBox="0 0 24 24"><path d="M12 11v10M8 21h8M8.5 14a5 5 0 0 1 0-8M15.5 6a5 5 0 0 1 0 8M5.5 17a9 9 0 0 1 0-14M18.5 3a9 9 0 0 1 0 14"/></symbol><symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol><symbol id="i-monitor-off" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/><path d="M3 3l18 18"/></symbol><symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 6 .5l3-3a4 4 0 0 0-5.7-5.7l-1.5 1.5M14 10a4 4 0 0 0-6-.5l-3 3a4 4 0 0 0 5.7 5.7l1.5-1.5"/></symbol><symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol><symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 13a10 10 0 0 1 13 0M9 17a5 5 0 0 1 6 0"/><path d="M12 20.5v.1"/></symbol><symbol id="i-wifi-off" viewBox="0 0 24 24"><path d="M2 9a15 15 0 0 1 20 0M5.5 13a10 10 0 0 1 13 0M9 17a5 5 0 0 1 6 0"/><path d="M12 20.5v.1"/><path d="M3 3l18 18"/></symbol><symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol><symbol id="i-battery" viewBox="0 0 24 24"><rect x="2" y="7" width="17" height="10" rx="2"/><path d="M22 11v2M6 11v2M10 11v2"/></symbol><symbol id="i-prev" viewBox="0 0 24 24"><path d="M19 5 9 12l10 7zM5 5v14"/></symbol><symbol id="i-next" viewBox="0 0 24 24"><path d="M5 5l10 7-10 7zM19 5v14"/></symbol><symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/></symbol><symbol id="i-speaker-off" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path d="M3 3l18 18"/></symbol><symbol id="i-phones" viewBox="0 0 24 24"><path d="M4 15v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="14" width="4" height="6" rx="1.5"/><rect x="17" y="14" width="4" height="6" rx="1.5"/></symbol><symbol id="i-wave" viewBox="0 0 24 24"><path d="M3 12h2l2-7 4 14 3-10 2 5 2-2h3"/></symbol><symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h12M9 12h12M9 18h12M4 6h.1M4 12h.1M4 18h.1"/></symbol><symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol><symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3"/></symbol><symbol id="i-reset" viewBox="0 0 24 24"><path d="M5 12a7 7 0 1 0 2.5-5.4M4 4v4h4"/></symbol><symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol><symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h2M10 16h10"/><circle cx="16" cy="8" r="2"/><circle cx="8" cy="16" r="2"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.7 6.3.8-4.6 4.3 1.2 6.2-5.6-3.1L6.4 20l1.2-6.2L3 9.5l6.3-.8z"/></symbol><symbol id="i-radio" viewBox="0 0 24 24"><rect x="3" y="9" width="18" height="11" rx="2"/><path d="m6 9 11-6"/><circle cx="15.5" cy="14.5" r="2.5"/><path d="M7 13h3M7 16h3"/></symbol><symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><path d="M12 1v5M12 18v5M1 12h5M18 12h5"/></symbol><symbol id="i-ruler" viewBox="0 0 24 24"><path d="M2 8h20v8H2zM6 8v4M10 8v3M14 8v4M18 8v3"/></symbol><symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s7-6.1 7-11a7 7 0 0 0-14 0c0 4.900 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></symbol><symbol id="i-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1"/><path d="M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4"/></symbol><symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v12M7 11l5 5 5-5M5 20h14"/></symbol><symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M5 20h14"/></symbol></svg>
 <div id="top">
   <div id="bar">
     <h1>Amberwave <em id="hdrBoard"></em></h1>
@@ -367,7 +369,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     </nav>
     <span id="hdrSum" class="hidden">---</span>
     <div id="status">
-      <span id="linkBadge" class="badge"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span id="wifiText">Connecting…</span></span>
+      <span id="linkBadge" class="badge dim"><svg class="ic" aria-hidden="true"><use href="#i-wifi"/></svg><span id="wifiText">Connecting…</span></span>
       <span id="syncBadge" class="badge warn"><svg class="ic" aria-hidden="true"><use href="#i-check"/></svg><span id="syncText">Clock…</span></span>
       <span class="badge" title="Battery or USB power"><svg class="ic" aria-hidden="true"><use href="#i-battery"/></svg><b id="vbatText">--</b></span>
       <span class="badge" title="Local time of the radio; UTC in brackets"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg><b id="localClock" class="mono">--:--:--</b>&nbsp;<span id="tzName">UTC</span> <span id="boxUtcWrap" class="muted mono">(<span id="utcClock">--:--:--</span> UTC)</span></span>
@@ -386,7 +388,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <div class="side">
         <button class="vr" onclick="sendCtrl('step',{val:1})" title="Next tuning step"><svg class="ic" aria-hidden="true"><use href="#i-step"/></svg><span>Step</span><b id="stepBtnTxt" class="mono">--</b></button>
         <button class="vr" onclick="sendCtrl('bw',{val:1})" title="Next bandwidth"><svg class="ic" aria-hidden="true"><use href="#i-bw"/></svg><span>BW</span><b id="sdBw" class="mono">--</b></button>
-        <button class="vr" onclick="goVol()" title="Go to the volume slider"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg><span>Vol</span><b id="sdVol" class="mono">--</b></button>
+        <button id="sdVolRow" class="vr" onclick="goVol()" title="Go to the volume slider"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg><span>Vol</span><b id="sdVol" class="mono">--</b></button>
         <button class="vr" onclick="openDrawerAt('agcSlider')" title="Go to AGC / attenuation"><svg class="ic" aria-hidden="true"><use href="#i-gauge"/></svg><span>AGC</span><b id="sdAgc" class="mono">--</b></button>
         <button class="vr" onclick="openDrawerAt('sqlSlider')" title="Go to the squelch slider"><svg class="ic" aria-hidden="true"><use href="#i-squelch"/></svg><span>Squelch</span><b id="sdSql" class="mono">--</b></button>
         <div class="spec" title="Audio spectrum 200–2900 Hz, from the waterfall"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg> Audio<canvas id="specCanvas" width="140" height="48"></canvas></div>
@@ -1301,11 +1303,16 @@ scaleCanvas.addEventListener('click', e => {
 function isWspr() { const f = parseFloat(curStatus.freq_khz); return curStatus.mode === 'USB' && f >= 14095 && f <= 14097; }
 function isDigital() { return curStatus.mode === 'FT8' || curStatus.mode === 'FT4' || isWspr(); }
 
+// A status icon is never hidden: when its feature is off it is struck through
+function stateIcon(id, name, off) {
+  const use = $(id)?.querySelector('use'), href = `#i-${name}${off ? '-off' : ''}`;
+  if (use && use.getAttribute('href') !== href) use.setAttribute('href', href);
+}
 function setOnline(ok) {
   if (ok) failCount = 0;
   if (ok === online) return;
   online = ok;
-  if (!ok) { C('linkBadge', 'badge err'); T('wifiText', 'Offline'); }
+  if (!ok) { C('linkBadge', 'badge err'); stateIcon('linkBadge', 'wifi', true); T('wifiText', 'Offline'); }
 }
 async function fetchStatus() {
   let d;
@@ -1481,7 +1488,8 @@ function applyStatus(d) {
     const on = d[sw + '_on'];
     if (on === undefined) continue;
     powerState[sw] = on;
-    C('pw_' + sw, on ? 'on' : '');
+    C('pw_' + sw, on ? 'on' : 'struck');
+    stateIcon('pw_' + sw, sw === 'screen' ? 'monitor' : sw, !on);
     T('pwt_' + sw, on ? 'On' : 'Off');
   }
   if (d.brt !== undefined) { T('brtValTxt', d.brt); V('brtSlider', d.brt); }
@@ -1504,11 +1512,13 @@ function applyStatus(d) {
   C('adcAutoBtn', d.adc_auto ? 's on' : 's');
   C('adcManBtn', d.adc_auto ? '' : 'on'); C('adcAutoBtn2', d.adc_auto ? 'on' : '');
   T('muteTxt', d.mute ? 'Radio speaker off' : 'Radio speaker on');
-  C('muteBtn', d.mute ? '' : 'on');
+  const quiet = d.mute || d.speaker_on === false;
+  C('muteBtn', quiet ? 'struck' : 'on'); C('sdVolRow', quiet ? 'vr struck' : 'vr');
+  stateIcon('muteBtn', 'speaker', quiet); stateIcon('sdVolRow', 'speaker', quiet);
   const vu = Math.min(100, d.audio_level || 0);
   S('vuFill', 'width', vu + '%'); T('vuText', vu + '%');
 
-  C('linkBadge', d.is_ap ? 'badge warn' : 'badge ok');
+  C('linkBadge', d.is_ap ? 'badge warn' : 'badge ok'); stateIcon('linkBadge', 'wifi', false);
   T('wifiText', d.is_ap ? 'AP mode' : 'Online');
   T('sysNet', `${d.is_ap ? 'AP ' : ''}${d.ssid} · ${d.ip}`);
   const heapKb = Math.round((d.heap_free || 0) / 1024);

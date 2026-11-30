@@ -72,6 +72,8 @@ int v3sTextWidth(const char *text, V3sFontId font);
 int v3sText(int x, int y, const char *text, V3sFontId font, uint16_t color, V3sAlign align = V3_LEFT, int maxW = 0);
 // x, y: top left of the icon's 24x24 view box on screen
 void v3sIcon(V3sIconId icon, int x, int y, uint16_t color);
+enum V3sWifiState { V3_WIFI_OFF, V3_WIFI_JOINING, V3_WIFI_AP, V3_WIFI_ON };
+V3sWifiState v3sWifiIcon(V3sIconId icon, int x, int y, int size);
 
 // Battery outline at (x, y), w x h, with the charge level; percent < 0: charging
 void v3sBattery(int x, int y, int w, int h, int percent);

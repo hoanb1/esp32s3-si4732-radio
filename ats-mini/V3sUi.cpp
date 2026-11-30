@@ -10,6 +10,7 @@
 #include "Layout-FT8.h"
 #include "MenuScreen.h"
 #include "PowerSave.h"
+#include "AutoCal.h"
 
 #if defined(BOARD_V3S)
 
@@ -134,12 +135,32 @@ void v3sBattery(int x, int y, int w, int h, int percent)
   if(fill > 0) spr.fillRect(x + 2, y + 2, fill, h - 4, percent >= 0 && percent <= 15 ? V3C_RED : V3C_GOOD);
 }
 
-// Crosses out the speaker icon of the given size
-static void muteCross(int x, int y, int size)
+// Strikes through an icon of the given size: its feature is off. The gap in the
+// colour behind keeps the stroke readable over the icon
+static void strike(int x, int y, int size, uint16_t color, uint16_t behind)
 {
-  int a = x + size / 2, b = x + size, c = y + size / 4, d = y + size - 1;
-  spr.drawWideLine(a, c, b, d, 2, V3C_RED);
-  spr.drawWideLine(a, d, b, c, 2, V3C_RED);
+  spr.drawWideLine(x + 1, y, x + size - 1, y + size - 2, 4, behind);
+  spr.drawWideLine(x + 1, y, x + size - 1, y + size - 2, 2, color);
+}
+
+// The speaker amplifier is off without the user having muted it
+static bool ampOff()
+{
+  return muteOn(MUTE_SQUELCH) || autoCalActive();
+}
+
+// Wi-Fi state, never hidden: off = dim and struck through, joining = dim,
+// own hotspot = amber, connected = good
+V3sWifiState v3sWifiIcon(V3sIconId icon, int x, int y, int size)
+{
+  wifi_mode_t mode = WiFi.getMode();
+  V3sWifiState state = mode == WIFI_MODE_NULL ? V3_WIFI_OFF :
+    (mode & WIFI_MODE_STA) && WiFi.status() == WL_CONNECTED ? V3_WIFI_ON :
+    (mode & WIFI_MODE_AP) ? V3_WIFI_AP : V3_WIFI_JOINING;
+  uint16_t color = state == V3_WIFI_ON ? V3C_GOOD : state == V3_WIFI_AP ? V3C_AMBER : V3C_OFF;
+  v3sIcon(icon, x, y, color);
+  if(state == V3_WIFI_OFF) strike(x, y, size, V3C_MUTED, V3C_PANEL);
+  return state;
 }
 
 // Speaker volume and mute in the status bar. It is also the last info tile of
@@ -157,9 +178,12 @@ static void statusVolume()
   else if(muteOn(MUTE_SQUELCH)) snprintf(buf, sizeof(buf), "%d/sq", volume);
   else snprintf(buf, sizeof(buf), "%d", volume);
 
-  // Red would vanish on the highlight: there the word and the cross say it
-  v3sIcon(VI_VOL14, 161, 3, on ? V3C_BG : muted ? V3C_RED : V3C_LIME);
-  if(muted) muteCross(161, 3, 14);
+  // Muted: red. Amplifier off (squelch closed, Auto Cal): amber. Both struck through
+  bool off = muted || ampOff();
+  uint16_t color = muted ? V3C_RED : off ? V3C_AMBER : V3C_LIME;
+  // Colours would vanish on the highlight: there the stroke and the word say it
+  v3sIcon(VI_VOL14, 161, 3, on ? V3C_BG : color);
+  if(off) strike(161, 3, 14, on ? V3C_BG : color, on ? (edit ? V3C_AMBER : V3C_LIME) : V3C_PANEL);
   v3sText(178, 14, buf, VF_11X, on ? V3C_BG : muted ? V3C_RED : V3C_TEXT, V3_LEFT, 31);
 }
 
@@ -180,16 +204,14 @@ void v3sStatusBar()
   if(switchThemeEditor()) v3sIcon(VI_SAVE12, 143, 3, V3C_AMBER);
   statusVolume();
 
-  int8_t wifi = getWiFiStatus();
-  if(wifi)
+  V3sWifiState wifi = v3sWifiIcon(VI_WIFI15, 214, 2, 15);
+  if(wifi == V3_WIFI_ON)
   {
-    v3sIcon(VI_WIFI15, 214, 2, wifi == 2 ? V3C_GOOD : wifi == 1 ? V3C_AMBER : V3C_OFF);
-    if(wifi == 2 && WiFi.status() == WL_CONNECTED)
-    {
-      snprintf(buf, sizeof(buf), "%d", (int)WiFi.RSSI());
-      v3sText(231, 14, buf, VF_105B, V3C_TEXT);
-    }
+    snprintf(buf, sizeof(buf), "%d", (int)WiFi.RSSI());
+    v3sText(231, 14, buf, VF_105B, V3C_TEXT);
   }
+  else if(wifi == V3_WIFI_AP)
+    v3sText(231, 14, "AP", VF_105B, V3C_AMBER);
 
   int percent = batteryPercent();
   v3sBattery(262, 5, 15, 9, percent);
@@ -443,6 +465,8 @@ void v3sTabBar()
       spr.fillRoundRect(x + 3, 151, 58, 16, 8, V3C_LIME);
     }
     uint16_t color = focus ? (on ? V3C_BG : V3C_TEXT) : (on ? V3C_LIME : V3C_MUTED);
+    // The tab's own background, for the gap behind a strike
+    uint16_t behind = focus ? V3C_LIME : V3C_PANEL;
     if(on && !focus && !(i == V3_TAB_VOLUME && currentCmd == CMD_VOLUME)) spr.fillRect(x + 12, 168, 40, 2, V3C_LIME);
     if(i == V3_TAB_TUNE && currentCmd == CMD_FREQ)
       spr.fillRect(x + 4, 148, 56 * v3sIdleLeft / 10, 2, V3C_AMBER); // Countdown to the auto exit
@@ -462,7 +486,7 @@ void v3sTabBar()
     int iw = tabs[i].icon == VI_SCAN ? 16 : 14;
     int ix = x + (64 - iw - 3 - v3sTextWidth(text, VF_11X)) / 2;
     v3sIcon(tabs[i].icon, ix, iw == 16 ? 150 : 152, color);
-    if(muted) muteCross(ix, 152, 14);
+    if(vol && (muted || ampOff())) strike(ix, 152, 14, focus ? color : muted ? V3C_RED : V3C_AMBER, behind);
     v3sText(ix + iw + 3, 163, text, VF_11X, color);
 
     if(setting)
