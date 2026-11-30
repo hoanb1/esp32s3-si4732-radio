@@ -50,10 +50,16 @@ button.struck .ic,.side .vr.struck .ic{color:var(--red)}
 main{max-width:1280px;margin:0 auto;padding:var(--s2);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);align-items:start}
 .colL,.colR{display:contents}
 main>*,.colL>*,.colR>*{min-width:0;scroll-margin-top:110px}
-#secRx{order:1}#waRow{order:2}#secAud{order:3}#secMem{order:4}#secWf{order:5}#secFt8{order:6}#secSstv{order:6}#secTxt{order:6}#mapCard{order:10}#foot{order:11}
+#secRx{order:1}#secFt8,#secSstv,#secTxt{order:2}#waRow{order:3}#secAud{order:4}#secMem{order:5}#secWf{order:6}#mapCard{order:10}#foot{order:11}
 body:not(.dig):not(.showft) #secFt8{display:none}
-body:not(.sstv):not(.showsstv) #secSstv{display:none}
-body:not(.txt):not(.showtxt) #secTxt{display:none}
+body:not(.sstv) #secSstv{display:none}
+body:not(.txt) #secTxt{display:none}
+/* The one settings element of a decoder's content card */
+details.more{position:relative}
+details.more>summary{list-style:none;cursor:pointer;min-width:44px;min-height:32px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;border:1px solid var(--border);border-radius:8px;background:var(--inset)}
+details.more>summary::-webkit-details-marker{display:none}
+details.more>div{position:absolute;right:0;top:calc(100% + 4px);z-index:5;display:flex;flex-direction:column;gap:var(--s1);min-width:170px;padding:var(--s2);background:var(--inset);border:1px solid var(--border);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+details.more>div button{justify-content:flex-start;white-space:nowrap}
 #txtOut{min-height:9em;max-height:18em;overflow:auto;white-space:pre-wrap;word-break:break-word;padding:var(--s2);background:var(--inset);border:1px solid var(--border);border-radius:10px}
 #sstvCanvas{width:100%;max-width:640px;height:auto;margin:0 auto;background:var(--inset);border:1px solid var(--border);border-radius:10px;image-rendering:pixelated}
 .sstvbar{height:6px;border-radius:999px;background:var(--inset);overflow:hidden}.sstvbar i{display:block;height:100%;width:0;background:var(--accent)}
@@ -463,7 +469,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
 <div id="secSstv" class="col">
   <div class="card">
     <div class="row sp"><span class="row"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><b class="mono">SSTV</b> <span class="badge" id="sstvBadge">Off</span></span>
-      <span class="row"><button class="s" onclick="sstvBand(20)" title="14.230 MHz USB"><svg class="ic" aria-hidden="true"><use href="#i-radio"/></svg>20 m</button><button class="s" onclick="sstvBand(40)" title="7.171 MHz USB"><svg class="ic" aria-hidden="true"><use href="#i-radio"/></svg>40 m</button></span></div>
+      <details class="more"><summary class="s" aria-label="Settings" title="Settings">⋯</summary><div><button class="s" onclick="sstvBand(20)"><svg class="ic" aria-hidden="true"><use href="#i-radio"/></svg><span>20 m · 14.230</span></button><button class="s" onclick="sstvBand(40)"><svg class="ic" aria-hidden="true"><use href="#i-radio"/></svg><span>40 m · 7.171</span></button><button class="s" onclick="$('sstvList').scrollIntoView({behavior:'smooth',block:'center'})"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span>Saved images</span></button></div></details></div>
     <canvas id="sstvCanvas" width="320" height="256" aria-label="Live SSTV image"></canvas>
     <div class="sstvbar"><i id="sstvFill"></i></div>
     <div class="sstvinfo mono"><span class="chip" id="sstvMode">--</span><span class="chip" id="sstvLines">0 lines</span><span class="chip" title="Time the header arrived"><svg class="ic" aria-hidden="true"><use href="#i-clock"/></svg> <b id="sstvTime">--:--:--</b></span><span class="chip">Offset <b id="sstvOfs">--</b></span><span class="chip">Slant <b id="sstvPpm">--</b></span></div>
@@ -478,11 +484,9 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
 <div id="secTxt" class="col">
   <div class="card">
     <div class="row sp"><span class="row"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><b class="mono" id="txtTitle">CW / RTTY</b> <span class="badge" id="txtBadge">Off</span></span>
-      <span class="row"><button class="s" onclick="selectRadioMode('CWD')">CW</button><button class="s" onclick="selectRadioMode('RTTY')">RTTY</button></span></div>
+      <details class="more"><summary class="s" aria-label="Settings" title="Settings">⋯</summary><div><button class="s hidden" id="txtRev" onclick="txtReverse()"><svg class="ic" aria-hidden="true"><use href="#i-reset"/></svg><span id="txtRevLbl">Normal</span></button><button class="s" onclick="txtCopy()"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy text</span></button><button class="s dng" onclick="txtClear()"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span>Clear text</span></button></div></details></div>
     <div class="sstvinfo mono"><span class="chip" id="txtA">--</span><span class="chip" id="txtB">--</span><span class="chip" title="Decoder time per audio time">CPU <b id="txtLoad">--</b></span></div>
     <div id="txtOut" class="mono" aria-live="polite"></div>
-    <div class="row sp"><button class="s hidden" id="txtRev" onclick="txtReverse()"><svg class="ic" aria-hidden="true"><use href="#i-reset"/></svg><span id="txtRevLbl">Normal</span></button>
-      <span class="row"><button class="s" onclick="txtCopy()"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy</button><button class="s" onclick="txtClear()"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>Clear</button></span></div>
     <span class="note">Receive only, USB audio. CW: 400–1000 Hz tone. RTTY: 45.45 baud, 170 Hz shift.</span>
   </div>
 </div>
@@ -493,7 +497,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
    <div class="card">
    <div class="row sp">
      <span class="row"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><b class="mono" id="digTitleMode">FT8</b> <span class="badge ok" id="decodeStatusBadge">Listening</span></span>
-     <span class="note"><b id="msgCountTop" class="mono">0</b> decoded · <span id="lastDurText">auto decode each slot</span></span>
+     <span class="row"><span class="note"><b id="msgCountTop" class="mono">0</b> decoded · <span id="lastDurText">auto decode each slot</span></span><details class="more"><summary class="s" aria-label="Settings" title="Settings">⋯</summary><div><button class="s" onclick="copyTrafficLog()"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy list</span></button><button class="s" onclick="openDrawerAt('txCall')"><svg class="ic" aria-hidden="true"><use href="#i-antenna"/></svg><span>My station</span></button><button class="s" onclick="openDrawerAt('secPskr')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>PSK Report</span></button><button class="s dng" onclick="clearTraffic()"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span>Clear list</span></button></div></details></span>
    </div>
    <div class="row" style="flex-wrap:nowrap"><b id="slotText" class="mono sm" style="min-width:100px">Slot 0 / 15 s</b><div class="slot-bar"><div class="slot-fill" id="slotFill"></div></div></div>
     <div class="row" id="txBands" title="FT8 calling frequencies (USB). Tuning is checked after each change.">
@@ -504,8 +508,6 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     <div class="row" style="flex-wrap:nowrap">
       <input type="text" id="callFilter" class="f1" placeholder="Filter call / grid" aria-label="Filter call, grid or text" oninput="renderTrafficTable()">
       <label class="sw"><input type="checkbox" id="cqOnlyChk" onchange="renderTrafficTable()">CQ</label>
-      <button class="s" onclick="copyTrafficLog()"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg>Copy</button>
-      <button class="s dng" onclick="clearTraffic()"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg>Clear</button>
     </div>
     <div class="tbl" style="max-height:420px"><table>
       <thead><tr><th title="Local time; hover a row for UTC">Time</th><th>SNR</th><th>DT</th><th>Hz</th><th>Call</th><th>Message</th></tr></thead>
@@ -694,9 +696,6 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     <div class="note" id="pskrInfo"></div>
    </div>
 <button class="vr txonly" onclick="pageGo('heardCard')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Heard me</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
-<button class="vr" onclick="pageGo('secFt8')"><svg class="ic" aria-hidden="true"><use href="#i-list"/></svg><span>Decoded list</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
-<button class="vr hidden" id="sstvRow" onclick="pageGo('secSstv')"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><span>SSTV images</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
-<button class="vr hidden" id="txtRow" onclick="pageGo('secTxt')"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><span>CW / RTTY text</span><b></b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></button>
  </details>
  <details class="card grp" id="gDisp">
   <summary><svg class="ic" aria-hidden="true"><use href="#i-monitor"/></svg><h2>Display</h2><b class="gv" id="sumTheme">--</b><svg class="ic" aria-hidden="true"><use href="#i-chev"/></svg></summary>
@@ -855,7 +854,7 @@ function goTab() {
   closeSheet();
   closeDrawer();
   setTabs('tab_tune');
-  document.body.classList.remove('showft', 'showsstv', 'showtxt');
+  document.body.classList.remove('showft');
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 // The Memory sheet borrows its card from the page and puts it back on close
@@ -885,9 +884,7 @@ $('sheetBody').addEventListener('click', e => { if (e.target.closest('tr.bm')) c
 // Menu rows whose controls live on the page: close the drawer and show them
 function pageGo(id) {
   closeDrawer();
-  if (id === 'secSstv') { document.body.classList.add('showsstv'); sstvAt = 0; kick(0); }
-  else if (id === 'secTxt') { document.body.classList.add('showtxt'); txtAt = 0; kick(0); }
-  else if (id !== 'mapCard' && id !== 'wfCard') document.body.classList.add('showft');
+  if (id !== 'mapCard' && id !== 'wfCard') document.body.classList.add('showft');
   $(id).scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 // Opens the menu group that holds the control and scrolls to it
@@ -928,6 +925,9 @@ for (const [id, label, go] of [
   });
   el.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); el.click(); } });
 }
+document.addEventListener('click', e => {
+  for (const d of document.querySelectorAll('details.more[open]')) if (!d.contains(e.target) || e.target.closest('button')) d.open = false;
+});
 // Frequency digits drawn from outlines, so they need no web font; the digit stays in the cell as hidden text
 // freq-digits begin (tools/gen_freq_font.py; Barlow Condensed Bold, SIL OFL 1.1)
 const DIGIT_PATH = [
@@ -2982,7 +2982,7 @@ async function fetchSstv() {
   }
   await sstvList(d.images);
 }
-function sstvVisible() { return sstvOk && (curStatus.mode === 'SSTV' || document.body.classList.contains('showsstv')); }
+function sstvVisible() { return sstvOk && (curStatus.mode === 'SSTV'); }
 async function sstvBand(m) {
   await sendCtrl('dig_mode', { val: 3 });
   await sendCtrl('band', { id: m === 40 ? 20 : 22 });
@@ -2990,8 +2990,7 @@ async function sstvBand(m) {
 function sstvProbe(tries) {
   req('/api/sstv').then(() => {
     sstvOk = true;
-    $('sstvRow').classList.remove('hidden'); $('mBtnSSTV').classList.remove('hidden');
-    if (new URLSearchParams(location.search).get('tab') === 'sstv') pageGo('secSstv');
+    $('mBtnSSTV').classList.remove('hidden');
   }).catch(e => { if (tries > 0 && !String(e.message).includes('HTTP 404')) setTimeout(() => sstvProbe(tries - 1), 5000); });
 }
 sstvProbe(5);
@@ -3016,7 +3015,7 @@ async function fetchText() {
   $('txtRev').classList.toggle('on', d.reverse);
   T('txtRevLbl', d.reverse ? 'Reverse' : 'Normal');
 }
-function txtVisible() { return txtOk && (document.body.classList.contains('txt') || document.body.classList.contains('showtxt')); }
+function txtVisible() { return txtOk && (document.body.classList.contains('txt')); }
 async function txtPost(path) {
   try { await req(path, { method: 'POST' }); } catch (e) { toast('err', e.status === 403 ? 'not allowed for remote listeners' : 'radio not reachable', 4000); }
   txtAt = 0; kick(0);
@@ -3027,8 +3026,7 @@ function txtCopy() { copyText(txtText); toast('ok', txtText ? 'Text copied' : 'N
 function txtProbe(tries) {
   req('/api/decoder').then(() => {
     txtOk = true;
-    for (const id of ['txtRow', 'mBtnCWD', 'mBtnRTTY']) $(id).classList.remove('hidden');
-    if (new URLSearchParams(location.search).get('tab') === 'text') pageGo('secTxt');
+    for (const id of ['mBtnCWD', 'mBtnRTTY']) $(id).classList.remove('hidden');
   }).catch(e => { if (tries > 0 && !String(e.message).includes('HTTP 404')) setTimeout(() => txtProbe(tries - 1), 5000); });
 }
 txtProbe(5);
