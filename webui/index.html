@@ -434,7 +434,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     <div class="acts">
       <button onclick="sendCtrl('seek',{dir:-1})"><svg class="ic" aria-hidden="true"><use href="#i-prev"/></svg><span id="seekDnTxt">Seek down</span></button>
       <button onclick="sendCtrl('seek',{dir:1})"><svg class="ic" aria-hidden="true"><use href="#i-next"/></svg><span id="seekUpTxt">Seek up</span></button>
-      <button id="muteBtn" onclick="sendCtrl('mute')"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg><span id="muteTxt">Radio speaker on</span></button>
+      <button id="muteBtn" onclick="toggleSpeaker()"><svg class="ic" aria-hidden="true"><use href="#i-speaker"/></svg><span id="muteTxt">Radio speaker on</span></button>
       <button id="webAudioBtn" onclick="toggleWebAudio()" title="Plays on this phone or computer"><svg class="ic" aria-hidden="true"><use href="#i-phones"/></svg><span id="webAudioTxt">Browser audio off</span></button>
       <button onclick="saveCurrentBookmark()" title="Save this frequency to Memories"><svg class="ic" aria-hidden="true"><use href="#i-star"/></svg><span id="saveTxt">Save</span></button>
     </div>
@@ -1052,6 +1052,14 @@ function setPower(sw, val) {
   if (sw === 'wifi' && val === 'off' && !confirm('Turn Wi-Fi off? This page stops working. Turn Wi-Fi back on with the radio knob (Menu > System > Power).')) { kick(0); return $('pw_wifi').blur(); }
   sendCtrl('power', { sw, val });
 }
+// The speaker button: while the Power switch keeps the speaker off, the mute alone changes nothing
+let speakerState = { muted: false, powerOff: false };
+async function toggleSpeaker() {
+  if (!speakerState.powerOff) return sendCtrl('mute');
+  const muted = speakerState.muted;
+  const r = await sendCtrl('power', { sw: 'speaker', val: 'on' });
+  if (r.ok && muted) sendCtrl('mute');
+}
 // Resolves once the radio has accepted the request; .applied resolves true when it has been carried out
 async function sendCtrl(action, params = {}) {
   const label = params.keep ? null : ACTION_LABEL[action];
@@ -1559,8 +1567,9 @@ function applyStatus(d) {
   T('adcAutoBtn', d.adc_auto ? 'Auto: on' : 'Auto: off');
   C('adcAutoBtn', d.adc_auto ? 's on' : 's');
   C('adcManBtn', d.adc_auto ? '' : 'on'); C('adcAutoBtn2', d.adc_auto ? 'on' : '');
-  T('muteTxt', d.mute ? 'Radio speaker off' : 'Radio speaker on');
   const quiet = d.mute || d.speaker_on === false;
+  speakerState = { muted: !!d.mute, powerOff: d.speaker_on === false };
+  T('muteTxt', quiet ? 'Radio speaker off' : 'Radio speaker on');
   C('muteBtn', quiet ? 'struck' : 'on'); C('sdVolRow', quiet ? 'vr struck' : 'vr');
   stateIcon('muteBtn', 'speaker', quiet); stateIcon('sdVolRow', 'speaker', quiet);
   const vu = Math.min(100, d.audio_level || 0);

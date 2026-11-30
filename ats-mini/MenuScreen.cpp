@@ -9,6 +9,8 @@
 #include "BandScan.h"
 #include "WifiPage.h"
 #include "UpdatePage.h"
+#include "PowerSave.h"
+#include "Utils.h"
 
 #if defined(BOARD_V3S)
 
@@ -351,7 +353,9 @@ void drawV3sOverlay()
   uint16_t cmd = currentCmd;
   const char *hint = nullptr;
 
-  if(cmd == CMD_VOLUME) hint = "Turn: level - Push: OK - Hold: back";
+  if(cmd == CMD_VOLUME)
+    hint = muteOn(MUTE_MAIN) || ft8IsSpeakerMuted() || !powerSpeakerOn
+         ? "Turn: level - Push: unmute - Hold: back" : "Turn: level - Push: mute - Hold: back";
   else if(cmd == CMD_FREQ) hint = v3sDigitSel ? "Turn: digit - Push: OK - Hold: back"
                                               : "Turn: tune - Push: digit - Hold: back";
   else if(cmd == CMD_SEEK) hint = "Turn: next station - Push: done - Hold: back";

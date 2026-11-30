@@ -807,14 +807,9 @@ static bool v3sEditClick(uint16_t cmd)
   if(cmd == CMD_CONTENT) { v3sContentDone(); return(true); }
   if(cmd == CMD_SCAN) { v3sScanClick(); return(true); }
 
-  // The volume applies at once; a push confirms and the focus stays on the speaker
-  if(cmd == CMD_VOLUME)
-  {
-    v3sTabFocus = V3E_VOLUME;
-    currentCmd = sleepOn() ? CMD_NONE : CMD_TABS;
-    prefsRequestSave(SAVE_ALL);
-    return(true);
-  }
+  // The volume applies at once; a push mutes or unmutes and the editor stays open
+  // until a hold or the idle time ends it
+  if(cmd == CMD_VOLUME) { clickVolume(true); return(true); }
 
   if(cmd == CMD_RENAME)
   {

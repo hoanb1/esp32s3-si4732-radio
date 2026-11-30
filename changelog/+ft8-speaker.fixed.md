@@ -1,0 +1,1 @@
+V3S: in the Volume editor a knob push now mutes or unmutes the speaker in every mode (FT8 too) instead of closing it; a hold or 2 s idle closes it. The web speaker button now turns the speaker on when the Power menu or its timer had switched it off, and recalling a memory no longer mutes a speaker you had switched on in the same decoder.

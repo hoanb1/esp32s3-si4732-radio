@@ -549,7 +549,7 @@ void doVolume(int16_t enc)
   }
   volume = clamp_range(volume, enc, 0, 63);
 #if defined(BOARD_V3S)
-  // A push no longer mutes: turning up brings the sound back
+  // Turning up brings the sound back
   if(enc > 0)
   {
     if(muteOn(MUTE_MAIN)) muteOn(MUTE_MAIN, false);
@@ -561,12 +561,16 @@ void doVolume(int16_t enc)
 
 static void clickVolume(bool shortPress)
 {
-  if(!shortPress) currentCmd = CMD_NONE;
 #if defined(BOARD_V3S)
-  // One mute, shared with the web page: the speaker only, so decoders and web audio go on
-  else if(muteOn(MUTE_MAIN)) muteOn(MUTE_MAIN, false);
-  else ft8ToggleSpeakerMute();
+  // A push in the Volume editor switches the speaker, in every mode. One mute, shared
+  // with the web page: the speaker only, so decoders and web audio go on
+  bool muted = muteOn(MUTE_MAIN) || ft8IsSpeakerMuted() || !powerSpeakerOn;
+  // Switched off in the Power menu: unmuting switches it on again
+  if(!powerSpeakerOn) powerSet(POWER_SPEAKER, POWER_ON);
+  if(muteOn(MUTE_MAIN)) muteOn(MUTE_MAIN, false);
+  ft8SetSpeakerMuted(!muted);
 #else
+  if(!shortPress) currentCmd = CMD_NONE;
   // In FT8/FT4 only the speaker is switched, the decoder keeps its audio
   else if(isDigitalMode()) ft8ToggleSpeakerMute();
   else muteOn(MUTE_MAIN, !muteOn(MUTE_MAIN));
@@ -739,8 +743,12 @@ static void recallDigital(uint16_t freq, uint8_t mode, int dig)
 {
   if(dig < 0)
   {
+    uint8_t was = ft8GetDigitalMode();
+    bool muted = ft8IsSpeakerMuted();
     ft8SetDigitalMode(FT8_DIG_OFF);
     ft8CheckFrequencyDigitalMode(freq, mode);
+    // The same decoder again: the speaker stays as the user set it
+    if(was != FT8_DIG_OFF && ft8GetDigitalMode() == was) ft8SetSpeakerMuted(muted);
   }
   else if(dig == FT8_DIG_OFF || mode != USB) ft8SetDigitalMode(FT8_DIG_OFF);
   else if(ft8GetDigitalMode() != dig) ft8StartTextMode(dig);
