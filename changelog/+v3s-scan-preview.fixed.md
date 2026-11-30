@@ -1,0 +1,1 @@
+ATS-Mini V3S Scan page: turning onto a station now tunes to it, a click keeps it and leaves the page, and Back, Exit or a hold return to the frequency the page was opened on. With the CW filters the dial is offset so the signal is audible.
