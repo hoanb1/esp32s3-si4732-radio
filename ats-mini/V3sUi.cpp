@@ -482,7 +482,8 @@ void v3sModeBand(int modeX, int dy)
   bool modeEdit = v3sTileEditing() && currentCmd == CMD_MODE;
   bool bandEdit = v3sTileEditing() && currentCmd == CMD_BAND;
   spr.fillRoundRect(modeX, 22 + dy, 34, 16, 4, modeEdit ? V3C_AMBER : V3C_LIME);
-  v3sText(modeX + 17, 34 + dy, mode, VF_12X, V3C_BG, V3_CENTER);
+  // "NAVTEX" is wider than the tile in the usual font
+  v3sText(modeX + 17, 34 + dy, mode, v3sTextWidth(mode, VF_12X) <= 33 ? VF_12X : VF_10B, V3C_BG, V3_CENTER);
   const char *bandName = getCurrentBand()->bandName;
   int bandX = modeX + 38;
   int bw = v3sTextWidth(bandName, VF_11X) + 8;

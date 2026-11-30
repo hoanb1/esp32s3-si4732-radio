@@ -139,6 +139,10 @@ static const FixedPreset fixedPresets[] =
   {652, PRESET_BEACON, USB, 21150000, "NCDXF beacons 21.150", "CW; 18 beacons, 10 s each, 3 min cycle"},
   {653, PRESET_BEACON, USB, 24930000, "NCDXF beacons 24.930", "CW; 18 beacons, 10 s each, 3 min cycle"},
   {654, PRESET_BEACON, USB, 28200000, "NCDXF beacons 28.200", "CW; 18 beacons, 10 s each, 3 min cycle"},
+  // NAVTEX: USB dial 1 kHz below the assigned frequency, the tones sit at 1000 Hz
+  {750, PRESET_COAST, USB, 517000, "NAVTEX 518 kHz", "International, English; dial 517.0"},
+  {751, PRESET_COAST, USB, 489000, "NAVTEX 490 kHz", "National languages; dial 489.0"},
+  {752, PRESET_COAST, USB, 4208500, "NAVTEX 4209.5 kHz", "Tropical HF NAVTEX; dial 4208.5"},
   {740, PRESET_COAST, USB, 2182000, "Distress 2182", "Listen only"},
   {741, PRESET_COAST, USB, 4125000, "Distress 4125", "Listen only"},
   {730, PRESET_COAST, USB, 4384000, "XSQ Guangzhou 4384", "24 h"},
@@ -237,6 +241,7 @@ static void defaultPreset(int idx, Preset *p)
   presetCopyName(p->name, sizeof(p->name), f.name);
 #if defined(BOARD_V3S)
   if(strstr(f.name, " RTTY ")) p->dig = FT8_DIG_RTTY;   // The text decoder starts with it
+  if(!strncmp(f.name, "NAVTEX ", 7)) p->dig = FT8_DIG_NAVTEX;
   if(f.category == PRESET_WEFAX) p->dig = FT8_DIG_WEFAX;
 #endif
 }
@@ -342,7 +347,8 @@ void presetFormatName(char *buf, size_t len, uint32_t freqHz, uint8_t mode, uint
 {
   const char *modeName = dig == FT8_DIG_FT8 ? "FT8" : dig == FT8_DIG_FT4 ? "FT4" : dig == FT8_DIG_SSTV ? "SSTV" :
 #if defined(BOARD_V3S)
-                         dig == FT8_DIG_CW ? "CW" : dig == FT8_DIG_RTTY ? "RTTY" : dig == FT8_DIG_WEFAX ? "WEFAX" :
+                         dig == FT8_DIG_CW ? "CW" : dig == FT8_DIG_RTTY ? "RTTY" :
+                         dig == FT8_DIG_NAVTEX ? "NAVTEX" : dig == FT8_DIG_WEFAX ? "WEFAX" :
 #endif
                          mode < getTotalModes() ? bandModeDesc[mode] : "?";
 

@@ -1,4 +1,5 @@
 #include "Layout-FT8.h"
+#include "NavtexDecoder.h"
 #include "PowerSave.h"
 #include "Json.h"
 #include "DigitalFreqs.h"
@@ -1386,7 +1387,8 @@ bool ft8TickWaterfall() {
   bool faxMode = digActive && ft8DigitalMode == FT8_DIG_WEFAX;
 #ifdef BOARD_V3S
   sstvSetActive(sstvMode);
-  textRxSetMode(!textMode ? TEXTRX_OFF : ft8DigitalMode == FT8_DIG_CW ? TEXTRX_CW : TEXTRX_RTTY);
+  textRxSetMode(!textMode ? TEXTRX_OFF : ft8DigitalMode == FT8_DIG_CW ? TEXTRX_CW :
+                ft8DigitalMode == FT8_DIG_RTTY ? TEXTRX_RTTY : TEXTRX_NAVTEX);
   wefaxSetActive(faxMode);
   if (faxMode) {
     // Redraw for new rows or a new state
@@ -1612,7 +1614,7 @@ uint8_t ft8GetViewMode() {
 
 void ft8SetDigitalMode(uint8_t digMode) {
 #ifdef BOARD_V3S
-  if (digMode > FT8_DIG_RTTY && digMode != FT8_DIG_WEFAX) digMode = FT8_DIG_OFF;
+  if (digMode > FT8_DIG_WEFAX) digMode = FT8_DIG_OFF;
 #else
   if (digMode > FT8_DIG_OFF) digMode = FT8_DIG_OFF;
 #endif
@@ -1638,6 +1640,7 @@ const char* ft8GetDisplayModeDesc() {
     if (ft8DigitalMode == FT8_DIG_SSTV) return "SSTV";
     if (ft8DigitalMode == FT8_DIG_CW) return "CW";
     if (ft8DigitalMode == FT8_DIG_RTTY) return "RTTY";
+    if (ft8DigitalMode == FT8_DIG_NAVTEX) return "NAVTEX";
     if (ft8DigitalMode == FT8_DIG_WEFAX) return "WEFAX";
     if (bands[bandIdx].bandwidthIdx == 0) return "CW";
   }
@@ -1666,6 +1669,8 @@ void ft8StartTextMode(uint8_t digMode) {
   setDigitalRxProfile(bands[bandIdx]);
   // The CW tone search ends at 1000 Hz: a narrower filter keeps other signals out
   if (digMode == FT8_DIG_CW) bands[bandIdx].bandwidthIdx = 2; // 1.2k
+  // NAVTEX sits at 1000 Hz
+  if (digMode == FT8_DIG_NAVTEX) bands[bandIdx].bandwidthIdx = 3; // 2.2k
   doAgc(0);
   doAvc(0);
   doBandwidth(0);
@@ -2338,14 +2343,15 @@ static void sstvDrawBody() {
   v3sText(tx + 16, y, buf, VF_11B, V3C_MUTED);
 }
 
-// CW and RTTY status row: tone or tone pair, speed or sense, lock, scroll position
+// Text decoder status row: tone or tone pair, speed, sense or NAVTEX header, lock, scroll position
 static void textDrawStatus() {
   char buf[40];
   TextRxStatus st;
   textRxGetStatus(st);
   bool cwScreen = ft8GetDigitalMode() == FT8_DIG_CW;
   v3sIcon(VI_RX10, 4, 50 + ftDy, st.locked ? V3C_GOOD : V3C_MUTED);
-  v3sText(19, 59 + ftDy, st.locked ? "Locked" : "Search", VF_11X, st.locked ? V3C_GOOD : V3C_MUTED);
+  bool navtexScreen = ft8GetDigitalMode() == FT8_DIG_NAVTEX;
+  v3sText(19, 59 + ftDy, st.locked ? (navtexScreen ? "Sync" : "Locked") : "Search", VF_11X, st.locked ? V3C_GOOD : V3C_MUTED);
   if (cwScreen) {
     spr.fillSmoothCircle(74, 55 + ftDy, 4, st.keyed && st.locked ? V3C_AMBER : V3C_BAR_BG, V3C_BG);
     if (st.locked) snprintf(buf, sizeof(buf), "%u Hz", st.toneHz);
@@ -2354,6 +2360,20 @@ static void textDrawStatus() {
     if (st.locked && st.wpm) snprintf(buf, sizeof(buf), "%u WPM", st.wpm);
     else strcpy(buf, "-- WPM");
     v3sText(160, 59 + ftDy, buf, VF_11X, V3C_AMBER);
+  } else if (navtexScreen) {
+    // The station and subject of the last header, else the tones the demodulator listens to
+    if (st.station) {
+      snprintf(buf, sizeof(buf), "Stn %c", st.station);
+      v3sText(68, 59 + ftDy, buf, VF_11B, V3C_TEXT);
+      const char *name = navtex::typeName(st.type);
+      if (name[0]) snprintf(buf, sizeof(buf), "%s #%02u", name, st.serial);
+      else snprintf(buf, sizeof(buf), "Type %c #%02u", st.type, st.serial);
+    } else {
+      v3sText(68, 59 + ftDy, "100 Bd", VF_11B, V3C_TEXT);
+      if (st.markHz) snprintf(buf, sizeof(buf), "%u/%u Hz", st.spaceHz, st.markHz);
+      else buf[0] = 0;
+    }
+    v3sText(112, 59 + ftDy, buf, VF_11X, V3C_AMBER);
   } else {
     if (st.locked) snprintf(buf, sizeof(buf), "%u/%u Hz", st.markHz, st.spaceHz);
     else strcpy(buf, "45.45 Bd");
@@ -2368,7 +2388,7 @@ static void textDrawStatus() {
 
 #define TEXT_LINES  512   // Wrapped lines reachable by scrolling, a power of two
 
-// CW and RTTY screen body: the decoded text, wrapped, newest line at the bottom
+// Text decoder screen body: the decoded text, wrapped, newest line at the bottom
 static void textDrawBody() {
   const int rows = (ftDb - ftDy) ? 7 : 5;
   const int mid = (ftDy + ftDb) / 2;
@@ -2378,11 +2398,14 @@ static void textDrawBody() {
   size_t n = text ? textRxCopy(0, text, TEXTRX_TEXT) : 0;
 
   if (!n) {
-    bool cwScreen = ft8GetDigitalMode() == FT8_DIG_CW;
+    uint8_t dig = ft8GetDigitalMode();
     char buf[40];
     v3sIcon(VI_DOWNLOAD, 152, 66 + mid, V3C_LIME);
-    v3sText(160, 98 + mid, cwScreen ? "Listening for CW" : "Listening for RTTY", VF_13X, V3C_TEXT, V3_CENTER);
-    v3sText(160, 115 + mid, cwScreen ? "Tune the tone to 400-1000 Hz" : "Wrong letters: try Reverse", VF_11B, V3C_MUTED, V3_CENTER);
+    v3sText(160, 98 + mid, dig == FT8_DIG_CW ? "Listening for CW" :
+            dig == FT8_DIG_RTTY ? "Listening for RTTY" : "Listening for NAVTEX", VF_13X, V3C_TEXT, V3_CENTER);
+    v3sText(160, 115 + mid, dig == FT8_DIG_CW ? "Tune the tone to 400-1000 Hz" :
+            dig == FT8_DIG_RTTY ? "Wrong letters: try Reverse" : "USB dial 1 kHz below 518 / 490 kHz",
+            VF_11B, V3C_MUTED, V3_CENTER);
     snprintf(buf, sizeof(buf), "Audio Vpp %d  RMS %.0f", lastAdcVpp, lastBlockRms);
     v3sText(160, 132 + mid, buf, VF_11B, V3C_MUTED, V3_CENTER);
     textRxScrollLimit(0);

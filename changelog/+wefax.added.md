@@ -1,0 +1,1 @@
+V3S: WEFAX receive mode (HF weather fax, 120 LPM, IOC 576) with start, phasing and stop handling, slant correction, a preview on the radio screen, the growing picture with Save PNG on the web page, and a Weather fax preset group. Needs the audio wire to IO11. Tested with generated audio, not yet confirmed on air.

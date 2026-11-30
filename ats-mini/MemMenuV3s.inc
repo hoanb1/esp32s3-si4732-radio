@@ -443,7 +443,8 @@ static void v3sMemStation(V3sRow &r, uint32_t freqHz, uint8_t mode, uint8_t band
   memListFreq(freq, sizeof(freq), freqHz, mode, band);
   if(slot >= 0) snprintf(number, sizeof(number), "%02d ", slot + 1);
   const char *what = dig == FT8_DIG_FT8 ? "FT8" : dig == FT8_DIG_FT4 ? "FT4" : dig == FT8_DIG_SSTV ? "SSTV" :
-                     dig == FT8_DIG_CW ? "CW" : dig == FT8_DIG_RTTY ? "RTTY" : dig == FT8_DIG_WEFAX ? "WEFAX" :
+                     dig == FT8_DIG_CW ? "CW" : dig == FT8_DIG_RTTY ? "RTTY" :
+                     dig == FT8_DIG_NAVTEX ? "NAVTEX" : dig == FT8_DIG_WEFAX ? "WEFAX" :
                      mode == USB && !bwIdx ? "CW" : mode < getTotalModes() ? bandModeDesc[mode] : "?";
   snprintf(r.name, sizeof(r.name), "%s%s %s %s", number, freq, memListUnit(freqHz, band), what);
 }

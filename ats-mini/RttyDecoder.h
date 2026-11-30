@@ -6,7 +6,8 @@
 // Portable C++ (no Arduino dependencies), tested on the host by tools/textdec_test.cpp.
 //
 // An averaged spectrum finds the tone pair, two one-bit matched filters with automatic threshold
-// correction slice it, and a start/stop framer reads the characters.
+// correction slice it, and a start/stop framer reads the characters. The demodulator alone (onSoft)
+// also serves the synchronous NAVTEX decoder (NavtexDecoder), at 100 baud.
 //
 
 #include <stddef.h>
@@ -26,7 +27,18 @@ public:
   void setReverse(bool on) { reverse = on; }
 
   void (*onChar)(void *ctx, char c) = nullptr;
+  // When set, gets the slicer value of every sample (positive: mark) and no characters are framed
+  void (*onSoft)(void *ctx, float v) = nullptr;
   void *ctx = nullptr;
+
+  static const int DEFAULT_BIT = 132;  // Samples per bit at 45.45 baud, the longest
+
+  // Samples per bit (up to DEFAULT_BIT) and the lower tone to start from.
+  // Takes effect with the next reset()
+  void configure(int samplesPerBit, float startLowHz) {
+    bitLen = samplesPerBit < DEFAULT_BIT ? samplesPerBit : DEFAULT_BIT;
+    startLow = startLowHz;
+  }
 
   bool locked() const { return lockHold > 0; }      // A tone pair stands out of the noise
   float lowHz() const { return low; }
@@ -35,7 +47,7 @@ public:
 
 private:
   static const int FFT = 512;
-  static const int BIT = 132;         // Samples per bit
+  static const int BIT = DEFAULT_BIT;
   static const int LUT = 1024;
 
   struct Tone {
@@ -60,6 +72,8 @@ private:
   float low;
   uint32_t n;
   int lockHold;                       // Samples the lock still holds
+  int bitLen = BIT;
+  float startLow = 2125;
   bool reverse = false;
   bool last;                          // Previous slicer output (true: mark)
   int timer, bit, shiftReg;           // Framer: samples to the next bit centre, bit number

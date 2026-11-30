@@ -5,6 +5,7 @@
 #include "Common.h"
 #include "CwDecoder.h"
 #include "RttyDecoder.h"
+#include "NavtexDecoder.h"
 #include "OnlineUpdate.h"
 #include <ESPAsyncWebServer.h>
 #include <atomic>
@@ -14,7 +15,8 @@
 #define CHUNK          300            // 50 ms
 
 static cw::Decoder *cwDec;
-static rtty::Decoder *rttyDec;
+static rtty::Decoder *rttyDec;       // Also the demodulator of NAVTEX
+static navtex::Decoder *navDec;
 static int16_t *ring;
 static char *text;                    // Ring of TEXTRX_TEXT characters, by character number
 static SemaphoreHandle_t lock;
@@ -39,6 +41,8 @@ static void onChar(void *, char c)
   xSemaphoreGive(lock);
 }
 
+static void onSoft(void *, float v) { navDec->sample(v); }
+
 static void publish(int kind, uint16_t load)
 {
   TextRxStatus s = {};
@@ -48,6 +52,14 @@ static void publish(int kind, uint16_t load)
     s.keyed = cwDec->keyed();
     s.wpm = cwDec->wpm();
     s.toneHz = (uint16_t)lroundf(cwDec->pitchHz());
+  } else if (kind == TEXTRX_NAVTEX) {
+    s.locked = navDec->synced();
+    s.markHz = (uint16_t)lroundf(rttyDec->lowHz() + rtty::SHIFT_HZ);
+    s.spaceHz = (uint16_t)lroundf(rttyDec->lowHz());
+    const navtex::Header &h = navDec->header();
+    s.station = h.station;
+    s.type = h.type;
+    s.serial = h.serial;
   } else {
     s.locked = rttyDec->locked();
     s.reverse = reverse.load();
@@ -57,7 +69,8 @@ static void publish(int kind, uint16_t load)
 
   xSemaphoreTake(lock, portMAX_DELAY);
   bool changed = s.locked != status.locked || s.reverse != status.reverse || s.wpm != status.wpm ||
-                 s.toneHz / 10 != status.toneHz / 10 || s.markHz / 10 != status.markHz / 10;
+                 s.toneHz / 10 != status.toneHz / 10 || s.markHz / 10 != status.markHz / 10 ||
+                 s.station != status.station || s.type != status.type || s.serial != status.serial;
   s.load = load;
   s.first = status.first;
   s.total = status.total;
@@ -78,7 +91,17 @@ static void textRxTask(void *)
       kind = mode.load();
       ringTail.store(ringHead.load());
       if (kind == TEXTRX_CW) cwDec->reset();
-      if (kind == TEXTRX_RTTY) rttyDec->reset();
+      if (kind == TEXTRX_RTTY) {
+        rttyDec->configure(rtty::Decoder::DEFAULT_BIT, 2125);
+        rttyDec->onSoft = nullptr;
+        rttyDec->reset();
+      }
+      if (kind == TEXTRX_NAVTEX) {
+        navDec->reset();
+        rttyDec->configure(navtex::SAMPLES_PER_BIT, navtex::CENTER_HZ - rtty::SHIFT_HZ / 2);
+        rttyDec->onSoft = onSoft;
+        rttyDec->reset();
+      }
       load = 0;
     }
 
@@ -95,7 +118,7 @@ static void textRxTask(void *)
     uint32_t start = micros();
     if (kind == TEXTRX_CW) cwDec->process(chunk, CHUNK);
     else {
-      rttyDec->setReverse(reverse.load());
+      rttyDec->setReverse(kind == TEXTRX_RTTY && reverse.load());
       rttyDec->process(chunk, CHUNK);
     }
     // Includes the time taken by higher priority tasks meanwhile: an upper bound
@@ -116,13 +139,16 @@ static bool allocate()
   text = (char *)ps_malloc(TEXTRX_TEXT);
   void *c = ps_malloc(sizeof(cw::Decoder));
   void *r = ps_malloc(sizeof(rtty::Decoder));
+  void *x = ps_malloc(sizeof(navtex::Decoder));
   lock = xSemaphoreCreateMutex();
-  bool ok = ring && text && c && r && lock;
+  bool ok = ring && text && c && r && x && lock;
   if (ok) {
     cwDec = new (c) cw::Decoder();
     rttyDec = new (r) rtty::Decoder();
+    navDec = new (x) navtex::Decoder();
     cwDec->onChar = onChar;
     rttyDec->onChar = onChar;
+    navDec->onChar = onChar;
     ok = xTaskCreatePinnedToCore(textRxTask, "textrx", 4096, NULL, 1, NULL, 0) == pdPASS;
   }
   // Nothing is freed on failure: it cannot happen on a board with its PSRAM, and no retry follows
@@ -230,13 +256,15 @@ static void handleStatus(AsyncWebServerRequest *request)
   uint32_t at = 0;
   size_t n = textRxCopy(from, buf, TEXTRX_TEXT, &at);
 
-  char head[256];
+  char head[384];
   snprintf(head, sizeof(head),
     "{\"mode\":\"%s\",\"locked\":%s,\"keyed\":%s,\"reverse\":%s,\"wpm\":%u,\"tone\":%u,\"mark\":%u,\"space\":%u,"
+    "\"station\":\"%.1s\",\"type\":\"%.1s\",\"type_name\":\"%s\",\"serial\":%u,"
     "\"load\":%u,\"first\":%lu,\"from\":%lu,\"text\":\"",
-    s.kind == TEXTRX_CW ? "CW" : s.kind == TEXTRX_RTTY ? "RTTY" : "",
+    s.kind == TEXTRX_CW ? "CW" : s.kind == TEXTRX_RTTY ? "RTTY" : s.kind == TEXTRX_NAVTEX ? "NAVTEX" : "",
     s.locked ? "true" : "false", s.keyed ? "true" : "false", s.reverse ? "true" : "false",
-    s.wpm, s.toneHz, s.markHz, s.spaceHz, s.load, (unsigned long)s.first, (unsigned long)at);
+    s.wpm, s.toneHz, s.markHz, s.spaceHz,
+    &s.station, &s.type, navtex::typeName(s.type), s.serial, s.load, (unsigned long)s.first, (unsigned long)at);
   String out;
   out.reserve(strlen(head) + n + 64);
   out = head;

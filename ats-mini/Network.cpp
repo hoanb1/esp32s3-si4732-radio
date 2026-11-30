@@ -1408,7 +1408,7 @@ static void runControlAction(const ControlRequest &cr)
 #else
       const int maxMode = FT8_DIG_OFF;
 #endif
-      if (dm >= 0 && dm <= maxMode && dm != 6) {   // 6 is not in use
+      if (dm >= 0 && dm <= maxMode) {
         changeDigitalMode((uint8_t)dm);
         prefsRequestSave(dm == FT8_DIG_OFF ? SAVE_SETTINGS : SAVE_ALL);
       }
@@ -1789,7 +1789,7 @@ class PresetList
         first ? "" : ",", name, freq, memListUnit(p.freqHz, b), (unsigned long)p.freqHz, b, bands[b].bandName, m, bandModeDesc[m],
         p.dig == FT8_DIG_FT8 ? "FT8" : p.dig == FT8_DIG_FT4 ? "FT4" :
 #if defined(BOARD_V3S)
-        p.dig == FT8_DIG_RTTY ? "RTTY" : p.dig == FT8_DIG_SSTV ? "SSTV" : p.dig == FT8_DIG_CW ? "CWD" :
+        p.dig == FT8_DIG_NAVTEX ? "NAVTEX" : p.dig == FT8_DIG_RTTY ? "RTTY" : p.dig == FT8_DIG_SSTV ? "SSTV" : p.dig == FT8_DIG_CW ? "CWD" :
         p.dig == FT8_DIG_WEFAX ? "WEFAX" :
 #endif
         "", p.bwIdx,

@@ -427,6 +427,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <button id="mBtnSSTV" class="hidden" onclick="selectRadioMode('SSTV')">SSTV</button>
       <button id="mBtnCWD" class="hidden" onclick="selectRadioMode('CWD')">CW text</button>
       <button id="mBtnRTTY" class="hidden" onclick="selectRadioMode('RTTY')">RTTY</button>
+      <button id="mBtnNAVTEX" class="hidden" onclick="selectRadioMode('NAVTEX')">NAVTEX</button>
       <button id="mBtnWEFAX" class="hidden" onclick="selectRadioMode('WEFAX')">WEFAX</button>
     </div>
     <div class="steps mono hidden" id="fineRow">
@@ -490,9 +491,9 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
   <div class="card">
     <div class="row sp"><span class="row"><svg class="ic" aria-hidden="true"><use href="#i-wave"/></svg><b class="mono" id="txtTitle">CW / RTTY</b> <span class="badge" id="txtBadge">Off</span></span>
       <details class="more"><summary class="s" aria-label="Settings" title="Settings">⋯</summary><div><button class="s hidden" id="txtRev" onclick="txtReverse()"><svg class="ic" aria-hidden="true"><use href="#i-reset"/></svg><span id="txtRevLbl">Normal</span></button><button class="s" onclick="txtCopy()"><svg class="ic" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy text</span></button><button class="s dng" onclick="txtClear()"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span>Clear text</span></button></div></details></div>
-    <div class="sstvinfo mono"><span class="chip" id="txtA">--</span><span class="chip" id="txtB">--</span><span class="chip" title="Decoder time per audio time">CPU <b id="txtLoad">--</b></span></div>
+    <div class="sstvinfo mono"><span class="chip" id="txtA">--</span><span class="chip" id="txtB">--</span><span class="chip hidden" id="txtHdr">--</span><span class="chip" title="Decoder time per audio time">CPU <b id="txtLoad">--</b></span></div>
     <div id="txtOut" class="mono" aria-live="polite"></div>
-    <span class="note">Receive only, USB audio. CW: 400–1000 Hz tone. RTTY: 45.45 baud, 170 Hz shift.</span>
+    <span class="note">Receive only, USB audio. CW: 400–1000 Hz tone. RTTY: 45.45 baud, 170 Hz shift. NAVTEX: 100 baud, dial 1 kHz below 518 / 490 / 4209.5 kHz.</span>
   </div>
 </div>
 <div id="secFax" class="col">
@@ -860,7 +861,7 @@ const BW_OPTIONS = {
   AM:  ['1.0k', '1.8k', '2.0k', '2.5k', '3.0k', '4.0k', '6.0k'],
   SSB: ['0.5k', '1.0k', '1.2k', '2.2k', '3.0k', '4.0k']
 };
-const MODE_CMD = { FT8: ['dig_mode', 0], FT4: ['dig_mode', 1], SSTV: ['dig_mode', 3], CWD: ['dig_mode', 4], RTTY: ['dig_mode', 5], WEFAX: ['dig_mode', 7], FM: ['mode', 0], LSB: ['mode', 1], USB: ['mode', 2], AM: ['mode', 3], CW: ['mode', 4] };
+const MODE_CMD = { FT8: ['dig_mode', 0], FT4: ['dig_mode', 1], SSTV: ['dig_mode', 3], CWD: ['dig_mode', 4], RTTY: ['dig_mode', 5], NAVTEX: ['dig_mode', 6], WEFAX: ['dig_mode', 7], FM: ['mode', 0], LSB: ['mode', 1], USB: ['mode', 2], AM: ['mode', 3], CW: ['mode', 4] };
 // v2.35 navigation: tabs and shortcut rows scroll to the existing controls
 function goTo(id) { $(id).scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 // Bottom tabs: Tune, Volume (inline on the page), Memory (a sheet), Menu (the drawer)
@@ -1482,13 +1483,13 @@ function applyStatus(d) {
   curStatus = d;
   // the decoder takes over the radio speaker: say so when the user's own action switched it on
   if (!firstStatus && !wasDecoding && d.dig_mode !== undefined && d.dig_mode !== 2 && Date.now() - userTuneAt < 10000)
-    toast('info', `${d.dig_mode === 1 ? 'FT4' : d.dig_mode === 3 ? 'SSTV' : d.dig_mode === 4 ? 'CW text' : d.dig_mode === 5 ? 'RTTY' : d.dig_mode === 7 ? 'WEFAX' : 'FT8'} decoder on${d.mute ? ', radio speaker off' : ''}`, 8000, ['Turn off', () => sendCtrl('dig_mode', { val: 2 })]);
+    toast('info', `${d.dig_mode === 1 ? 'FT4' : d.dig_mode === 3 ? 'SSTV' : d.dig_mode === 4 ? 'CW text' : d.dig_mode === 5 ? 'RTTY' : d.dig_mode === 6 ? 'NAVTEX' : d.dig_mode === 7 ? 'WEFAX' : 'FT8'} decoder on${d.mute ? ', radio speaker off' : ''}`, 8000, ['Turn off', () => sendCtrl('dig_mode', { val: 2 })]);
   const mode = d.mode || 'FM';
   const isFt4 = mode === 'FT4', dig = mode === 'FT8' || isFt4, isSstv = mode === 'SSTV';
   const wsprView = mode === 'USB' && parseFloat(d.freq_khz) >= 14095 && parseFloat(d.freq_khz) <= 14097;   // WSPR 20 m: keep the transmit section
   document.body.classList.toggle('dig', dig || wsprView);
   document.body.classList.toggle('sstv', isSstv);
-  const isText = d.dig_mode === 4 || d.dig_mode === 5;
+  const isText = d.dig_mode >= 4 && d.dig_mode <= 6;
   document.body.classList.toggle('txt', isText);
   const isFax = mode === 'WEFAX';
   document.body.classList.toggle('fax', isFax);
@@ -1519,12 +1520,12 @@ function applyStatus(d) {
     o.hidden = o.disabled = i !== d.band_id && (d.mode_id === 0 || i === 0 || (classicDig && !BANDS[i].includes(' Ham ')));
   });
   if (bs !== document.activeElement && bs.value !== String(d.band_id)) bs.value = d.band_id;
-  const activeMode = d.dig_mode === 4 ? 'CWD' : (dig || isSstv || isFax || mode === 'CW' || mode === 'RTTY') ? mode : ['FM', 'LSB', 'USB', 'AM'][d.mode_id];
+  const activeMode = d.dig_mode === 4 ? 'CWD' : (dig || isSstv || isFax || mode === 'CW' || mode === 'RTTY' || mode === 'NAVTEX') ? mode : ['FM', 'LSB', 'USB', 'AM'][d.mode_id];
   for (const m in MODE_CMD) { const b = $('mBtn' + m); if (b) b.classList.toggle('on', m === activeMode); }
   T('modeBadge', activeMode === 'CWD' ? 'CW text' : activeMode);
 
   const ftHint = !dig && d.station === 'FT8';
-  T('stationDisplay', ftHint ? 'FT8 frequency · decoder off, tap to start' : d.station || (mode === 'FT8' ? 'FT8 15 s' : isFt4 ? 'FT4 7.5 s' : isSstv ? 'SSTV image' : isFax ? 'Weather fax' : isText ? (d.dig_mode === 4 ? 'CW decoder' : 'RTTY 45.45 / 170 Hz') : '---'));
+  T('stationDisplay', ftHint ? 'FT8 frequency · decoder off, tap to start' : d.station || (mode === 'FT8' ? 'FT8 15 s' : isFt4 ? 'FT4 7.5 s' : isSstv ? 'SSTV image' : isFax ? 'Weather fax' : isText ? (d.dig_mode === 4 ? 'CW decoder' : d.dig_mode === 6 ? 'NAVTEX 100 Bd / 170 Hz' : 'RTTY 45.45 / 170 Hz') : '---'));
   C('stationDisplay', ftHint ? 'tap' : '');
   T('rdsTextDisplay', d.rds_text ? '— ' + d.rds_text : '');
   if (d.mode_id === 0) { T('stereoPill', d.stereo ? 'STEREO' : 'MONO'); C('stereoPill', d.stereo ? 'pill on' : 'pill'); }
@@ -3029,7 +3030,7 @@ function sstvProbe(tries) {
 }
 sstvProbe(5);
 
-// CW / RTTY text (boards that have /api/decoder): characters are numbered, only new ones are fetched
+// CW / RTTY / NAVTEX text (boards that have /api/decoder): characters are numbered, only new ones are fetched
 let txtOk = false, txtAt = 0, txtStart = 0, txtText = '', txtRevOn = false;
 async function fetchText() {
   const next = txtStart + txtText.length, d = await req(`/api/decoder?from=${next}`);
@@ -3037,9 +3038,11 @@ async function fetchText() {
   if (d.first > txtStart) { txtText = txtText.slice(d.first - txtStart); txtStart = d.first; }
   const out = $('txtOut'), atEnd = out.scrollHeight - out.scrollTop - out.clientHeight < 8;
   if (out.textContent !== txtText) { out.textContent = txtText; if (atEnd) out.scrollTop = out.scrollHeight; }
-  const cw = d.mode === 'CW', on = !!d.mode;
-  T('txtTitle', cw ? 'CW' : on ? 'RTTY' : 'CW / RTTY');
-  T('txtBadge', !on ? 'Off' : d.locked ? (d.keyed ? '● Locked' : 'Locked') : 'Search');
+  const cw = d.mode === 'CW', nav = d.mode === 'NAVTEX', on = !!d.mode;
+  T('txtTitle', on ? d.mode : 'CW / RTTY / NAVTEX');
+  T('txtBadge', !on ? 'Off' : d.locked ? (nav ? 'Sync' : d.keyed ? '● Locked' : 'Locked') : 'Search');
+  $('txtHdr').classList.toggle('hidden', !(nav && d.station));
+  if (nav && d.station) T('txtHdr', `Station ${d.station} · ${d.type_name || 'Type ' + d.type} (${d.type}) · #${String(d.serial).padStart(2, '0')}`);
   C('txtBadge', !on ? 'badge' : d.locked ? 'badge ok' : 'badge warn');
   T('txtA', !on ? '--' : cw ? `${d.wpm || '--'} WPM` : `Mark ${d.mark || '--'} Hz`);
   T('txtB', !on ? '--' : cw ? `Tone ${d.tone || '--'} Hz` : `Space ${d.space || '--'} Hz`);
@@ -3060,7 +3063,7 @@ function txtCopy() { copyText(txtText); toast('ok', txtText ? 'Text copied' : 'N
 function txtProbe(tries) {
   req('/api/decoder').then(() => {
     txtOk = true;
-    for (const id of ['mBtnCWD', 'mBtnRTTY']) $(id).classList.remove('hidden');
+    for (const id of ['mBtnCWD', 'mBtnRTTY', 'mBtnNAVTEX']) $(id).classList.remove('hidden');
   }).catch(e => { if (tries > 0 && !String(e.message).includes('HTTP 404')) setTimeout(() => txtProbe(tries - 1), 5000); });
 }
 txtProbe(5);
