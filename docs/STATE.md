@@ -58,3 +58,4 @@ Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3
 
 ## Posting rule (owner, 2026-12-01)
 - Post, comment and join groups as a Facebook Page instead of the personal account whenever possible. If a group does not allow Pages, say so before using the personal account. Put this rule in every posting/commenting/joining brief.
+- FB Page "Amberwave" approved by owner 2026-12-01 (package: social-seo docs/pages/batch-1/amberwave.md @804c8ca); owner creates it, social-seo sends link. Posting on it = esp32-radio, each post owner-approved. Amberwave group: not approved yet.
