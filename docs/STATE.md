@@ -48,3 +48,9 @@ Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3
 ## Deleted local branches (2026-12-01, owner approved)
 - backup/v3s-refactor-w1-prerebase was 819a6caf5422e114118e06519d5d11e2b790a607
 - claude/v235-menus-w1 was 99212912a28872f38ff0844f3cca8b9214720c06 (v2.35 menu design docs)
+
+## v2.41-beta.1 sharing (2026-12-01)
+- FB, owner-approved: Text A comment https://www.facebook.com/groups/1514587792854848/posts/1949438619369761/?comment_id=1951325229181100 ; Text B https://www.facebook.com/groups/931844899182269/posts/1184929287207161/
+- FB extra groups (posted by comms): #4 ATS20/25 community LIVE https://www.facebook.com/groups/1264901241103492/posts/2262555918004681/ ; #1 Si47XX for Radio Experimenters (532613604253401) and #3 Shortwave Radio Listeners Club (934648923314117) pending admin approval. #2 (FT8 group) and #5 (ESP32 VN) not approved.
+- GitHub Discussions and SWLing: drafted + QA PASS, not posted (owner dropped GitHub).
+- Drafts/QA: side-session-notes forum-post/v2.41/ (fb-more/, github-swling/).
