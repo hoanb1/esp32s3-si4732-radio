@@ -55,3 +55,6 @@ Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3
 - GitHub Discussions and SWLing: drafted + QA PASS, not posted (owner dropped GitHub).
 - Drafts/QA: side-session-notes forum-post/v2.41/ (fb-more/, github-swling/).
 - PM prefilled draft tabs for #1/#3/#4: closed without posting (2026-12-01); no duplicates from PM.
+
+## Posting rule (owner, 2026-12-01)
+- Post, comment and join groups as a Facebook Page instead of the personal account whenever possible. If a group does not allow Pages, say so before using the personal account. Put this rule in every posting/commenting/joining brief.
