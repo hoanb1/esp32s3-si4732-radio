@@ -44,3 +44,7 @@ Web UI source is `webui/index.html`; regenerate `ats-mini/WebUI.h` with `python3
 - Deferred refactoring: the largest files (`Network.cpp`, `Layout-FT8.cpp`, `Menu.cpp`, `Ft8Tx.cpp`).
 - Remote web view: check whether the new page still polls `/api/autocal` (403 every 2 s) and shows blocked controls.
 - Docs: "Public access" in `manual.md` predates the listen-only guard; `flash.md` and the changelog do not mention keeping settings on the first V3S install (see the v2.34 release notes).
+
+## Deleted local branches (2026-12-01, owner approved)
+- backup/v3s-refactor-w1-prerebase was 819a6caf5422e114118e06519d5d11e2b790a607
+- claude/v235-menus-w1 was 99212912a28872f38ff0844f3cca8b9214720c06 (v2.35 menu design docs)
