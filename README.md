@@ -2,7 +2,7 @@
 
 **Firmware for SI4732 radio receivers on ESP32-S3 and ESP32: FM, AM and SSB, digital-mode decoding and a built-in web page.**
 
-🧪 **All versions are beta** · 🌐 Online update: **v2.40** · ✋ Newest, by hand: **v2.41-beta.1** · [Changelog](CHANGELOG.md) · [MIT licence](LICENSE)
+🧪 **All versions are beta** · 🌐 Online update: **v2.41-beta.1** · [Changelog](CHANGELOG.md) · [MIT licence](LICENSE)
 
 [⬇️ **Install**](https://hoan.uk/hardware/amberwave) · [📖 User guide](docs/source/manual.md) · [🔧 Hardware mod](#-hardware-mod-v3s-audio-wire-to-io11) · [⚠️ Cautions](docs/source/cautions.md)
 
@@ -78,10 +78,10 @@ There is no official or stable release yet.
 
 | | Version | How to get it |
 |---|---|---|
-| 🌐 Latest beta the radio installs online | [**v2.40**](https://github.com/hoanb1/amberwave/releases/tag/v2.40) | hoan.uk installer, online update |
-| 🧪 Newest beta (manual) | [**v2.41-beta.1**](https://github.com/hoanb1/amberwave/releases/tag/v2.41-beta.1), **not fully tested** | By hand (upload or USB), at your own risk |
+| 🌐 Latest beta the radio installs online | [**v2.41-beta.1**](https://github.com/hoanb1/amberwave/releases/tag/v2.41-beta.1), **not fully tested** | hoan.uk installer, online update |
+| ✋ Earlier beta | [**v2.40**](https://github.com/hoanb1/amberwave/releases/tag/v2.40) | By hand (upload or USB) |
 
-The online update and the hoan.uk installer do not offer pre-releases such as v2.41-beta.1.
+The online update and the hoan.uk installer follow only the release GitHub marks **Latest**.
 
 **New in v2.41-beta.1:**
 
@@ -89,7 +89,7 @@ The online update and the hoan.uk installer do not offer pre-releases such as v2
 * A click on the speaker mutes or unmutes in every mode.
 * A reworked online-update download (for updates started from this version).
 
-How to install it and go back: [Versions and beta](docs/source/versions.md).
+How to install and how to go back: [Versions and beta](docs/source/versions.md).
 
 ## 🔧 Hardware mod: V3S audio wire to IO11
 

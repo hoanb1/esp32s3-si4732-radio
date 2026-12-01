@@ -2,7 +2,7 @@
 
 ## Quick guide (V3S)
 
-All versions are [beta](versions.md). This guide describes **v2.40**, the latest beta the radio installs online. Items marked 🧪 are only in the newest, manually installed beta (2.41). Read [Notes and caution](cautions.md) first.
+All versions are [beta](versions.md). This guide describes **v2.41-beta.1**, the latest beta the radio installs online (not fully tested). Items marked 🧪 are new in 2.41 and not in v2.40. Read [Notes and caution](cautions.md) first.
 
 ![V3S radio screen](_static/v3s-main.png)
 
@@ -35,7 +35,7 @@ The mode leads: **Band** offers only the bands the current mode can use (VHF onl
 
 ### 🔊 Speaker
 
-| | v2.40 (online) | 🧪 2.41 beta (manual) |
+| | v2.40 | 🧪 2.41 beta |
 |---|---|---|
 | Click the speaker, turn | Change the volume | Change the volume |
 | Mute | Turn down to 0 | Click again (every mode, FT8 too), or turn down to 0 |
@@ -72,7 +72,7 @@ V3S needs the [audio wire to IO11](mods.md#v3s-audio-wire-to-io11) (see there fo
 1. Click **Mode**, choose **FT8** or **FT4**. The radio tunes the dial frequency of the band.
 2. Click the decode area, turn to change the view (list, waterfall, map). **⋯** holds the settings.
 
-| Time source | v2.40 (online) | 🧪 2.41 beta (manual) |
+| Time source | v2.40 | 🧪 2.41 beta |
 |---|---|---|
 | Network (NTP) | Needed: connect to Wi-Fi | Used when there |
 | No network time | Web page: **Set UTC from browser**, or **Sync slot to :00** at the start of a slot | The slot grid is found from the signals |
@@ -352,7 +352,7 @@ Outside FT8/FT4, while the speaker is muted from the web page (or the FT8 speake
 
 ## Public access
 
-Requests that arrive through a reverse proxy or a Cloudflare tunnel (they carry a `Cf-Connecting-IP`, `Cf-Ray` or `X-Forwarded-For` header, or come from the tunnel host 192.168.3.24) are **listen-only**: the visitor can watch, listen and change what is received (tuning, band, mode, filters, volume, mute, scan, recalling a memory). Everything else, such as saving or deleting, Wi-Fi, login, firmware update and transmit, gets `403`; use the radio's local address for that. The public view still shows the call sign and grid locator. The radio recognises remote visitors only by these headers and that address, so a plain port forward is **not** protected. See [Notes and caution](cautions.md#web-page-security).
+Requests that arrive through a reverse proxy or a Cloudflare tunnel (they carry a `Cf-Connecting-IP`, `Cf-Ray` or `X-Forwarded-For` header, or come from the one LAN tunnel host set in the firmware, `TUNNEL_HOST` in `Network.cpp`) are **listen-only**: the visitor can watch, listen and change what is received (tuning, band, mode, filters, volume, mute, scan, recalling a memory). Everything else, such as saving or deleting, Wi-Fi, login, firmware update and transmit, gets `403`; use the radio's local address for that. The public view still shows the call sign and grid locator. The radio recognises remote visitors only by these headers and that address, so a plain port forward is **not** protected. See [Notes and caution](cautions.md#web-page-security).
 
 ## Web page URL parameters
 The page applies these query parameters once on load (in this order); unknown or invalid values are ignored. TX, enable, send and auto are never available through the URL.

@@ -10,7 +10,7 @@ Before proceeding, read [Notes and caution](cautions.md), check whether the rece
 |---|---|---|
 | 🆕 | First install | [Installer on hoan.uk](#installer-on-hoanuk) |
 | 🔄 | Newer "Latest" beta, V3S | [Online update](#online-update) |
-| 📁 | A downloaded file, such as a beta | [Upload](#from-a-file) (V3S) or [USB](#writing-a-release-file-over-usb) |
+| 📁 | A downloaded file, such as an earlier beta | [Upload](#from-a-file) (V3S) or [USB](#writing-a-release-file-over-usb) |
 
 ## Installer on hoan.uk
 
@@ -77,7 +77,7 @@ On the radio: **Menu → System → Update**, then **Check** and **Install** (pu
 
 * v2.37 cannot download over HTTPS: update it by [upload](#from-a-file) or USB.
 * The download code up to v2.40 can occasionally fail or restart the radio. Check the version afterwards and try again, or use upload or USB.
-* 🧪 From the 2.41 beta on, the radio switches everything else off during an install (speaker muted, web page unavailable) and restarts if it fails. This applies to updates started **from** the beta.
+* 🧪 From the 2.41 beta on, the radio switches everything else off during an install (speaker muted, web page unavailable) and restarts if it fails. This applies to updates started **from** 2.41 or later.
 
 ### From a file
 
