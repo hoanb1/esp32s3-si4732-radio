@@ -679,7 +679,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     <div class="fr txonly"><span class="lb">TX source</span>
       <select id="txSrc" class="f1" onchange="renderTx(txState)"><option value="0">Si5351 CLK2 – any band, with PA + relay</option><option value="1">ESP32 GPIO (APLL) – 80 m bench</option></select></div>
     <div class="fr txonly" id="txDrvRow"><span class="lb">TX power</span>
-      <select id="txDrv" class="f1"><option value="0">Low – 2 mA (≈1 mW, for the PA)</option><option value="1">Medium – 4 mA (≈2.5 mW)</option><option value="2">High – 6 mA (≈5 mW)</option><option value="3">Max – 8 mA (≈10 mW)</option></select></div>
+      <select id="txDrv" class="f1"><option value="0">Low – 2 mA (≈+4 dBm, default)</option><option value="1">Medium – 4 mA (≈+6 dBm)</option><option value="2">High – 6 mA (≈+8 dBm)</option><option value="3">Max – 8 mA (≈+10 dBm)</option></select></div>
     <div class="fr txonly" id="txPinRow"><span class="lb">Output pin</span>
       <select id="txPin" class="f1"><option value="0">GPIO0 – MCLK, exact tones (antenna + LPF)</option><option value="16">GPIO16 – BCK, backlight wire (bench tests)</option></select></div>
     <div class="fr">
@@ -2716,7 +2716,9 @@ function renderTx(st) {
       ? `${st.call} ${st.grid} · ${rfText(st.rf)} via Si5351 CLK2 · T/R relay ${st.relay ? 'TX' : 'RX'}`
       : `${st.call} ${st.grid} · ${rfText(st.rf)} on GPIO${st.pin} · tone error ${st.tone_err >= 0 ? '+' : ''}${st.tone_err.toFixed(2)} Hz`;
     plan +=
-      (st.enabled ? '' : ' · turn Enable TX on to transmit');
+      (st.enabled ? '' : ' · turn Enable TX on to transmit') +
+      ` · drive ${2 + 2 * st.drv} mA, PA in ≈${st.pain >= 0 ? '+' : ''}${st.pain} dBm` + (st.on ? ' · TX ON (30 s max)' : '') +
+      (st.pain > 0 ? ' · WARNING above 0 dBm: add attenuation' : '');
   }
   T('txPlan', plan);
   C('txPlan', ok ? 'plan' : 'plan warn');
@@ -2799,6 +2801,15 @@ async function txAction(action, params = {}) {
     T('txNote', 'Turn Enable TX on first');
     setTimeout(() => T('txNote', ''), 2500);
     return;
+  }
+  if (action === 'enable' && params.on && !txState.paok) {
+    if (!confirm('PA has attenuator + LPF + load?\n\nThe Si5351 gives +4..+10 dBm; the PA input limit is 0 dBm and it has no protection.')) {
+      $('txEnable').checked = false; $('txEnable2').checked = false;
+      return;
+    }
+    try {
+      await txFetch({ method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'action=paconfirm&on=1' });
+    } catch (e) {}
   }
   try {
     await txFetch({

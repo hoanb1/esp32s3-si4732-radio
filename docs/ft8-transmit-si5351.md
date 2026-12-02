@@ -32,8 +32,8 @@ Applies to the classic ESP32 board only; the V3S build is receive only. Pin numb
 | GPIO13 (SDA), GPIO14 (SCL) | Si5351 SDA/SCL | Shared I2C bus with SI4732 (SI4732 at `0x11`/`0x63`, no conflict with `0x60`) |
 | 3V3, GND | Si5351 VIN, GND | Add 10 µF + 100 nF decoupling capacitors close to the module |
 | GPIO26 | T/R relay driver transistor | `HIGH` = transmit |
-| (unassigned) | PA enable (high-side/bias MOSFET) | Not implemented in the firmware yet |
-| — | Si5351 CLK2 → PA → LPF → relay → antenna | Short coaxial jumpers |
+| GPIO12 (`TX_PA_EN_PIN`, classic only) | PA enable (high-side/bias MOSFET) | `HIGH` = PA on. GPIO12 is the MTDI flash-voltage strap: fit a 10 k pull-down, it must be LOW at boot |
+| — | Si5351 CLK2 → 10-20 dB pad → PA → LPF → relay → antenna | Short coaxial jumpers; never CLK2 straight into the PA |
 | — | Relay (NC) → SI4732 AMI | Connects antenna to receiver when idle |
 | (optional) | Si5351 CLK0 → SI4732 RCLK | Replaces high-drift 32.768 kHz crystal (~35 ppm/hour measured) |
 
@@ -47,7 +47,7 @@ Avoid GPIO0, GPIO2, and GPIO12 as they are boot strapping pins. GPIO19 and GPIO2
    - Start transmission at 0.5 s into the slot (DT = 0) using the synchronized SNTP system clock; step through 79 symbols × 160 ms via `esp_timer`.
    - Transmit frequency = dial frequency + selected audio offset (default 1500 Hz, or a clear frequency on the waterfall).
    - Avoid I2C bus contention with SI4732: serialize all I2C transactions on the same task or guard with a mutex.
-3. **T/R Sequence**: Mute RX audio / hold SI4732 → switch relay to TX → wait 10 ms → enable PA → enable CLK2 → transmit → disable CLK2 → disable PA → wait 10 ms → release relay to RX. The decoder skips the active transmit slot.
+3. **T/R Sequence**: Mute RX audio / hold SI4732 → switch relay to TX → wait 15 ms → enable PA (GPIO12) → wait 20 ms → enable CLK2 → transmit → disable CLK2 → disable PA → release relay to RX. The decoder skips the active transmit slot.
 4. **Automated QSO**: State machine driven by decoded messages: CQ → (retry) → signal report → R-report → RR73 → 73. Includes a "Halt TX" button on LCD, Web UI, and Serial, plus a maximum retry count.
 5. **User Interface**: Web UI and LCD controls for Callsign + Grid Locator, CQ button, TX audio pitch selection, and live TX status indicator. Callsign is stored in NVS; transmission is blocked if no callsign is configured.
 6. **Calibration**: Si5351 frequency correction (ppm) measured against an RTL-SDR/OpenWebRX reference or derived from average frequency offsets of decoded FT8 stations.
@@ -66,3 +66,23 @@ Avoid GPIO0, GPIO2, and GPIO12 as they are boot strapping pins. GPIO19 and GPIO2
 - Transmit only with a valid amateur radio license and within authorized amateur bands; every transmission must include a valid callsign.
 - Always use an appropriate band LPF before the antenna; never transmit without a 50 Ω dummy load or resonant antenna connected.
 - Power the PA from a separate fused supply rail; keep ESP32 and SI4732 on a clean regulated supply to prevent RF feedback into the receiver.
+
+## 5. PA Safety (read before any transmission)
+
+**The Si5351 CLK2 puts out about +4 dBm (2 mA) to +10 dBm (8 mA). The 1-930 MHz 2 W PA modules take 0 dBm (1 mW) at the input, maximum, and have no input protection. Two of them were destroyed by connecting CLK2 directly.** Do not repeat this.
+
+Safe chain, all of it required:
+
+1. Si5351 CLK2 (default drive 2 mA, about +4 dBm) into a **10-20 dB pi attenuator pad** (50 ohm, 1/4 W or better). With 2 mA and 10 dB the PA sees about -6 dBm; with 8 mA you need at least 10 dB, and 20 dB gives margin.
+2. PA module.
+3. **Low-pass filter** for the band after the PA (never radiate the PA's harmonics).
+4. First tests into a **50 ohm dummy load** (not an antenna), checking the level with a power meter or SDR plus attenuator.
+5. PA supply from a **fused 12 V** rail (separate from the ESP32 supply); size the fuse for the PA's rated current.
+
+Firmware protections (classic ESP32 only; V3S has no TX):
+
+- Boot: PA enable (GPIO12) and T/R relay forced low first thing in `setup()`, Si5351 CLK2 forced off right after its init. Any stop, abort, time limit or early return ends with CLK2 off, APLL GPIO off, PA off, relay released.
+- Key order: relay, PA on, settle, CLK2 on. Unkey in reverse.
+- Time limit: 30 s for a carrier (`Kc`), 20 s tone test, 16 s FT8 message, 120 s WSPR, enforced by an independent timer.
+- Nothing transmits until PA confirmation after every boot: serial `KY1` (or answer the "PA has attenuator + LPF + load?" prompt when ticking Enable TX on the web page). `Kc<tone> y` also needs the explicit `y` each time.
+- `KA<dB>` stores the attenuator you built; the firmware estimates the PA input (CLK2 level minus attenuator) and warns above 0 dBm. The drive and estimate print on every key-up and show on the web page.
