@@ -4,6 +4,20 @@ The user manual is [here](https://github.com/hoanb1/amberwave/blob/main/docs/sou
 
 <!-- towncrier release notes start -->
 
+## 2.41-beta.2 (beta, not fully tested)
+
+Beta. This is the version radios install with the online update and the hoan.uk installer. All Amberwave versions are beta; there is no official release yet. See [Versions and beta](https://github.com/hoanb1/amberwave/blob/main/docs/source/versions.md).
+
+### Added
+
+- V3S: NAVTEX receive mode (SITOR-B with its error correction, 518 / 490 / 4209.5 kHz presets in the Coast group) on the radio screen and the web page, with the station letter, subject and number of the message. Needs the audio wire to IO11. Tested with generated audio, not yet confirmed on air.
+- PC control: a Hamlib rigctld-compatible server on port 4532 lets WSJT-X and logging programs read and set frequency and mode (rig "NET rigctl"). Off by default: Menu > Network and Time > PC Control (classic: Settings), or the web page under Advanced options. Receive only; PTT is refused.
+- Boot splash: an antenna icon, amber waves and a progress bar show while the radio starts.
+
+### Changed
+
+- The backlight comes on right after the display is initialised, so the start-up no longer flickers.
+
 ## 2.41-beta.1 (beta, not fully tested)
 
 Beta for testing, offered by the online update and the hoan.uk installer. See [Versions and beta](https://github.com/hoanb1/amberwave/blob/main/docs/source/versions.md).
