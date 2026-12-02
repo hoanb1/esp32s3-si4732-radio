@@ -160,13 +160,6 @@ void setup()
   pinMode(PIN_POWER_ON, OUTPUT);
   digitalWrite(PIN_POWER_ON, HIGH);
 #endif
-  delay(100);
-
-  // The line below may be necessary to setup I2C pins on ESP32
-  Wire.begin(ESP32_I2C_SDA, ESP32_I2C_SCL);
-
-  // Optional Si5351 reference clock for the SI4732 (must run before its reset)
-  extRefBegin();
 
   // TFT display brightness control (PWM)
   // Note: At brightness levels below 100%, switching from the PWM may cause power spikes and/or RFI
@@ -188,6 +181,20 @@ void setup()
   spr.setSwapBytes(true);
   spr.setFreeFont(&Orbitron_Light_24);
   spr.setTextColor(TH.text, TH.bg);
+
+  // Splash and backlight right away (default brightness; saved brightness applies after prefs load)
+  drawSplash("Starting...", 5);
+  splashAt = millis();
+  ledcWrite(PIN_LCD_BL, currentBrt);
+  Serial.printf("[BOOT] backlight on at %u ms\r\n", (unsigned int)splashAt);
+
+  delay(100);
+
+  // The line below may be necessary to setup I2C pins on ESP32
+  Wire.begin(ESP32_I2C_SDA, ESP32_I2C_SCL);
+
+  // Optional Si5351 reference clock for the SI4732 (must run before its reset)
+  extRefBegin();
 
 #if defined(BOARD_V3S)
   // Install the GPIO ISR service before the audio timer starts. It is set up through the 1 KB IPC
@@ -219,6 +226,7 @@ void setup()
   diskInit();
   eibiReleaseFsIfUnused();
   optionsLoad();
+  drawSplash("Storage ready", 25);
 
   // Check for SI4732 connected on I2C interface
   // If the SI4732 is not detected, then halt with no further processing
@@ -241,6 +249,7 @@ void setup()
     while(1) delay(100);
   }
 
+  drawSplash("Tuner...", 40);
   rx.setup(RESET_PIN, 0, MW_BAND_TYPE, audioDigitalOn() ? 0b00001011 : SI473X_ANALOG_AUDIO, extRefActive() ? XOSCEN_RCLK : XOSCEN_CRYSTAL, 0);
   delay(250);
   extRefDone();
@@ -283,13 +292,13 @@ void setup()
   if(powerSpeakerOn) digitalWrite(PIN_AMP_EN, HIGH);
 #endif
 
-  // First complete frame (theme is loaded by now): splash, then backlight on
-  drawSplash("Starting radio...");
-  splashAt = millis();
-  if(powerScreenOn) ledcWrite(PIN_LCD_BL, currentBrt);
+  // Prefs are in: apply the saved brightness, or switch off if the user left the screen off
+  ledcWrite(PIN_LCD_BL, powerScreenOn ? currentBrt : 0);
+  drawSplash("Starting radio...", 70);
 
   // SI4732 STARTUP!
   ssbPpmLoad();
+  drawSplash("Tuning...", 90);
   selectBand(bandIdx, false);
   ft8CheckFrequencyDigitalMode(currentFrequency, currentMode);
   delay(50);
@@ -299,6 +308,7 @@ void setup()
   // Draw display for the first time: keep the splash for at least SPLASH_MIN_MS, then switch to the
   // main UI in one push (the backlight is already on, so no blank or white frame shows)
   while(powerScreenOn && millis() - splashAt < SPLASH_MIN_MS) delay(10);
+  drawSplash("Ready", 100);
   drawScreen();
   if(powerScreenOn) ledcWrite(PIN_LCD_BL, currentBrt);
 

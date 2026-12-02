@@ -729,21 +729,54 @@ static void drawScreenContent(const char *statusLine1, const char *statusLine2)
 //
 // Boot splash: one full frame (name, version, status) pushed while the backlight is still off
 //
-void drawSplash(const char *status)
+void drawSplash(const char *status, int pct)
 {
-  drawBands([status]() {
+  drawBands([status, pct]() {
     char ver[16];
     snprintf(ver, sizeof(ver), "v%d.%02d", VER_APP / 100, VER_APP % 100);
     spr.fillSprite(TH.bg);
+
+    // Layered amber waves across the lower part, tapering toward the screen edges
+    for(int layer = 0; layer < 3; layer++)
+    {
+      uint16_t c = spr.alphaBlend(70 + layer * 80, TH.accent, TH.bg);
+      for(int x = 0; x < 320; x++)
+      {
+        float env = 0.35f + 0.65f * sinf(x * 3.1416f / 320);
+        int y = 128 + layer * 5 + (int)(sinf(x * 0.035f + layer * 1.3f) * (9 - layer * 2) * env);
+        spr.drawPixel(x, y, c);
+        spr.drawPixel(x, y + 1, c);
+      }
+    }
+
+    // Antenna icon: dot with radiating arcs on both sides
+    const int cx = 160, cy = 40;
+    spr.fillCircle(cx, cy, 5, TH.accent);
+    for(int r = 12; r <= 32; r += 10)
+    {
+      uint16_t c = spr.alphaBlend(255 - (r - 12) * 5, TH.accent, TH.bg);
+      for(int d = -45; d <= 45; d += 3)
+      {
+        float ang = d * 0.01745f;
+        int ox = (int)(cosf(ang) * r), oy = (int)(sinf(ang) * r);
+        spr.fillCircle(cx + ox, cy + oy, 1, c);
+        spr.fillCircle(cx - ox, cy + oy, 1, c);
+      }
+    }
+
     spr.setTextDatum(MC_DATUM);
     spr.setFreeFont(&Orbitron_Light_24);
-    spr.setTextColor(TH.text, TH.bg);
-    spr.drawString(RECEIVER_NAME, 160, 65);
-    spr.setTextFont(4);
-    spr.setTextColor(TH.text_muted, TH.bg);
-    spr.drawString(ver, 160, 100);
+    spr.setTextColor(TH.accent, TH.bg);
+    spr.drawString(RECEIVER_NAME, 160, 85);
     spr.setTextFont(2);
-    spr.drawString(status, 160, 145);
+    spr.setTextColor(TH.text_muted, TH.bg);
+    spr.drawString(ver, 160, 106);
+
+    // Status line over a thin progress track
+    spr.drawString(status, 160, 154);
+    spr.drawFastHLine(100, 164, 120, spr.alphaBlend(80, TH.text_muted, TH.bg));
+    spr.drawFastHLine(100, 164, 120 * pct / 100, TH.accent);
+    spr.drawFastHLine(100, 165, 120 * pct / 100, TH.accent);
   });
 }
 
