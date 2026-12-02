@@ -4,12 +4,21 @@
 
 | | Version | Online update and hoan.uk installer |
 |---|---|---|
-| 🌐 Latest beta the radio installs online | **v2.41-beta.1** (GitHub "Latest"), **not fully tested** | Yes |
+| 🌐 Latest beta the radio installs online | **v2.41-beta.2** (GitHub "Latest"), **not fully tested** | Yes |
 | ✋ Earlier beta | **v2.40** and older | No, by hand |
 
 The radio's online update and <https://hoan.uk/hardware/amberwave> follow only the release GitHub marks "Latest". Any other release, including a pre-release, is installed **by hand, at your own risk**.
 
-## What 2.41-beta.1 changes
+## What 2.41-beta.2 changes
+
+See "2.41-beta.2" in the [changelog](changelog.md):
+
+* V3S NAVTEX receive mode (not yet confirmed on air).
+* PC control (rigctld-compatible server, port 4532): off by default, receive only.
+* New boot splash and a faster backlight on start-up.
+
+## What 2.41-beta.1 changed
+
 
 See "2.41-beta.1" in the [changelog](changelog.md): FT8/FT4 slot sync without network time, speaker mute with a click in every mode, and a reworked online-update download.
 

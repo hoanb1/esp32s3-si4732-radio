@@ -20,7 +20,7 @@ Amberwave is based on [ATS-Mini](https://github.com/esp32-si4732/ats-mini). The 
 |---|---|---|
 | Chip | ESP32-S3-WROOM-1 N16R8 (16 MB flash, 8 MB PSRAM) | ESP32-D0WD-V3 (4 MB flash, no PSRAM) |
 | 📻 Receive FM, AM, shortwave, SSB, CW | Yes | Yes |
-| 📡 Decode | FT8, FT4, SSTV, CW text, RTTY (needs the [IO11 wire](#-hardware-mod-v3s-audio-wire-to-io11)) | FT8 |
+| 📡 Decode | FT8, FT4, SSTV, CW text, RTTY, NAVTEX (V3S; needs the [IO11 wire](#-hardware-mod-v3s-audio-wire-to-io11)) | FT8 |
 | 📶 Transmit | No | FT8 / WSPR with an external Si5351, power amplifier, filter and relay. **Amateur licence required.** Not verified on hardware for the current releases |
 | 🔄 Firmware update over Wi-Fi | Yes | No, USB only |
 

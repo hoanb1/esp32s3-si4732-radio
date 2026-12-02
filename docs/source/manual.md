@@ -2,7 +2,7 @@
 
 ## Quick guide (V3S)
 
-All versions are [beta](versions.md). This guide describes **v2.41-beta.1**, the latest beta the radio installs online (not fully tested). Items marked 🧪 are new in 2.41 and not in v2.40. Read [Notes and caution](cautions.md) first.
+All versions are [beta](versions.md). This guide describes **v2.41-beta.2**, the latest beta the radio installs online (not fully tested). Items marked 🧪 are new in 2.41 and not in v2.40. Read [Notes and caution](cautions.md) first.
 
 ![V3S radio screen](_static/v3s-main.png)
 
