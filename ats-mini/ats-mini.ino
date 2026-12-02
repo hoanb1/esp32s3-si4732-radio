@@ -127,6 +127,9 @@ SI4735_fixed rx;
 //
 // Hardware initialization and setup
 //
+#define SPLASH_MIN_MS 600
+static uint32_t splashAt = 0;
+
 void setup()
 {
   // Enable serial port
@@ -168,7 +171,7 @@ void setup()
   // TFT display brightness control (PWM)
   // Note: At brightness levels below 100%, switching from the PWM may cause power spikes and/or RFI
   ledcAttach(PIN_LCD_BL, 16000, 8);  // Pin assignment, 16kHz, 8-bit
-  ledcWrite(PIN_LCD_BL, 200);        // Turn on backlight during boot
+  ledcWrite(PIN_LCD_BL, 0);          // Backlight stays off until the first complete frame is in the panel
 
   displayInit();
 
@@ -280,6 +283,11 @@ void setup()
   if(powerSpeakerOn) digitalWrite(PIN_AMP_EN, HIGH);
 #endif
 
+  // First complete frame (theme is loaded by now): splash, then backlight on
+  drawSplash("Starting radio...");
+  splashAt = millis();
+  if(powerScreenOn) ledcWrite(PIN_LCD_BL, currentBrt);
+
   // SI4732 STARTUP!
   ssbPpmLoad();
   selectBand(bandIdx, false);
@@ -288,7 +296,9 @@ void setup()
   ft8ApplyAudio();
   rx.setMaxSeekTime(SEEK_TIMEOUT);
 
-  // Draw display for the first time
+  // Draw display for the first time: keep the splash for at least SPLASH_MIN_MS, then switch to the
+  // main UI in one push (the backlight is already on, so no blank or white frame shows)
+  while(powerScreenOn && millis() - splashAt < SPLASH_MIN_MS) delay(10);
   drawScreen();
   if(powerScreenOn) ledcWrite(PIN_LCD_BL, currentBrt);
 

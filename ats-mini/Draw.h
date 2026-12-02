@@ -59,6 +59,7 @@ void screenshotDone();
 void drawMessage(const char *msg);
 void drawZoomedMenu(const char *text, bool force = false);
 void drawScanGraphs(uint32_t freq);
+void drawSplash(const char *status);   // Boot splash, one push
 void drawScreen(const char *statusLine1 = 0, const char *statusLine2 = 0);
 
 void drawWiFiIndicator(int x, int y, int32_t bg = -1);

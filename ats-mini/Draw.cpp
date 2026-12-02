@@ -726,6 +726,27 @@ static void drawScreenContent(const char *statusLine1, const char *statusLine2)
 #endif
 }
 
+//
+// Boot splash: one full frame (name, version, status) pushed while the backlight is still off
+//
+void drawSplash(const char *status)
+{
+  drawBands([status]() {
+    char ver[16];
+    snprintf(ver, sizeof(ver), "v%d.%02d", VER_APP / 100, VER_APP % 100);
+    spr.fillSprite(TH.bg);
+    spr.setTextDatum(MC_DATUM);
+    spr.setFreeFont(&Orbitron_Light_24);
+    spr.setTextColor(TH.text, TH.bg);
+    spr.drawString(RECEIVER_NAME, 160, 65);
+    spr.setTextFont(4);
+    spr.setTextColor(TH.text_muted, TH.bg);
+    spr.drawString(ver, 160, 100);
+    spr.setTextFont(2);
+    spr.drawString(status, 160, 145);
+  });
+}
+
 void drawScreen(const char *statusLine1, const char *statusLine2)
 {
   // Web screenshot asked for one band: render it and hold it until the reader is done
