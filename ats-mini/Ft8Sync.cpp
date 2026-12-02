@@ -168,12 +168,15 @@ const char *ft8SyncText(char *buf, size_t len) {
 }
 
 void ft8SyncRegisterWeb(AsyncWebServer &server) {
-  // GET /api/ft8sync: state. ?offset=<ms> (test) starts from a wrong grid, ignoring network time
+  // GET /api/ft8sync: state. In debug builds only (make DEBUG_LEVEL=1), ?offset=<ms> starts from a
+  // wrong grid, ignoring network time
   server.on("/api/ft8sync", HTTP_GET, [] (AsyncWebServerRequest *request) {
+#if defined(DEBUG) && DEBUG > 0
     if (request->hasParam("offset")) {
       injectMs = request->getParam("offset")->value().toInt();
       injectPending = true;
     }
+#endif
     char text[16], json[220];
     snprintf(json, sizeof(json),
              "{\"state\":\"%s\",\"offset_ms\":%ld,\"dt\":%.2f,\"decodes\":%d,\"empty\":%u,\"step\":%u,"

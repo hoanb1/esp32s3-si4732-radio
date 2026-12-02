@@ -6,7 +6,7 @@ The user manual is [here](https://github.com/hoanb1/amberwave/blob/main/docs/sou
 
 ## 2.41-beta.1 (beta, not fully tested)
 
-Pre-release for testing, installed by hand. The online update and the hoan.uk installer stay on 2.40. See [Versions and beta](https://github.com/hoanb1/amberwave/blob/main/docs/source/versions.md).
+Beta for testing, offered by the online update and the hoan.uk installer. See [Versions and beta](https://github.com/hoanb1/amberwave/blob/main/docs/source/versions.md).
 
 ### Added
 

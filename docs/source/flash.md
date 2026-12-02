@@ -9,12 +9,12 @@ Before proceeding, read [Notes and caution](cautions.md), check whether the rece
 | | You want | Use |
 |---|---|---|
 | 🆕 | First install | [Installer on hoan.uk](#installer-on-hoanuk) |
-| 🔄 | Newer stable, V3S | [Online update](#online-update) |
-| 📁 | A downloaded file, such as a beta | [Upload](#from-a-file) (V3S) or [USB](#writing-a-release-file-over-usb) |
+| 🔄 | Newer "Latest" beta, V3S | [Online update](#online-update) |
+| 📁 | A downloaded file, such as an earlier beta | [Upload](#from-a-file) (V3S) or [USB](#writing-a-release-file-over-usb) |
 
 ## Installer on hoan.uk
 
-<https://hoan.uk/hardware/amberwave> installs the latest **stable** release over USB. It needs Chrome or Edge on a computer and a USB data cable.
+<https://hoan.uk/hardware/amberwave> installs the release GitHub marks **Latest** (a beta, like every version) over USB. It needs Chrome or Edge on a computer and a USB data cable.
 
 1. Choose the **board** (V3S or classic).
 2. Choose the install type: **First install** erases everything, including saved settings. **Update** keeps them, and is only for Amberwave 2.34 or later.
@@ -73,11 +73,11 @@ Only the V3S can be updated this way; the classic board is always flashed over U
 
 ### Online update
 
-On the radio: **Menu → System → Update**, then **Check** and **Install** (push twice). On the web page: **Menu → System → Firmware → Online**. The radio reads `manifest.json` of the latest **stable** GitHub release, downloads the V3S image over HTTPS and installs it only if its size, SHA-256 and board match. Pre-releases (beta) are not offered. The new version is then confirmed or rolled back as below. Under **Source** the repository or the whole manifest address can be changed (plain `http` only for LAN addresses).
+On the radio: **Menu → System → Update**, then **Check** and **Install** (push twice). On the web page: **Menu → System → Firmware → Online**. The radio reads `manifest.json` of the GitHub release marked **Latest**, downloads the V3S image over HTTPS and installs it only if its size, SHA-256 and board match. Pre-releases are not offered. The new version is then confirmed or rolled back as below. Under **Source** the repository or the whole manifest address can be changed (plain `http` only for LAN addresses).
 
 * v2.37 cannot download over HTTPS: update it by [upload](#from-a-file) or USB.
 * The download code up to v2.40 can occasionally fail or restart the radio. Check the version afterwards and try again, or use upload or USB.
-* 🧪 From the 2.41 beta on, the radio switches everything else off during an install (speaker muted, web page unavailable) and restarts if it fails. This applies to updates started **from** the beta.
+* 🧪 From the 2.41 beta on, the radio switches everything else off during an install (speaker muted, web page unavailable) and restarts if it fails. This applies to updates started **from** 2.41 or later.
 
 ### From a file
 
