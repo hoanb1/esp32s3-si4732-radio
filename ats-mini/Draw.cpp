@@ -729,6 +729,12 @@ static void drawScreenContent(const char *statusLine1, const char *statusLine2)
 //
 // Boot splash: one full frame (name, version, status) pushed while the backlight is still off
 //
+#if defined(BOARD_V3S)
+#define SPLASH_ACCENT TH.accent
+#else
+#define SPLASH_ACCENT TH.freq_text
+#endif
+
 void drawSplash(const char *status, int pct)
 {
   drawBands([status, pct]() {
@@ -739,7 +745,7 @@ void drawSplash(const char *status, int pct)
     // Layered amber waves across the lower part, tapering toward the screen edges
     for(int layer = 0; layer < 3; layer++)
     {
-      uint16_t c = spr.alphaBlend(70 + layer * 80, TH.accent, TH.bg);
+      uint16_t c = spr.alphaBlend(70 + layer * 80, SPLASH_ACCENT, TH.bg);
       for(int x = 0; x < 320; x++)
       {
         float env = 0.35f + 0.65f * sinf(x * 3.1416f / 320);
@@ -751,10 +757,10 @@ void drawSplash(const char *status, int pct)
 
     // Antenna icon: dot with radiating arcs on both sides
     const int cx = 160, cy = 40;
-    spr.fillCircle(cx, cy, 5, TH.accent);
+    spr.fillCircle(cx, cy, 5, SPLASH_ACCENT);
     for(int r = 12; r <= 32; r += 10)
     {
-      uint16_t c = spr.alphaBlend(255 - (r - 12) * 5, TH.accent, TH.bg);
+      uint16_t c = spr.alphaBlend(255 - (r - 12) * 5, SPLASH_ACCENT, TH.bg);
       for(int d = -45; d <= 45; d += 3)
       {
         float ang = d * 0.01745f;
@@ -766,7 +772,7 @@ void drawSplash(const char *status, int pct)
 
     spr.setTextDatum(MC_DATUM);
     spr.setFreeFont(&Orbitron_Light_24);
-    spr.setTextColor(TH.accent, TH.bg);
+    spr.setTextColor(SPLASH_ACCENT, TH.bg);
     spr.drawString(RECEIVER_NAME, 160, 85);
     spr.setTextFont(2);
     spr.setTextColor(TH.text_muted, TH.bg);
@@ -775,8 +781,8 @@ void drawSplash(const char *status, int pct)
     // Status line over a thin progress track
     spr.drawString(status, 160, 154);
     spr.drawFastHLine(100, 164, 120, spr.alphaBlend(80, TH.text_muted, TH.bg));
-    spr.drawFastHLine(100, 164, 120 * pct / 100, TH.accent);
-    spr.drawFastHLine(100, 165, 120 * pct / 100, TH.accent);
+    spr.drawFastHLine(100, 164, 120 * pct / 100, SPLASH_ACCENT);
+    spr.drawFastHLine(100, 165, 120 * pct / 100, SPLASH_ACCENT);
   });
 }
 
