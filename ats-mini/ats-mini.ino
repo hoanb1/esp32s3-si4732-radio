@@ -1425,9 +1425,10 @@ void loop()
   if(bandScanTick()) elapsedSleep = elapsedCommand = currentTime = millis();
 #endif
 
-  // Run clock
+  // Run clock and battery monitor
   needRedraw |= clockTickTime();
   needRedraw |= ipTickTime();
+  needRedraw |= batteryTick();
 
   // Periodically refresh the main screen
   // This covers the case where there is nothing else triggering a refresh

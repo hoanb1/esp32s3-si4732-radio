@@ -1582,7 +1582,7 @@ function applyStatus(d) {
   T('sysNet', `${d.is_ap ? 'AP ' : ''}${d.ssid} · ${d.ip}`);
   const heapKb = Math.round((d.heap_free || 0) / 1024);
   T('heapText', heapKb); T('sysHeap', heapKb);
-  if (d.vbat !== undefined) T('vbatText', d.vbat >= 4.45 ? 'USB' : Number(d.vbat).toFixed(2) + ' V');
+  if (d.vbat !== undefined) T('vbatText', d.vbat > 4.3 ? 'USB' : Number(d.vbat).toFixed(2) + ' V');
   C('syncBadge', d.synced ? 'badge ok' : 'badge warn');
   T('syncText', d.synced ? d.sync_src + ' sync' : 'No clock');
 

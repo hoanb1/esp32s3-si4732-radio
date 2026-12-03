@@ -164,8 +164,10 @@ bool checkStopSeeking();
 
 // Battery.c
 float batteryMonitor();
+bool batteryTick();
 bool drawBattery(int x, int y);
 int batteryPercent();   // V3S, -1 while on external power
+bool ft8AdcOwnsAdc1();
 
 // Scan.c
 void scanRun(uint16_t centerFreq, uint16_t step);
