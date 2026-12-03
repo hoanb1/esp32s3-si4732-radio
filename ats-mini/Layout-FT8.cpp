@@ -248,7 +248,7 @@ static int ft8LastDecodeCount = 0;
 #endif
 static uint8_t ft8ViewMode = FT8_VIEW_DEFAULT;
 static uint8_t ft8DigitalMode = FT8_DIG_OFF;
-static bool ft8SpeakerMuted = false;  // Speaker amplifier off (SI4732 keeps feeding GPIO34); set automatically in FT8/FT4
+static bool ft8SpeakerMuted = false;  // Speaker amplifier off (SI4732 keeps feeding ADC); toggled only by user mute
 static uint8_t ft8AdcVolume = FT8_ADC_VOLUME;   // Speaker off by default in FT8/FT4 (the SI4732 runs loud for the ADC)
 static bool ft8AdcAuto = true;                   // steer ft8AdcVolume from the measured GPIO34 level each slot
 static uint32_t ft8VppSum = 0, ft8VppCnt = 0;    // block Vpp accumulated over the current slot
@@ -1631,8 +1631,6 @@ void ft8SetDigitalMode(uint8_t digMode) {
   if (digMode > FT8_DIG_OFF) digMode = FT8_DIG_OFF;
 #endif
   ft8AbortDecode();
-  // FT8/FT4 run the SI4732 loud for the ADC, so silence the speaker when entering them and restore it when leaving
-  if (digMode != ft8DigitalMode) ft8SpeakerMuted = (digMode != FT8_DIG_OFF);
   if (ft8DigitalMode == FT8_DIG_OFF && digMode != FT8_DIG_OFF) ft8ViewMode = FT8_VIEW_DEFAULT;
   ft8DigitalMode = digMode;
   if (monInitialized) monitor_reset(&liveMon);

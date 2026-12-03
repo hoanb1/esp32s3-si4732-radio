@@ -551,8 +551,8 @@ void doSelectDigit(int16_t enc)
 
 void doVolume(int16_t enc)
 {
-  // In FT8/FT4 the knob sets the decoder level on GPIO34 (the same value the web slider shows);
-  // turning it up also switches the speaker on, the speaker is otherwise off by default
+  // In digital modes the knob sets the decoder level on the ADC (the same value the web slider shows);
+  // turning it up also unmutes the speaker if the user had muted it
   if(isDigitalMode()) {
     // Turning down past the bottom mutes, as turning to 0 does elsewhere
     if(enc < 0 && ft8GetAdcVolume() <= 36) ft8SetSpeakerMuted(true);
