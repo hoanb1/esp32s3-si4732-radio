@@ -248,7 +248,7 @@ static int ft8LastDecodeCount = 0;
 #endif
 static uint8_t ft8ViewMode = FT8_VIEW_DEFAULT;
 static uint8_t ft8DigitalMode = FT8_DIG_OFF;
-static bool ft8SpeakerMuted = false;  // Speaker amplifier off (SI4732 keeps feeding GPIO34); set automatically in FT8/FT4
+static bool ft8SpeakerMuted = false;  // Speaker amplifier off (SI4732 keeps feeding ADC); toggled only by user mute
 static uint8_t ft8AdcVolume = FT8_ADC_VOLUME;   // Speaker off by default in FT8/FT4 (the SI4732 runs loud for the ADC)
 static bool ft8AdcAuto = true;                   // steer ft8AdcVolume from the measured GPIO34 level each slot
 static uint32_t ft8VppSum = 0, ft8VppCnt = 0;    // block Vpp accumulated over the current slot
@@ -456,7 +456,25 @@ static void IRAM_ATTR adcTimerIsr() {
   SENS.sar_meas2_ctrl2.meas2_start_sar = 0;
   SENS.sar_meas2_ctrl2.meas2_start_sar = 1;
 #else
-  uint16_t v = (uint16_t)HAL_FORCE_READ_U32_REG_FIELD(SENS.sar_meas_start1, meas1_data_sar);
+  static uint16_t vbatDiv = 0;
+  static uint8_t vbatPhase = 0;
+  static uint16_t lastAudio = 2048;
+  uint16_t v;
+  if (vbatPhase) {
+    // Collect the VBAT (GPIO35 / ADC1_CH7) sample and switch back to audio (GPIO34 / ADC1_CH6)
+    g_latestVbatRaw = (uint16_t)HAL_FORCE_READ_U32_REG_FIELD(SENS.sar_meas_start1, meas1_data_sar);
+    SENS.sar_meas_start1.sar1_en_pad = (1 << 6);
+    vbatPhase = 0;
+    v = lastAudio;
+  } else {
+    v = (uint16_t)HAL_FORCE_READ_U32_REG_FIELD(SENS.sar_meas_start1, meas1_data_sar);
+    lastAudio = v;
+    if (++vbatDiv >= FT8_ADC_RATE) {
+      vbatDiv = 0;
+      vbatPhase = 1;
+      SENS.sar_meas_start1.sar1_en_pad = (1 << 7);  // ADC1_CH7 = GPIO35 (PIN_VBAT)
+    }
+  }
   SENS.sar_meas_start1.meas1_start_sar = 0;
   SENS.sar_meas_start1.meas1_start_sar = 1;
 #endif
@@ -679,6 +697,14 @@ static bool digStart() {
   return true;
 }
 
+bool ft8AdcOwnsAdc1() {
+#if defined(BOARD_V3S)
+  return false;   // V3S audio is on ADC2 (GPIO11); ADC1 (PIN_VBAT = GPIO4) is free
+#else
+  return adcRunning && !digRunning;
+#endif
+}
+
 static bool adcStart() {
 #if !HAS_FT8_ADC
   return false;                                         // no audio wire on this board
@@ -758,7 +784,7 @@ void ft8Init() {
 
   memset(webWf, 0, sizeof(webWf));
 
-  // Battery is read once before the ADC1 DMA driver takes over the unit
+  // Configure PIN_VBAT attenuation and take an initial reading before adcStart() runs
   analogReadResolution(12);
   analogSetPinAttenuation(PIN_VBAT, ADC_11db);
   g_latestVbatRaw = (uint16_t)analogRead(PIN_VBAT);
@@ -1605,8 +1631,6 @@ void ft8SetDigitalMode(uint8_t digMode) {
   if (digMode > FT8_DIG_OFF) digMode = FT8_DIG_OFF;
 #endif
   ft8AbortDecode();
-  // FT8/FT4 run the SI4732 loud for the ADC, so silence the speaker when entering them and restore it when leaving
-  if (digMode != ft8DigitalMode) ft8SpeakerMuted = (digMode != FT8_DIG_OFF);
   if (ft8DigitalMode == FT8_DIG_OFF && digMode != FT8_DIG_OFF) ft8ViewMode = FT8_VIEW_DEFAULT;
   ft8DigitalMode = digMode;
   if (monInitialized) monitor_reset(&liveMon);

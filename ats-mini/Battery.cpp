@@ -2,7 +2,10 @@
 #include "Themes.h"
 #include "Utils.h"
 
+#define BATT_ADC_READS          10  // ADC reads for average calculation
 #define BATT_ADC_FACTOR      1.702  // ADC correction factor used for the battery monitor
+#define BATT_CHARGE_VOLTS    4.300  // Above this voltage, external USB power / charging is active
+#define BATT_POLL_MS          1000  // How often to refresh battery ADC reading from loop()
 #define BATT_SOC_LEVEL1      3.680  // Battery SOC voltage for 25%
 #define BATT_SOC_LEVEL2      3.780  // Battery SOC voltage for 50%
 #define BATT_SOC_LEVEL3      3.880  // Battery SOC voltage for 75%
@@ -16,6 +19,46 @@ static uint8_t batteryState = 255;
 static float batteryVolts = 4.0;
 
 extern volatile uint16_t g_latestVbatRaw;
+
+//
+// Periodically refresh g_latestVbatRaw from loop() (Core 1, single-threaded)
+// and report whether the charging state or displayed level changed.
+//
+bool batteryTick()
+{
+  static uint32_t lastPollMs = 0;
+  static int8_t lastCharging = -1;
+  static int lastDisplayVal = -999;
+
+  uint32_t now = millis();
+  if (lastPollMs != 0 && (now - lastPollMs) < BATT_POLL_MS)
+    return false;
+  lastPollMs = now;
+
+  // On V3S, PIN_VBAT (GPIO4) is on ADC1 while FT8 audio (GPIO11) is on ADC2,
+  // so ADC1 is always safe to read directly. On classic ESP32, adcTimerIsr()
+  // updates g_latestVbatRaw once per second while it owns ADC1; otherwise read directly.
+  if (!ft8AdcOwnsAdc1())
+  {
+    uint32_t sum = 0;
+    for (int i = 0; i < BATT_ADC_READS; i++)
+      sum += (uint16_t)analogRead(PIN_VBAT);
+    g_latestVbatRaw = (uint16_t)(sum / BATT_ADC_READS);
+  }
+
+  float v = batteryMonitor();
+  int8_t charging = (v > BATT_CHARGE_VOLTS) ? 1 : 0;
+#if defined(BOARD_V3S)
+  int displayVal = batteryPercent();
+#else
+  int displayVal = charging ? -1 : (int)batteryState;
+#endif
+
+  bool changed = (lastCharging != -1) && (charging != lastCharging || displayVal != lastDisplayVal);
+  lastCharging = charging;
+  lastDisplayVal = displayVal;
+  return changed;
+}
 
 //
 // Measure and return battery voltage
@@ -74,7 +117,7 @@ int batteryPercent()
 
   batteryMonitor();
   if(switchThemeEditor()) batteryVolts = 4.0;
-  if(batteryVolts > 4.3) return -1;
+  if(batteryVolts > BATT_CHARGE_VOLTS) return -1;
 
   if(batteryVolts <= curve[0].volts) return 0;
   for(int i = 1 ; i < 5 ; i++)
@@ -113,8 +156,8 @@ bool drawBattery(int x, int y)
 
   // The hardware has a load sharing circuit to allow simultaneous charge and power
   // With USB(5V) connected the voltage reading will be approx. VBUS - Diode Drop = 4.65V
-  // If the average voltage is greater than 4.3V, show ligtning on the display
-  if(batteryVolts > 4.3)
+  // If the average voltage is greater than BATT_CHARGE_VOLTS (4.3V), show lightning on the display
+  if(batteryVolts > BATT_CHARGE_VOLTS)
   {
     spr.fillRoundRect(x + 2, y + 3, 24, 10, 2, TH.batt_charge);
     spr.drawLine(x + 9 + 8, y + 1, x + 9 + 6, y + 1 + 5, TH.bg);
