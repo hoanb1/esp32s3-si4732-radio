@@ -132,6 +132,7 @@ static uint32_t splashAt = 0;
 
 void setup()
 {
+  ft8TxSafeBoot();   // PA enable and T/R relay low before anything else (Si5351 CLK2 is forced off right after its init)
   // Enable serial port
   Serial.begin(115200);
   webLogSetEnabled(true);   // optionsLoad() applies the saved choice later in setup
@@ -195,6 +196,7 @@ void setup()
 
   // Optional Si5351 reference clock for the SI4732 (must run before its reset)
   extRefBegin();
+  ft8TxSafeBootRf();   // Si5351 CLK2 explicitly off
 
 #if defined(BOARD_V3S)
   // Install the GPIO ISR service before the audio timer starts. It is set up through the 1 KB IPC

@@ -140,14 +140,28 @@ static uint32_t txSlotNow(uint32_t *intoMs) {
 static uint32_t txSlotNo = UINT32_MAX;   // slot of the last queued message
 static void txEvent(const char *fmt, ...);   // web page event log, below
 
+// PA safety: the Si5351 gives +4..+10 dBm, the PA modules take 0 dBm max and have no protection.
+static bool txPaConfirmed = false;    // owner confirmed "PA has attenuator + LPF + load" since boot (never saved)
+static uint8_t txAttDb = 0;           // attenuator between CLK2 and the PA, dB (saved); only used for the warning
+#define TX_LIMIT_DEFAULT_MS 30000     // continuous carrier / tone test limit
+
+static int txDrvDbm() { static const int8_t d[4] = {4, 6, 8, 10}; return d[txDrv & 3]; }   // approx. CLK2 into 50 ohm
+static int txPaInDbm() { return txDrvDbm() - (int)txAttDb; }
+
 static bool txAllowed() {
   if (!HAS_TX) {
     Serial.println("[TX] No transmitter on this board");
     return false;
   }
-  if (txEnabled) return true;
-  Serial.println("[TX] Transmit is disabled (Ke1 or the Enable TX box on the web page)");
-  return false;
+  if (!txEnabled) {
+    Serial.println("[TX] Transmit is disabled (Ke1 or the Enable TX box on the web page)");
+    return false;
+  }
+  if (!txPaConfirmed) {
+    Serial.println("[TX] PA not confirmed this boot: it must have attenuator + LPF + load; then send KY1");
+    return false;
+  }
+  return true;
 }
 
 static double xtalHz() { return TX_XTAL_HZ * (1.0 + txPpm10 * 1e-7); }
@@ -195,6 +209,38 @@ static void txRelay(bool tx) {
   if (!init) { digitalWrite(TX_RELAY_PIN, LOW); pinMode(TX_RELAY_PIN, OUTPUT); init = true; }
   digitalWrite(TX_RELAY_PIN, tx ? HIGH : LOW);
 }
+
+// PA enable (GPIO12 on classic): low at boot and whenever not transmitting
+static void txPa(bool on) {
+  if (TX_PA_EN_PIN < 0) return;
+  digitalWrite(TX_PA_EN_PIN, on ? HIGH : LOW);
+  pinMode(TX_PA_EN_PIN, OUTPUT);
+}
+
+// Everything that can radiate off: CLK2, APLL GPIO output, then PA, then relay. Safe to call at any time.
+static void txForceOff() {
+  si5351Enable(SI5351_TX_CLK, false);
+#if HAS_APLL_TX
+  if (!txSi()) {   // APLL source: GPIO output and APLL off
+    gpio_set_direction(GPIO_NUM_0, GPIO_MODE_INPUT);
+    if (txPin > 0) {
+      esp_rom_gpio_connect_out_signal(txPin, SIG_GPIO_OUT_IDX, false, false);
+      gpio_set_direction((gpio_num_t)txPin, GPIO_MODE_INPUT);
+    }
+    rtc_clk_apll_enable(false);
+  }
+#endif
+  txPa(false);
+  if (TX_RELAY_PIN >= 0) { digitalWrite(TX_RELAY_PIN, LOW); pinMode(TX_RELAY_PIN, OUTPUT); }
+}
+
+// Earliest boot: PA and relay low before anything else
+void ft8TxSafeBoot() {
+  if (TX_PA_EN_PIN >= 0) { digitalWrite(TX_PA_EN_PIN, LOW); pinMode(TX_PA_EN_PIN, OUTPUT); }
+  if (TX_RELAY_PIN >= 0) { digitalWrite(TX_RELAY_PIN, LOW); pinMode(TX_RELAY_PIN, OUTPUT); }
+}
+// After the Si5351 init: CLK2 explicitly disabled
+void ft8TxSafeBootRf() { if (HAS_TX) si5351Enable(SI5351_TX_CLK, false); }
 
 static bool txPlan() {
   if (!HAS_TX) return false;
@@ -305,18 +351,53 @@ static void txRadioOn() {
   Serial.println("[TX] SI4732 restarted after TX");
 }
 
-static void txStart() {
+// TX time limit: independent esp_timer, forces everything off even if the TX task or loop hangs
+#define TX_PA_SETTLE_MS 20
+static void txStop();
+static esp_timer_handle_t txWdt = NULL;
+static void txWdtCb(void *) {
+  Serial.println("[TX] TIME LIMIT reached: forced off");
+  if (txTask) txAbort = true;
+  txStop();
+  txForceOff();
+}
+static void txWdtArm(uint32_t ms) {
+  if (!txWdt) {
+    esp_timer_create_args_t a = {};
+    a.callback = txWdtCb;
+    a.name = "txwdt";
+    if (esp_timer_create(&a, &txWdt) != ESP_OK) { txWdt = NULL; return; }
+  }
+  esp_timer_stop(txWdt);
+  esp_timer_start_once(txWdt, (uint64_t)ms * 1000);
+}
+static void txWdtDisarm() { if (txWdt) esp_timer_stop(txWdt); }
+
+// Key order: relay, PA on, settle, then RF. limitMs = longest this transmission may last.
+static void txStart(uint32_t limitMs = TX_LIMIT_DEFAULT_MS) {
   if (txOn || !HAS_TX) return;
+  if (!txEnabled || !txPaConfirmed) { txForceOff(); return; }
   if (txSi()) {
-    txRelay(true);                          // antenna to the PA first, then RF
+    txRelay(true);                          // antenna to the PA first, then PA, then RF
     vTaskDelay(pdMS_TO_TICKS(TX_RELAY_SETTLE_MS));
-    si5351Drive(SI5351_TX_CLK, txDrv);
-    si5351Enable(SI5351_TX_CLK, true);
+    txPa(true);
+    vTaskDelay(pdMS_TO_TICKS(TX_PA_SETTLE_MS));
+    if (!si5351Drive(SI5351_TX_CLK, txDrv) || !si5351Enable(SI5351_TX_CLK, true)) {
+      Serial.println("[TX] Si5351 not answering: aborted, all off");
+      txForceOff();
+      return;
+    }
     txOn = true;
+    txWdtArm(limitMs);
+    Serial.printf("[TX] ON: CLK2 drive %u mA (~%+d dBm), attenuator %u dB, est. PA input %+d dBm, limit %lu s\r\n",
+                  2 + 2 * txDrv, txDrvDbm(), txAttDb, txPaInDbm(), (unsigned long)(limitMs / 1000));
+    if (txPaInDbm() > 0) Serial.println("[TX] WARNING: estimated PA input is above 0 dBm (module limit): add attenuation or lower the drive");
     return;
   }
 #if HAS_APLL_TX
   txRadioOff();
+  txPa(true);
+  vTaskDelay(pdMS_TO_TICKS(TX_PA_SETTLE_MS));
   periph_module_enable(PERIPH_I2S0_MODULE);
   rtc_clk_apll_enable(true);
   rtc_clk_apll_coeff_set(plan.odiv, plan.sdm & 0xFF, (plan.sdm >> 8) & 0xFF, (plan.sdm >> 16) - 4);
@@ -344,13 +425,18 @@ static void txStart() {
     I2S0.conf.tx_start = 1;                // BCK runs while TX is started, even with an empty FIFO
   }
   txOn = true;
+  txWdtArm(limitMs);
+  Serial.printf("[TX] ON: APLL output, limit %lu s\r\n", (unsigned long)(limitMs / 1000));
 #endif
 }
 
 static void txStop() {
-  if (!txOn) return;
+  txWdtDisarm();
+  if (!txOn) { txForceOff(); return; }      // every early return still ends with everything off
   if (txSi()) {
-    si5351Enable(SI5351_TX_CLK, false);     // RF off first, then the antenna back to the SI4732
+    si5351Enable(SI5351_TX_CLK, false);     // reverse order: CLK2 off, PA off, relay back to the SI4732
+    vTaskDelay(pdMS_TO_TICKS(5));
+    txPa(false);
     vTaskDelay(pdMS_TO_TICKS(5));
     txRelay(false);
     txOn = false;
@@ -371,6 +457,7 @@ static void txStop() {
   }
   I2S0.clkm_conf.clk_en = 0;
   rtc_clk_apll_enable(false);
+  txPa(false);
 #endif
   txOn = false;
 }
@@ -399,7 +486,7 @@ static void txMessageTask(void *) {
   txWaitUntil(t0);
   if (!txAbort) {
     txSetTone(txTones[0]);
-    txStart();
+    txStart(16000);
     for (int i = 0; i < FT8_NN && !txAbort; i++) {
       txWaitUntil(t0 + (int64_t)i * 160000);
       txSetTone(txTones[i]);
@@ -413,6 +500,7 @@ static void txMessageTask(void *) {
     WiFi.reconnect();
   }
   Serial.printf("[TX] '%s' %s\r\n", txText, txAbort ? "aborted" : "sent");
+  txStop();   // every exit path ends with CLK2, PA and relay off
   txTask = NULL;
   vTaskDelete(NULL);
 }
@@ -454,7 +542,7 @@ static void txWsprTask(void *) {
     si5351SetCentiHz(SI5351_TX_CLK, (uint64_t)llround((wsprBase + wsprSym[0] * WSPR_TONE_HZ) * 100.0));
     wsprWaitUntil(t0);
     if (txAbort) break;
-    txStart();
+    txStart(120000);
     for (int i = 0; i < WSPR_NN && !txAbort; i++) {
       wsprWaitUntil(t0 + llround(i * 682666.6667));
       si5351SetCentiHz(SI5351_TX_CLK, (uint64_t)llround((wsprBase + wsprSym[i] * WSPR_TONE_HZ) * 100.0));
@@ -470,6 +558,7 @@ static void txWsprTask(void *) {
     }
   }
   Serial.printf("[WSPR] %s\r\n", txAbort ? "aborted" : "done");
+  txStop();
   txTask = NULL;
   vTaskDelete(NULL);
 }
@@ -491,7 +580,7 @@ static void txRelayTestTask(void *) {
 static void txToneTestTask(void *) {
   // Tones 0..7 for 2 s each, so a waterfall shows the 8-step ladder
   txSetTone(0);
-  txStart();
+  txStart(20000);
   for (int k = 0; k < 8 && !txAbort; k++) {
     txSetTone(k);
     Serial.printf("[TX] tone %d = %.2f Hz\r\n", k, plan.baseHz + k * plan.stepsPerTone * plan.stepHz);
@@ -531,6 +620,7 @@ static void txSave() {
   p.putChar("pin", txPin);
   p.putUChar("src", txSrc);
   p.putUChar("drv", txDrv);
+  p.putUChar("att", txAttDb);
   p.putUShort("audio", txAudioHz);
   p.putBool("off", txOffsetOn);
   p.putUShort("olo", txRangeLo);
@@ -550,6 +640,7 @@ static void txLoad() {
   txPin = p.getChar("pin", 0);
   txSrc = p.getUChar("src", 0);
   txDrv = p.getUChar("drv", 0); if (txDrv > 3) txDrv = 0;
+  txAttDb = p.getUChar("att", 0); if (txAttDb > 60) txAttDb = 0;
   txAudioHz = p.getUShort("audio", 1500);
   txOffsetOn = p.getBool("off", true);
   txRangeLo = constrain(p.getUShort("olo", 300), 200, 2850);
@@ -852,6 +943,19 @@ void ft8TxCommand(const char *args) {
       Serial.printf("[TX] Transmit %s\r\n", txEnabled ? "ENABLED" : "disabled");
       txEvent("TX %s", txEnabled ? "enabled" : "disabled");
       break;
+    case 'Y':   // KY1: confirm the PA has attenuator + LPF + load (this boot only, never saved); KY0 withdraws it
+      txPaConfirmed = atoi(args) != 0;
+      if (!txPaConfirmed) { autoMode = 0; txHalt(); }
+      Serial.printf("[TX] PA %s (est. PA input %+d dBm: drive %u mA, attenuator %u dB)\r\n", txPaConfirmed ? "CONFIRMED" : "not confirmed",
+                    txPaInDbm(), 2 + 2 * txDrv, txAttDb);
+      if (txPaConfirmed && txPaInDbm() > 0) Serial.println("[TX] WARNING: estimated PA input is above 0 dBm: set KA<dB> or lower KD");
+      txEvent("PA %s", txPaConfirmed ? "confirmed" : "not confirmed");
+      break;
+    case 'A':   // KA<dB>: attenuator between CLK2 and the PA (saved); only used to estimate the PA input level
+      txAttDb = constrain(atoi(args), 0, 60);
+      txSave();
+      Serial.printf("[TX] attenuator %u dB, est. PA input %+d dBm%s\r\n", txAttDb, txPaInDbm(), txPaInDbm() > 0 ? "  WARNING: above 0 dBm" : "");
+      break;
     case 'f':   // Kf<Hz>: debug, fixed RF frequency of tone 0 (Kf0 = follow the dial again)
       txFreqHz = atof(args);
       txReplan();
@@ -919,8 +1023,9 @@ void ft8TxCommand(const char *args) {
       delay(2000);
       txRadioOn();
       break;
-    case 'c':   // Kc[tone]: steady carrier on a tone (0..7)
+    case 'c':   // Kc[tone] y: steady carrier on a tone (0..7), needs the explicit "y" every time, stops after 30 s
     {
+      if (!strchr(args, 'y')) { Serial.println("[TX] Carrier needs confirmation: Kc<tone> y  (PA has attenuator + LPF + load?)"); break; }
       if (!txAllowed() || !txPlanReady()) break;
       int k = constrain(atoi(args), 0, 7);
       txSetTone(k);
@@ -1027,6 +1132,10 @@ void ft8TxPoll() {
   txLoad();
   static bool relayInit = false;
   if (!relayInit && txSi()) { txRelay(false); relayInit = true; }   // relay released (receive) from boot on
+  if (!txOn && !txTask) {   // nothing may radiate while idle: re-assert the PA off (cheap, catches any fault path)
+    static uint32_t lastIdle = 0;
+    if (millis() - lastIdle > 1000) { lastIdle = millis(); txPa(false); }
+  }
   if (radioDown && !txOn) txRadioOn();
   // Keep the plan in step with the dial so the web page shows whether this frequency can be sent
   static uint32_t lastCheck = 0;
@@ -1067,6 +1176,9 @@ static String txStatusJson() {
            txOn ? "true" : "false",
            txTask ? "true" : "false", txTask ? txText : "");
   out += b;
+  snprintf(b, sizeof(b), "\"paok\":%s,\"att\":%u,\"pain\":%d,\"pa\":%s,", txPaConfirmed ? "true" : "false", txAttDb, txPaInDbm(),
+           (TX_PA_EN_PIN >= 0 && digitalRead(TX_PA_EN_PIN)) ? "true" : "false");
+  out += b;
   snprintf(b, sizeof(b), "\"offset\":%s,\"olo\":%u,\"ohi\":%u,\"pick\":%.2f,", txOffsetOn ? "true" : "false", txRangeLo, txRangeHi, txPickHz);
   out += b;
   snprintf(b, sizeof(b), "\"qso\":\"%s\",\"dx\":\"%s\",\"rpt_sent\":\"%s\",\"rpt_rcvd\":\"%s\",\"auto\":%u,\"auto_qsos\":%u,\"seq\":%lu,\"events\":[",
@@ -1103,6 +1215,7 @@ void ft8TxRegisterWeb(AsyncWebServer &server) {
       }
       if (param("off").length()) { snprintf(line, sizeof(line), "O%ld %ld %ld", param("off").toInt() ? 1L : 0L, param("olo").toInt(), param("ohi").toInt()); txWebPush(line); }
       if (param("audio").length()) { snprintf(line, sizeof(line), "o%ld", param("audio").toInt()); txWebPush(line); }
+      if (param("att").length()) { snprintf(line, sizeof(line), "A%ld", param("att").toInt()); txWebPush(line); }
       if (param("drv").length()) { snprintf(line, sizeof(line), "D%ld", param("drv").toInt()); txWebPush(line); }
       if (param("src").length()) { snprintf(line, sizeof(line), "S%ld", param("src").toInt()); txWebPush(line); }
       if (param("pin").length()) { snprintf(line, sizeof(line), "p%ld", param("pin").toInt()); txWebPush(line); }
@@ -1114,6 +1227,8 @@ void ft8TxRegisterWeb(AsyncWebServer &server) {
     } else if (action == "answer") {
       snprintf(line, sizeof(line), "a %s", param("call").c_str());
       txWebPush(line);
+    } else if (action == "paconfirm") {
+      txWebPush(param("on") == "0" ? "Y0" : "Y1");
     } else if (action == "enable") {
       txWebPush(param("on") == "1" ? "e1" : "e0");
     } else if (action == "auto") {
@@ -1142,6 +1257,9 @@ void ft8TxRegisterWeb(AsyncWebServer &server) {
 
 #else   // !HAS_TX: receive-only board. Only the station settings (callsign, grid: PSK reporter, map) and
         // the WSPR spots posted by an off-radio decoder remain; no transmit code is compiled in.
+
+void ft8TxSafeBoot() {}
+void ft8TxSafeBootRf() {}
 
 static char myCall[12] = "";
 static char myGrid[5] = "";

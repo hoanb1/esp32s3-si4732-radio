@@ -11,6 +11,8 @@
 
 // Handle one serial 'K' command line (text after the 'K'); prints its result.
 void ft8TxCommand(const char *args);
+void ft8TxSafeBoot();     // first thing in setup(): PA enable and T/R relay low
+void ft8TxSafeBootRf();   // after the Si5351 init: CLK2 off
 bool ft8TxBusy();   // carrier or FT8 message being sent
 
 // QSO sequencer hooks, called by the live decoder: each decoded message, then once per slot

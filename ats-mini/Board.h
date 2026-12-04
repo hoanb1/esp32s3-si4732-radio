@@ -40,6 +40,7 @@
 #define HAS_APLL_TX   0             // ESP32 APLL RF output (classic ESP32 only)
 #define HAS_TX        0             // Si5351 CLK2 / PA transmit path not fitted yet
 #define TX_RELAY_PIN  -1
+#define TX_PA_EN_PIN  -1            // no PA enable on this board
 
 // SI4732 crystal error default in 0.1 ppm: not measured on this board yet
 #define RX_PPM_CAL10_DEFAULT 0
@@ -86,6 +87,8 @@
 #define HAS_APLL_TX   1
 #define HAS_TX        1
 #define TX_RELAY_PIN  26            // T/R relay module, active high
+// PA enable, active high. GPIO12 is the MTDI flash-voltage strap: needs an external pull-down, must be LOW at boot
+#define TX_PA_EN_PIN  12
 
 // SI4732 crystal error default in 0.1 ppm, measured on this board (see ats-mini.ino)
 #define RX_PPM_CAL10_DEFAULT 8929
