@@ -14,13 +14,15 @@ static const char * const v3sUnitDesc[] = { "Auto", "kHz", "MHz" };  // FREQ_UNI
 enum { PG_ROOT, PG_RECEIVER, PG_FT8, PG_DISPLAY, PG_NETWORK, PG_SYSTEM, PG_DSP, PG_FM,
        PG_CLEAR, PG_CAL, PG_MEMACT, PG_PREACT, PG_MEMCAT, PG_GROUPSHOW,
        PG_DELOK, PG_REPOK, PG_RSTOK, PG_TEXT, PG_POWER,
-       PG_SCANACT, PG_SCANSLOT, PG_SCANREP, PG_SSTV, PG_COUNT };
+       PG_SCANACT, PG_SCANSLOT, PG_SCANREP, PG_SSTV,
+       PG_WEFAX, PG_COUNT };
 
 enum { ACT_PAGE, ACT_EDIT, ACT_CLEAR, ACT_STATION, ACT_EIBI, ACT_ABOUT, ACT_CAL,
        ACT_MEMSAVE, ACT_MEMREN, ACT_MEMDEL, ACT_MEMRST, ACT_MEMCONFIRM, ACT_MEMCAT, ACT_MEMEDIT,
        ACT_TEXTREV, ACT_TEXTCLEAR, ACT_POWER,
        ACT_SCANSAVE, ACT_SCANNAME, ACT_SCANSLOT, ACT_SCANCLOSE,
-       ACT_SSTVBROWSE, ACT_SSTVLIVE, ACT_UPDATE, ACT_RIGCTL };
+       ACT_SSTVBROWSE, ACT_SSTVLIVE, ACT_UPDATE, ACT_RIGCTL,
+       ACT_FAXSTART, ACT_FAXSTOP, ACT_FAXSLANT };
 
 struct V3sItem
 {
@@ -63,6 +65,13 @@ static const V3sItem v3sSstvItems[] =
 {
   {"Browse images", VI_IMAGE14, ACT_SSTVBROWSE, 0},
   {"Live image", VI_PLAY, ACT_SSTVLIVE, 0},
+};
+static const V3sItem v3sWefaxItems[] =
+{
+  {"Start now", VI_PLAY, ACT_FAXSTART, 0},
+  {"Stop", VI_CLEAR, ACT_FAXSTOP, 0},
+  {"Slant +10 ppm", VI_UP, ACT_FAXSLANT, 1},
+  {"Slant -10 ppm", VI_DOWN, ACT_FAXSLANT, 0},
 };
 static const V3sItem v3sDisplayItems[] =
 {
@@ -143,6 +152,7 @@ static const V3sItem v3sMemCatItems[] =
   {"VOLMET", VI_INFO, ACT_MEMCAT, PRESET_VOLMET},
   {"NCDXF beacon", VI_SEND, ACT_MEMCAT, PRESET_BEACON},
   {"Coast/Maritime", VI_SCAN, ACT_MEMCAT, PRESET_COAST},
+  {"Weather fax", VI_IMAGE14, ACT_MEMCAT, PRESET_WEFAX},
   {"Edit entries", VI_PENCIL, ACT_MEMEDIT, 0},
 };
 static_assert(ITEM_COUNT(v3sMemCatItems) == PRESET_CATEGORIES + 1, "one row per category and the edit switch");
@@ -195,6 +205,7 @@ static const struct
   V3S_PAGE("Save to slot", VI_SAVE12, PG_SCANACT, v3sScanSlotItems),
   V3S_PAGE("Replace?", VI_SAVE12, PG_SCANSLOT, v3sScanRepItems),
   V3S_PAGE("SSTV", VI_IMAGE14, PG_ROOT, v3sSstvItems),
+  V3S_PAGE("WEFAX", VI_IMAGE14, PG_ROOT, v3sWefaxItems),
 };
 static_assert(ITEM_COUNT(v3sPages) == PG_COUNT, "one entry per page");
 
@@ -506,12 +517,13 @@ void v3sSeek(int dir)
   prefsRequestSave(SAVE_CUR_BAND);
 }
 
-// The knob in the content area: FT8/FT4 views, SSTV images, text decoder scrolling
+// The knob in the content area: FT8/FT4 views, SSTV images, text and WEFAX scrolling
 void v3sContentTurn(int dir)
 {
   uint8_t dig = ft8GetDigitalMode();
   if(dig == FT8_DIG_SSTV) sstvBrowse(dir);
   else if(ft8IsTextDig(dig)) textRxScroll(-dir);
+  else if(dig == FT8_DIG_WEFAX) wefaxScroll(-dir * 32);
   else if(dig != FT8_DIG_OFF) ft8SetViewMode(ft8GetViewMode() + (dir > 0 ? 1 : FT8_VIEW_COUNT - 1));
 }
 
@@ -688,7 +700,7 @@ static void v3sOpenDirect(uint8_t page)
 static void v3sMoreOpen()
 {
   uint8_t dig = ft8GetDigitalMode();
-  v3sOpenDirect(dig == FT8_DIG_SSTV ? PG_SSTV : ft8IsTextDig(dig) ? PG_TEXT : PG_FT8);
+  v3sOpenDirect(dig == FT8_DIG_SSTV ? PG_SSTV : dig == FT8_DIG_WEFAX ? PG_WEFAX : ft8IsTextDig(dig) ? PG_TEXT : PG_FT8);
 }
 
 // One level up; the parent keeps the row that opened the page
@@ -713,12 +725,14 @@ static const char *v3sItemOff(const V3sItem &it)
   if(it.act == ACT_PAGE && it.arg == PG_DSP)
     return(digital ? "decoder on" : currentMode == FM ? "AM/SSB only" : nullptr);
   if((edit && it.arg == CMD_FT8VIEW) || (it.act == ACT_PAGE && it.arg == PG_CLEAR))
-    return(digital && ft8GetDigitalMode() != FT8_DIG_SSTV && !ft8IsTextDig(ft8GetDigitalMode())
+    return(digital && ft8GetDigitalMode() != FT8_DIG_SSTV && !ft8IsFreeDig(ft8GetDigitalMode())
       ? nullptr : "FT8/FT4 only");
   if(it.act == ACT_TEXTREV)
     return(ft8GetDigitalMode() == FT8_DIG_RTTY ? nullptr : "RTTY only");
   if(it.act == ACT_TEXTCLEAR)
     return(ft8IsTextDig(ft8GetDigitalMode()) ? nullptr : "text modes only");
+  if(it.act == ACT_FAXSTART || it.act == ACT_FAXSTOP || it.act == ACT_FAXSLANT)
+    return(ft8GetDigitalMode() == FT8_DIG_WEFAX ? nullptr : "WEFAX only");
   if(it.act == ACT_PAGE && it.arg == PG_FM)
     return(currentMode == FM ? nullptr : "FM only");
   return(v3sMemOff(it.act));
@@ -770,6 +784,15 @@ static void v3sActivate()
       break;
     case ACT_TEXTREV: textRxSetReverse(!textRxReverse()); break;
     case ACT_RIGCTL:  optionSetRigCtl(!optionRigCtl()); break;
+    case ACT_FAXSTART:
+      wefaxStart();
+      currentCmd = CMD_NONE;
+      break;
+    case ACT_FAXSTOP:
+      wefaxStop();
+      currentCmd = CMD_NONE;
+      break;
+    case ACT_FAXSLANT: wefaxSetPpm(wefaxPpm() + (it.arg ? 10 : -10)); break;
     case ACT_TEXTCLEAR:
       textRxClear();
       currentCmd = CMD_NONE;
@@ -982,6 +1005,7 @@ static int v3sSavedChoice(uint16_t cmd)
                                   v3sSnap.digital == FT8_DIG_SSTV ? 5 :
                                   v3sSnap.digital == FT8_DIG_CW ? 7 : v3sSnap.digital == FT8_DIG_RTTY ? 8 :
                                   v3sSnap.digital == FT8_DIG_NAVTEX ? 9 :
+                                  v3sSnap.digital == FT8_DIG_WEFAX ? 10 :
                                   v3sSnap.bands[v3sSnap.bandIdx].bandwidthIdx == 0 ? 6 : 1);
     return(v3sSnap.mode == AM ? 2 : 0);
   }
@@ -1060,6 +1084,7 @@ static void v3sItemValue(const V3sItem &it, V3sRow &r)
     strlcpy(v, optionRigCtl() ? "On" : "Off", n);
     if(optionRigCtl()) r.flags |= V3ROW_GOOD;
   }
+  else if(it.act == ACT_FAXSLANT) snprintf(v, n, "%+d ppm", wefaxPpm());
   else if(it.act == ACT_EIBI) strlcpy(v, eibiAvailable() ? "loaded" : "not loaded", n);
   else if(it.act == ACT_ABOUT) snprintf(v, n, "v%d.%02d", VER_APP / 100, VER_APP % 100);
   else if(it.act == ACT_STATION)

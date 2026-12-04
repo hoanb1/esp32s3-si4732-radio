@@ -2,7 +2,7 @@
 
 ## V3S audio wire to IO11
 
-The `v3s` firmware samples the receiver audio with the ESP32-S3 ADC. FT8/FT4 decoding, web audio and the web waterfall need this one wire:
+The `v3s` firmware samples the receiver audio with the ESP32-S3 ADC. FT8/FT4 decoding, the SSTV, CW, RTTY, NAVTEX and WEFAX decoders, web audio and the web waterfall need this one wire:
 
 | From | To |
 |------|----|

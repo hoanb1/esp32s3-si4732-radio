@@ -8,7 +8,8 @@
 
 const char *const presetCategoryName[PRESET_CATEGORIES] =
 {
-  "memory", "ft8", "hamcw", "hamdig", "hamssb", "time", "fm", "vov", "swbc", "volmet", "beacon", "coast"
+  "memory", "ft8", "hamcw", "hamdig", "hamssb", "time", "fm", "vov", "swbc", "volmet", "beacon", "coast",
+  "wefax"
 };
 
 MemoryExtra memoryExtras[MEMORY_COUNT];
@@ -158,6 +159,24 @@ static const FixedPreset fixedPresets[] =
   {744, PRESET_COAST, USB, 12290000, "Distress 12290", "Listen only"},
   {723, PRESET_COAST, USB, 12359000, "Vishipel weather 12359", "Hai Phong, Da Nang, HCMC"},
   {745, PRESET_COAST, USB, 16420000, "Distress 16420", "Listen only"},
+  // Weather fax: the USB dial, 1.9 kHz below the assigned frequency of the NWS list
+  // "Worldwide Marine Radiofacsimile Broadcast Schedules" (docs/source/manual.md)
+  {800, PRESET_WEFAX, USB, 3620600, "JMH Tokyo 3620.6", "Fax; listed 3622.5"},
+  {806, PRESET_WEFAX, USB, 4197850, "XSQ Guangzhou 4197.85", "Fax; listed 4199.75"},
+  {803, PRESET_WEFAX, USB, 5855600, "HLL2 Seoul 5855.6", "Fax; listed 5857.5"},
+  {809, PRESET_WEFAX, USB, 7393100, "HSW64 Bangkok 7393.1", "Fax; listed 7395, may be carrier"},
+  {804, PRESET_WEFAX, USB, 7431600, "HLL2 Seoul 7431.6", "Fax; listed 7433.5"},
+  {801, PRESET_WEFAX, USB, 7793100, "JMH Tokyo 7793.1", "Fax; listed 7795"},
+  {815, PRESET_WEFAX, USB, 7878100, "DDK3 Hamburg 7878.1", "Fax; listed 7880, 850 Hz shift"},
+  {807, PRESET_WEFAX, USB, 8410600, "XSQ Guangzhou 8410.6", "Fax; listed 8412.5"},
+  {812, PRESET_WEFAX, USB, 8680100, "NMC Pt Reyes 8680.1", "Fax; listed 8682"},
+  {805, PRESET_WEFAX, USB, 9163100, "HLL2 Seoul 9163.1", "Fax; listed 9165"},
+  {814, PRESET_WEFAX, USB, 9980600, "KVM70 Honolulu 9980.6", "Fax; listed 9982.5"},
+  {810, PRESET_WEFAX, USB, 11028100, "VMC Australia 11028.1", "Fax; listed 11030"},
+  {808, PRESET_WEFAX, USB, 12627350, "XSQ Guangzhou 12627.35", "Fax; listed 12629.25"},
+  {813, PRESET_WEFAX, USB, 12784100, "NMC Pt Reyes 12784.1", "Fax; listed 12786"},
+  {811, PRESET_WEFAX, USB, 13918100, "VMC Australia 13918.1", "Fax; listed 13920"},
+  {802, PRESET_WEFAX, USB, 13986600, "JMH Tokyo 13986.6", "Fax; listed 13988.5"},
 };
 
 #define DIAL_ROWS   ((int)ITEM_COUNT(DIGITAL_FREQS))
@@ -223,6 +242,7 @@ static void defaultPreset(int idx, Preset *p)
 #if defined(BOARD_V3S)
   if(strstr(f.name, " RTTY ")) p->dig = FT8_DIG_RTTY;   // The text decoder starts with it
   if(!strncmp(f.name, "NAVTEX ", 7)) p->dig = FT8_DIG_NAVTEX;
+  if(f.category == PRESET_WEFAX) p->dig = FT8_DIG_WEFAX;
 #endif
 }
 
@@ -328,7 +348,7 @@ void presetFormatName(char *buf, size_t len, uint32_t freqHz, uint8_t mode, uint
   const char *modeName = dig == FT8_DIG_FT8 ? "FT8" : dig == FT8_DIG_FT4 ? "FT4" : dig == FT8_DIG_SSTV ? "SSTV" :
 #if defined(BOARD_V3S)
                          dig == FT8_DIG_CW ? "CW" : dig == FT8_DIG_RTTY ? "RTTY" :
-                         dig == FT8_DIG_NAVTEX ? "NAVTEX" :
+                         dig == FT8_DIG_NAVTEX ? "NAVTEX" : dig == FT8_DIG_WEFAX ? "WEFAX" :
 #endif
                          mode < getTotalModes() ? bandModeDesc[mode] : "?";
 

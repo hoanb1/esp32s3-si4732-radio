@@ -457,7 +457,7 @@ static uint32_t logInternal(const char *when)
 // Waits for the loop task to quiet the radio and for the tasks that end then
 static void enterUpdateMode()
 {
-  static const char * const ending[] = { "ft8_adc", "ft8_dig", "ft8_dec", "textrx", "sstv" };
+  static const char * const ending[] = { "ft8_adc", "ft8_dig", "ft8_dec", "textrx", "sstv", "wefax" };
   ramBefore = logInternal("before");
   installing = true;
   uint32_t start = millis();

@@ -22,8 +22,12 @@
 #define FT8_DIG_RTTY        5   // RTTY text decoder, V3S only
 #define FT8_DIG_NAVTEX      6   // NAVTEX (SITOR-B) text decoder, V3S only
 
+#define FT8_DIG_WEFAX       7   // HF weather fax receive, V3S only
+
 // The CW, RTTY and NAVTEX decoders: no fixed dial, they stay on while tuning
 #define ft8IsTextDig(d) ((d) == FT8_DIG_CW || (d) == FT8_DIG_RTTY || (d) == FT8_DIG_NAVTEX)
+// Decoders without a fixed dial: they stay on while tuning
+#define ft8IsFreeDig(d) (ft8IsTextDig(d) || (d) == FT8_DIG_WEFAX)
 
 struct FT8MessageEntry {
   char timeStr[12];

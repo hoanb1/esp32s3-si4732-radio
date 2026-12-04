@@ -17,6 +17,7 @@
 #include "PskReporter.h"
 #include "SstvRx.h"
 #include "DecodeRx.h"
+#include "WefaxRx.h"
 
 #include "Si5351Ctl.h"
 #include <Preferences.h>
@@ -605,6 +606,7 @@ static void adcTask(void *arg) {
 #ifdef BOARD_V3S
         sstvFeed(acc);
         textRxFeed(acc);
+        wefaxFeed(acc);
         static bool webAudWas = false;
         if (ring && !webAudWas) webAudDc = acc;   // start at the present DC level: no thump
         webAudWas = ring != NULL;
@@ -1408,10 +1410,22 @@ bool ft8TickWaterfall() {
   bool ft4Mode = HAS_FT4 && digActive && ft8DigitalMode == FT8_DIG_FT4;
   bool sstvMode = digActive && ft8DigitalMode == FT8_DIG_SSTV;
   bool textMode = digActive && ft8IsTextDig(ft8DigitalMode);
+  bool faxMode = digActive && ft8DigitalMode == FT8_DIG_WEFAX;
 #ifdef BOARD_V3S
   sstvSetActive(sstvMode);
   textRxSetMode(!textMode ? TEXTRX_OFF : ft8DigitalMode == FT8_DIG_CW ? TEXTRX_CW :
                 ft8DigitalMode == FT8_DIG_RTTY ? TEXTRX_RTTY : TEXTRX_NAVTEX);
+  wefaxSetActive(faxMode);
+  if (faxMode) {
+    // Redraw for new rows or a new state
+    static uint32_t drawnFax = 0;
+    WefaxStatus fax;
+    wefaxGetStatus(fax);
+    if (fax.revision != drawnFax) {
+      drawnFax = fax.revision;
+      needRedraw = true;
+    }
+  }
   if (textMode) {
     // Redraw for new text or a new lock state
     static uint32_t drawnRevision = 0;
@@ -1534,7 +1548,7 @@ bool ft8TickWaterfall() {
 
     // In non-digital mode (FM / AM / SSB Voice), wrap monitor blocks continuously so waterfall never pauses
     // (also while web audio holds part of the buffer: FT8 cannot decode then, so just keep scrolling)
-    bool scrollOnly = !digActive || ft4Mode || sstvMode || textMode || webAudBorrowed;
+    bool scrollOnly = !digActive || ft4Mode || sstvMode || textMode || faxMode || webAudBorrowed;
     if (scrollOnly && liveMon.wf.num_blocks >= liveMon.wf.max_blocks) {
       monitor_reset(&liveMon);
     }
@@ -1557,7 +1571,7 @@ bool ft8TickWaterfall() {
   }
 
   // Trigger live FT8 LDPC decoding at 84 blocks (13.44s) so the ~1.07s decode finishes at ~14.51s (before :00.0s of next slot)
-  if (digActive && !ft4Mode && !sstvMode && !textMode && !slotDecoded && !webAudBorrowed) {
+  if (digActive && !ft4Mode && !sstvMode && !textMode && !faxMode && !slotDecoded && !webAudBorrowed) {
     if (liveMon.wf.num_blocks >= 84 || ((slotSec == 13 && subMs >= 440 || slotSec >= 14) && liveMon.wf.num_blocks >= 55)) {
       slotDecoded = true;
       int cnt = ft8LiveDecode(&liveMon);
@@ -1626,7 +1640,7 @@ uint8_t ft8GetViewMode() {
 
 void ft8SetDigitalMode(uint8_t digMode) {
 #ifdef BOARD_V3S
-  if (digMode > FT8_DIG_NAVTEX) digMode = FT8_DIG_OFF;
+  if (digMode > FT8_DIG_WEFAX) digMode = FT8_DIG_OFF;
 #else
   if (digMode > FT8_DIG_OFF) digMode = FT8_DIG_OFF;
 #endif
@@ -1651,6 +1665,7 @@ const char* ft8GetDisplayModeDesc() {
     if (ft8DigitalMode == FT8_DIG_CW) return "CW";
     if (ft8DigitalMode == FT8_DIG_RTTY) return "RTTY";
     if (ft8DigitalMode == FT8_DIG_NAVTEX) return "NAVTEX";
+    if (ft8DigitalMode == FT8_DIG_WEFAX) return "WEFAX";
     if (bands[bandIdx].bandwidthIdx == 0) return "CW";
   }
   return bandModeDesc[currentMode];
@@ -1688,7 +1703,7 @@ void ft8StartTextMode(uint8_t digMode) {
 
 void ft8CheckFrequencyDigitalMode(uint16_t freqKhz, uint8_t mode) {
   if (mode == USB) {
-    if (ft8IsTextDig(ft8DigitalMode)) return;
+    if (ft8IsFreeDig(ft8DigitalMode)) return;
     // All FT8 dials are checked before the FT4 ones
     for (const DigitalFreq &d : DIGITAL_FREQS) {
       if (freqKhz == d.ft8Khz) {
@@ -2470,6 +2485,78 @@ static void textDrawBody() {
   }
 }
 
+// WEFAX status row: receiver state, tuning offset, slant, scroll position
+static void wefaxDrawStatus() {
+  static const char * const names[] = { "Waiting", "Start tone", "Phasing", "Receiving" };
+  char buf[40];
+  WefaxStatus st;
+  wefaxGetStatus(st);
+  uint16_t color = st.state == wefax::IMAGE ? V3C_GOOD : st.state != wefax::WAIT ? V3C_AMBER : V3C_MUTED;
+  v3sIcon(VI_RX10, 4, 50 + ftDy, color);
+  v3sText(19, 59 + ftDy, names[st.state & 3], VF_11X, color);
+  snprintf(buf, sizeof(buf), "Offset %+d Hz", st.offsetHz);
+  v3sText(98, 59 + ftDy, buf, VF_11B, V3C_TEXT);
+  snprintf(buf, sizeof(buf), "%+d ppm", st.ppm);
+  v3sText(196, 59 + ftDy, buf, VF_11X, V3C_AMBER);
+  int back = wefaxScrollPos();
+  if (back) snprintf(buf, sizeof(buf), "-%d", back);
+  else strcpy(buf, "Live");
+  v3sText(FT_ROW_END, 59 + ftDy, buf, VF_105X, back ? V3C_AMBER : V3C_TEXT, V3_RIGHT);
+}
+
+// WEFAX screen body: the newest picture at a quarter of its size (growing downwards, the newest
+// row at the bottom once it fills the box) and its data beside it
+static void wefaxDrawBody() {
+  const int mid = (ftDy + ftDb) / 2;
+  char buf[40];
+  WefaxStatus st;
+  wefaxGetStatus(st);
+  const WefaxImage *image = st.images ? &st.image[st.images - 1] : NULL;
+
+  if (!image || !image->rows) {
+    v3sIcon(VI_IMAGE14, 153, 66 + mid, V3C_LIME);
+    v3sText(160, 96 + mid, "Listening for WEFAX", VF_13X, V3C_TEXT, V3_CENTER);
+    v3sText(160, 113 + mid, "USB, 1.9 kHz below the listed frequency", VF_11B, V3C_MUTED, V3_CENTER);
+    snprintf(buf, sizeof(buf), "Audio Vpp %d  RMS %.0f", lastAdcVpp, lastBlockRms);
+    v3sText(160, 130 + mid, buf, VF_11B, V3C_MUTED, V3_CENTER);
+    wefaxScrollLimit(0);
+    return;
+  }
+
+  const int tw = wefax::WIDTH / 4, ty = 64 + ftDy, th = 146 + ftDb - ty;
+  uint32_t low = image->first > st.oldest ? image->first : st.oldest;
+  int kept = image->first + image->rows > low ? image->first + image->rows - low : 0;
+  wefaxScrollLimit(kept - th * 4);
+  int shown = kept - wefaxScrollPos();            // Rows up to the bottom of the view
+  int lines = (shown + 3) / 4;
+  int from = lines > th ? lines - th : 0;
+  for (int y = 0; y < lines - from; y++) {
+    const uint8_t *row = wefaxRow(low + (from + y) * 4);
+    if (!row) continue;
+    for (int x = 0; x < tw; x++) {
+      int g = (row[x * 4] + row[x * 4 + 1] + row[x * 4 + 2] + row[x * 4 + 3]) >> 2;
+      spr.drawPixel(3 + x, ty + y, spr.color565(g, g, g));
+    }
+  }
+  spr.drawRect(2, ty - 1, tw + 2, th + 2, V3C_LINE);
+
+  const int tx = tw + 9;
+  int y = 78 + ftDy / 2;
+  snprintf(buf, sizeof(buf), "Image %lu", (unsigned long)image->id);
+  v3sText(tx, y, buf, VF_13X, V3C_TEXT);
+  v3sText(tx, y += 16, image->done ? "Done" : "Receiving", VF_11X, image->done ? V3C_GOOD : V3C_AMBER);
+  snprintf(buf, sizeof(buf), "%lu rows", (unsigned long)image->rows);
+  v3sText(tx, y += 16, buf, VF_11B, V3C_TEXT);
+  if (image->epoch) {
+    uint32_t s = image->epoch % 86400;
+    uint8_t h = s / 3600, mi = (s / 60) % 60;
+    clockToLocal(&h, &mi);
+    snprintf(buf, sizeof(buf), "%02u:%02u", h, mi);
+    v3sIcon(VI_CLOCK12, tx, y + 7, V3C_MUTED);
+    v3sText(tx + 16, y += 17, buf, VF_11B, V3C_MUTED);
+  }
+}
+
 // FT8/FT4 status row: slot progress (amber while the decoder runs), decodes, audio
 // level (red when the waveform hits the ADC floor) and PSK Reporter
 static void ft8DrawSlotRow() {
@@ -2525,7 +2612,7 @@ void ft8DrawContent(const char *statusLine) {
   ftDb = compact ? 23 : 0;
   const int top = 46 + ftDy, bottom = 147 + ftDb;
   bool message = statusLine && statusLine[0];
-  bool map = dig != FT8_DIG_SSTV && !ft8IsTextDig(dig) && ft8ViewMode == FT8_VIEW_MAP;
+  bool map = dig != FT8_DIG_SSTV && !ft8IsFreeDig(dig) && ft8ViewMode == FT8_VIEW_MAP;
 
   if (dig == FT8_DIG_SSTV) {
     // The big image takes the status row too
@@ -2534,6 +2621,9 @@ void ft8DrawContent(const char *statusLine) {
   } else if (ft8IsTextDig(dig)) {
     if (!message) textDrawStatus();
     textDrawBody();
+  } else if (dig == FT8_DIG_WEFAX) {
+    if (!message) wefaxDrawStatus();
+    wefaxDrawBody();
   } else if (map) {
     if (!message) ft8DrawSlotRow();
     ft8MapDraw(63 + ftDy, bottom - 1 - (63 + ftDy));

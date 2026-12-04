@@ -24,7 +24,7 @@ There is no tab bar on the radio screen: every element you see opens its own fun
 2. Turn: the receiver follows. Click to keep it. Hold, or wait 5 s, to cancel.
 3. Click **Band** and choose the same way.
 
-The mode leads: **Band** offers only the bands the current mode can use (VHF only in FM) and never changes the mode. Modes: FM, AM, LSB, USB, CW, FT8, FT4, SSTV, CW text, RTTY, NAVTEX.
+The mode leads: **Band** offers only the bands the current mode can use (VHF only in FM) and never changes the mode. Modes: FM, AM, LSB, USB, CW, FT8, FT4, SSTV, CW text, RTTY, NAVTEX, WEFAX.
 
 ![Mode and Band drop lists](_static/v3s-lists.png)
 
@@ -94,6 +94,33 @@ Navigation and weather warnings to ships (SITOR-B, 100 baud, 170 Hz shift). V3S 
 * `*` marks a character that was lost in both of its two transmissions.
 * A station transmits only in its time slots (some minutes every four hours). 518 and 490 kHz need an antenna that receives medium wave; a short whip receives little there.
 * Tested with generated audio (`tools/navtex_test.cpp`); not yet confirmed with an on-air message.
+
+### 🗺️ Weather fax (V3S)
+
+HF radiofax (WEFAX): weather charts and satellite pictures, 120 lines per minute, IOC 576, FM on a 1900 Hz subcarrier (black 1500 Hz, white 2300 Hz). V3S needs the [audio wire to IO11](mods.md#v3s-audio-wire-to-io11). Receive only.
+
+1. Open a preset of the **Weather fax** group, or tune **USB 1.9 kHz below** the listed frequency and click **Mode**, choose **WEFAX**.
+2. Wait. The start tone (300 Hz) and the phasing lines align the picture, and it grows line by line; the stop tone (450 Hz) ends it. Joining in the middle: **⋯ → Start now** (there is then no phasing, so move the left edge on the web page).
+3. Web page: the full 904-pixel picture, **Save PNG**, **Start** and **Stop**. Click a column to make it the left edge.
+4. Upright lines that lean mean the two clocks differ: set **Slant** (**⋯ → Slant ±10 ppm**, or the box on the web page; **Use measured** takes the value found on the phasing lines). It applies to the lines still to come and is saved.
+
+* The radio shows the newest picture at a quarter of its size; click it and turn to scroll back.
+* The radio keeps the last 1200 rows (20 minutes) in RAM until restart. Leave the web page open to collect a long picture, and save it before switching the radio off.
+* A start tone is needed, or at least phasing lines. A chart takes 8 to 20 minutes; stations send them on fixed time tables.
+* Tested with generated audio (`tools/wefax_test.py`); not yet confirmed with an on-air chart.
+
+Preset frequencies, from the US National Weather Service list [Worldwide Marine Radiofacsimile Broadcast Schedules](https://www.weather.gov/media/marine/rfax.pdf), edition of 7 March 2025. The list gives the assigned frequency; the USB dial of the preset is 1.9 kHz lower. The list is not a promise that a station is on the air or audible where you are; some of its entries are many years old.
+
+| Station | Listed (kHz) | USB dial of the preset (kHz) |
+|---------|--------------|------------------------------|
+| JMH Tokyo | 3622.5, 7795, 13988.5 | 3620.6, 7793.1, 13986.6 |
+| HLL2 Seoul | 5857.5, 7433.5, 9165 | 5855.6, 7431.6, 9163.1 |
+| XSQ Guangzhou | 4199.75, 8412.5, 12629.25 | 4197.85, 8410.6, 12627.35 |
+| HSW64 Bangkok | 7395 (the list marks it as possibly the carrier: try 7395 too) | 7393.1 |
+| VMC Charleville, Australia | 11030, 13920 | 11028.1, 13918.1 |
+| NMC Point Reyes | 8682, 12786 | 8680.1, 12784.1 |
+| KVM70 Honolulu | 9982.5 | 9980.6 |
+| DDK3 Hamburg (shift ±425 Hz instead of ±400, greys a little off) | 7880 | 7878.1 |
 
 ### 🔄 Online update
 
@@ -221,7 +248,7 @@ The menu can be invoked by clicking the encoder button and is closed automatical
 | Screen | 10 s, 30 s, 1 m, 5 m | knob or button | Backlight and drawing stop; radio, audio, Wi-Fi and decoders keep running. A push shows the screen |
 | Wi-Fi | 1 m, 5 m, 15 m, 30 m, 1 h | knob, web or API activity; held while a web client or web audio is connected | Network stops |
 | Speaker | 15 m, 30 m, 1 h, 2 h | knob | Amplifier off |
-| Sleep | 5 m, 15 m, 30 m, 1 h, 2 h | knob; held while FT8, FT4 or SSTV receive | Everything off, only a knob push wakes |
+| Sleep | 5 m, 15 m, 30 m, 1 h, 2 h | knob; held while FT8, FT4, SSTV or WEFAX receive | Everything off, only a knob push wakes |
 
 A knob push turns back on whatever a timer turned off. Wi-Fi or Speaker set to **Off** stays off until changed in the menu. Sleep **Off** sleeps at once (radio menu only) after showing "Push knob to wake".
 
@@ -244,7 +271,7 @@ On the radio screen the knob moves a focus ring over the elements: turn to move,
 
 | Element | Opens |
 |---------|-------|
-| Mode (e.g. FM) | A list under the label: FM, AM, LSB, USB, CW, FT8, FT4, SSTV, CW text, RTTY, NAVTEX |
+| Mode (e.g. FM) | A list under the label: FM, AM, LSB, USB, CW, FT8, FT4, SSTV, CW text, RTTY, NAVTEX, WEFAX |
 | Band (e.g. VHF) | A list under the label |
 | Frequency | **Tune** |
 | Dial scale (bottom edge) | Seek |
@@ -261,11 +288,11 @@ On the radio screen the knob moves a focus ring over the elements: turn to move,
 | Wi-Fi icon and signal / "AP" | **Wi-Fi** mode |
 | Battery | **Power** page |
 
-The radio screen has no tab bar; the dial scale is at the bottom edge. The signal meter (S units, bar, RSSI in dBuV, SNR) sits beside Mode and Band; the two rows under the frequency belong to the station name, shown large or on two lines when long, with the RDS radio text under it. **Stereo** is shown above the frequency unit. The signal history graph only shows information; the theme name and save icon of the theme editor are not focusable. The FT8, FT4, SSTV, CW text, RTTY and NAVTEX modes use the same screen: the status bar, Mode, Band, frequency, **Scan**, **Menu** and **Memory** stay, and only the area below them changes (the decode table or waterfall, the received image, or the decoded text). The knob order is the same: Mode, Band, frequency, scale, **Scan**, **Memory**, **Menu**, then the content area and **⋯** (in place of BW to Stereo) and the status bar. Picking such a mode starts its decoder and picking another mode stops it; tuning, seek and band changes keep it running (the FM band ends it). A memory stores the mode, so recalling it lands straight in that decoder. On the radio itself these modes give the screen to the content area: only the status bar and a slim line (Mode, Band, frequency) stay. A click on that line, or the knob resting 3 s on it, shows **Scan**, **Memory**, **Menu** and the dial scale again; they fold when the knob returns to the content, after 10 s unused, or in another decoder mode. A click on the content area gives it the knob (FT8/FT4: view, SSTV: saved images, CW/RTTY: scroll); a click, a hold or 3 s idle gives it back. The **⋯** button on the content area holds the decoder's settings.
+The radio screen has no tab bar; the dial scale is at the bottom edge. The signal meter (S units, bar, RSSI in dBuV, SNR) sits beside Mode and Band; the two rows under the frequency belong to the station name, shown large or on two lines when long, with the RDS radio text under it. **Stereo** is shown above the frequency unit. The signal history graph only shows information; the theme name and save icon of the theme editor are not focusable. The FT8, FT4, SSTV, CW text, RTTY, NAVTEX and WEFAX modes use the same screen: the status bar, Mode, Band, frequency, **Scan**, **Menu** and **Memory** stay, and only the area below them changes (the decode table or waterfall, the received image, or the decoded text). The knob order is the same: Mode, Band, frequency, scale, **Scan**, **Memory**, **Menu**, then the content area and **⋯** (in place of BW to Stereo) and the status bar. Picking such a mode starts its decoder and picking another mode stops it; tuning, seek and band changes keep it running (the FM band ends it). A memory stores the mode, so recalling it lands straight in that decoder. On the radio itself these modes give the screen to the content area: only the status bar and a slim line (Mode, Band, frequency) stay. A click on that line, or the knob resting 3 s on it, shows **Scan**, **Memory**, **Menu** and the dial scale again; they fold when the knob returns to the content, after 10 s unused, or in another decoder mode. A click on the content area gives it the knob (FT8/FT4: view, SSTV: saved images, CW/RTTY/WEFAX: scroll); a click, a hold or 3 s idle gives it back. The **⋯** button on the content area holds the decoder's settings.
 
 Open the frequency to tune (click, or press and rotate, to select the digit; hold goes back, and so does 2 s idle, keeping the frequency). A click on the dial scale starts seek mode (amber frame): each turn of the knob seeks the next station up or down (AM and FM use the chip's seek; SSB and CW step through the signals of the last band scan; a click or turn stops a running seek), and a click, a hold or 3 s idle leaves it with the focus still on the scale. For a few seconds after the knob is used a hint over the signal history says what a click opens; after 3 s idle the focus returns to the last used element, which is remembered. A page opened straight from the radio screen (**Power**, **Network**, **FM**, **FT8**) goes back to it. In unlocked sleep a turn does not tune. **Mode** and **Band** drop a list under their label (five rows, the choice marked): turning scrolls it and the receiver follows, a click keeps the choice, and a hold or 5 s idle restores the old one. **BW**, **AGC** and **Volume** are changed where they are: the element turns amber and the receiver follows each turn. For **BW** and **AGC** a click or 2 s idle keeps the value with the focus still on the element (a hold restores the old value). In **Volume** (🧪 2.41 beta) a click mutes or unmutes the speaker, in every mode (also when the **Power** menu had switched it off), and the status bar shows **Mute** with a struck speaker; a hold or 2 s idle closes it, keeping the value. In v2.40 a click closes it. Turning to 0 also mutes, and turning up unmutes. In **Memory** a click recalls, and **Back**, **Exit** or a hold leave; to save, rename or delete, click the category row above the list, switch **Edit entries** on, and a click on a row opens its actions (an empty row always does). Deleting asks for confirmation. A group opens on the entry nearest the current frequency. **Menu → System → Memory groups** hides the groups you do not use from the list (the **Memories** group always stays; the web page still shows every group).
 
-On the web page the drawer groups follow the same order. The web page is one page for every mode: the mode buttons swap only the card under the receiver card (decode list, SSTV image or CW/RTTY/NAVTEX text), and that card’s settings sit behind its **⋯** button. QSO/Transmit, WSPR, Heard me, the stations map and the waterfall palette stay on the page and have a link row in the drawer. Power and the Sleep Timer are in the **Display** group; Load EiBi is only in the radio menu.
+On the web page the drawer groups follow the same order. The web page is one page for every mode: the mode buttons swap only the card under the receiver card (decode list, SSTV image, weather fax or CW/RTTY/NAVTEX text), and that card’s settings sit behind its **⋯** button. QSO/Transmit, WSPR, Heard me, the stations map and the waterfall palette stay on the page and have a link row in the drawer. Power and the Sleep Timer are in the **Display** group; Load EiBi is only in the radio menu.
 
 ## PC control (WSJT-X and loggers)
 

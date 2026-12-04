@@ -724,7 +724,7 @@ static const char *elementTarget(uint8_t e)
     "memory", "scan", "menu", "settings", "seek", "view",
   };
   if(e == V3E_CONTENT && ft8GetDigitalMode() == FT8_DIG_SSTV) return "images";
-  if(e == V3E_CONTENT && ft8IsTextDig(ft8GetDigitalMode())) return "scroll";
+  if(e == V3E_CONTENT && ft8IsFreeDig(ft8GetDigitalMode())) return "scroll";
   return e < V3E_COUNT ? names[e] : "";
 }
 

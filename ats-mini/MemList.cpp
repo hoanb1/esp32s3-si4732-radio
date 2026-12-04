@@ -132,7 +132,7 @@ static bool presetRecall(int idx, bool digital)
   if(p.flags & PRESET_DELETED) return(false);
   bool textDig = false;
 #if defined(BOARD_V3S)
-  textDig = ft8IsTextDig(p.dig);     // No dial of its own: tuned as stored
+  textDig = ft8IsFreeDig(p.dig);     // No dial of its own: tuned as stored
 #endif
   // An unedited FT8/FT4 dial also starts its decoder
   if(digital && p.dig != FT8_DIG_OFF && !textDig && p.bwIdx < 0)

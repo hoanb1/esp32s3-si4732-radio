@@ -13,7 +13,7 @@
 :root[data-theme=night-red]{--card:#180402;--inset:#0c0201;--border:#581810;--line:#381008;--btn:#240704;--accent:#e83828;--freq:#ff4830;--green:#ff7868;--amber:#ff8040;--red:#ff2010;--text:#ff6050;--muted:#c84434;--needle:#ff8878;--tick:#903020;--snr0:#ff9080;--snr1:#ff6050;--snr2:#d04030;--snr3:#903020}
 :root[data-theme=mono]{color-scheme:light;--bg:#fff;--card:#e4e4e4;--inset:#f4f4f4;--border:#707070;--line:#c0c0c0;--btn:#fff;--accent:#000;--freq:#000;--green:#202020;--amber:#484848;--red:#000;--text:#000;--muted:#383838;--on-accent:#fff;--needle:#000;--tick:#606060;--snr0:#000;--snr1:#202020;--snr2:#404040;--snr3:#606060}
 /* Night red keeps the pictures (map, waterfall, SSTV) red too, for dark-adapted eyes */
-:root[data-theme=night-red] :is(#stationMap,#waterfall,#sstvCanvas,#sstvList,.legend-dot){filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-50deg) brightness(.8)}
+:root[data-theme=night-red] :is(#stationMap,#waterfall,#sstvCanvas,#sstvList,#faxCanvas,.legend-dot){filter:grayscale(1) sepia(1) saturate(6) hue-rotate(-50deg) brightness(.8)}
 :root[data-theme=mono] #stationMap{--text:#fff;--muted:#ccc;--card:#222;--border:#777;--btn:#222;--inset:#111;--accent:#fff;--on-accent:#000;color:var(--text)}
 :root[data-theme=mono] .legend-dot{outline:1px solid #000}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -51,10 +51,14 @@ button.struck .ic,.side .vr.struck .ic{color:var(--red)}
 main{max-width:1280px;margin:0 auto;padding:var(--s2);display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2);align-items:start}
 .colL,.colR{display:contents}
 main>*,.colL>*,.colR>*{min-width:0;scroll-margin-top:110px}
-#secRx{order:1}#secFt8,#secSstv,#secTxt{order:2}#waRow{order:3}#secAud{order:4}#secMem{order:5}#secWf{order:6}#mapCard{order:10}#foot{order:11}
+#secRx{order:1}#secFt8,#secSstv,#secTxt,#secFax{order:2}#waRow{order:3}#secAud{order:4}#secMem{order:5}#secWf{order:6}#mapCard{order:10}#foot{order:11}
 body:not(.dig):not(.showft) #secFt8{display:none}
 body:not(.sstv) #secSstv{display:none}
 body:not(.txt) #secTxt{display:none}
+body:not(.fax) #secFax{display:none}
+#faxView{max-height:60vh;overflow:auto;background:var(--inset);border:1px solid var(--border);border-radius:10px}
+#faxCanvas{display:block;width:100%;height:auto;cursor:col-resize}
+#faxPpm{width:6.5em}
 /* The one settings element of a decoder's content card */
 details.more{position:relative}
 details.more>summary{list-style:none;cursor:pointer;min-width:44px;min-height:32px;display:flex;align-items:center;justify-content:center;font-size:1.2rem;border:1px solid var(--border);border-radius:8px;background:var(--inset)}
@@ -424,6 +428,7 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
       <button id="mBtnCWD" class="hidden" onclick="selectRadioMode('CWD')">CW text</button>
       <button id="mBtnRTTY" class="hidden" onclick="selectRadioMode('RTTY')">RTTY</button>
       <button id="mBtnNAVTEX" class="hidden" onclick="selectRadioMode('NAVTEX')">NAVTEX</button>
+      <button id="mBtnWEFAX" class="hidden" onclick="selectRadioMode('WEFAX')">WEFAX</button>
     </div>
     <div class="steps mono hidden" id="fineRow">
       <button onclick="tuneHz(-100)" title="Fine tune">-100 Hz</button><button onclick="tuneHz(-10)">-10 Hz</button>
@@ -489,6 +494,16 @@ td.act button{min-width:36px;min-height:34px;display:inline-flex;align-items:cen
     <div class="sstvinfo mono"><span class="chip" id="txtA">--</span><span class="chip" id="txtB">--</span><span class="chip hidden" id="txtHdr">--</span><span class="chip" title="Decoder time per audio time">CPU <b id="txtLoad">--</b></span></div>
     <div id="txtOut" class="mono" aria-live="polite"></div>
     <span class="note">Receive only, USB audio. CW: 400–1000 Hz tone. RTTY: 45.45 baud, 170 Hz shift. NAVTEX: 100 baud, dial 1 kHz below 518 / 490 / 4209.5 kHz.</span>
+  </div>
+</div>
+<div id="secFax" class="col">
+  <div class="card">
+    <div class="row sp"><span class="row"><svg class="ic" aria-hidden="true"><use href="#i-image"/></svg><b class="mono">WEFAX</b> <span class="badge" id="faxBadge">Off</span></span>
+      <details class="more"><summary class="s" aria-label="Settings" title="Settings">⋯</summary><div><button class="s dng" onclick="faxCtl('clear')"><svg class="ic" aria-hidden="true"><use href="#i-trash"/></svg><span>Clear images</span></button></div></details></div>
+    <div class="sstvinfo"><button class="s" onclick="faxCtl('start')"><svg class="ic" aria-hidden="true"><use href="#i-play"/></svg> Start</button><button class="s" onclick="faxCtl('stop')">■ Stop</button><button class="s" onclick="faxSave()"><svg class="ic" aria-hidden="true"><use href="#i-download"/></svg> Save PNG</button><select id="faxPick" aria-label="Image shown" onchange="faxPick(this.value)"><option value="">Newest</option></select></div>
+    <div id="faxView"><canvas id="faxCanvas" width="904" height="200" aria-label="Weather fax image; click a column to make it the left edge" onclick="faxEdge(event)"></canvas></div>
+    <div class="sstvinfo mono"><span class="chip" id="faxRows">0 rows</span><span class="chip">Offset <b id="faxOfs">--</b></span><label class="chip" title="Slant correction: change it when upright lines lean">Slant <input type="number" id="faxPpm" step="10" min="-5000" max="5000" onchange="faxSlant(this.value)"> ppm</label><button class="s hidden" id="faxUse" onclick="faxSlant(faxMeasured)"><svg class="ic" aria-hidden="true"><use href="#i-ruler"/></svg> <span id="faxUseTxt"></span></button></div>
+    <span class="note">120 LPM · IOC 576. USB, 1.9 kHz below the listed frequency (Memory → Weather fax). Click the image to move its left edge.</span>
   </div>
 </div>
 <div id="secFt8" class="col">
@@ -847,7 +862,7 @@ const BW_OPTIONS = {
   AM:  ['1.0k', '1.8k', '2.0k', '2.5k', '3.0k', '4.0k', '6.0k'],
   SSB: ['0.5k', '1.0k', '1.2k', '2.2k', '3.0k', '4.0k']
 };
-const MODE_CMD = { FT8: ['dig_mode', 0], FT4: ['dig_mode', 1], SSTV: ['dig_mode', 3], CWD: ['dig_mode', 4], RTTY: ['dig_mode', 5], NAVTEX: ['dig_mode', 6], FM: ['mode', 0], LSB: ['mode', 1], USB: ['mode', 2], AM: ['mode', 3], CW: ['mode', 4] };
+const MODE_CMD = { FT8: ['dig_mode', 0], FT4: ['dig_mode', 1], SSTV: ['dig_mode', 3], CWD: ['dig_mode', 4], RTTY: ['dig_mode', 5], NAVTEX: ['dig_mode', 6], WEFAX: ['dig_mode', 7], FM: ['mode', 0], LSB: ['mode', 1], USB: ['mode', 2], AM: ['mode', 3], CW: ['mode', 4] };
 // v2.35 navigation: tabs and shortcut rows scroll to the existing controls
 function goTo(id) { $(id).scrollIntoView({ behavior: 'smooth', block: 'center' }); }
 // Bottom tabs: Tune, Volume (inline on the page), Memory (a sheet), Menu (the drawer)
@@ -1033,7 +1048,7 @@ for (const type of ['click', 'change']) document.addEventListener(type, e => {
 // Actions without an entry stay quiet unless they fail (tuning steps, sliders)
 const ACTION_LABEL = { band: 'Band', mode: 'Mode', dig_mode: 'Decoder', freq: 'Frequency', seek: 'Seek', mute: 'Radio speaker',
   bookmark_save: 'Save memory', bookmark_del: 'Delete memory', bookmark_tune: 'Memory',
-  preset_tune: 'Preset', preset_save: 'Save preset', preset_del: 'Delete preset', preset_reset: 'Reset preset', preset_reset_all: 'Reset all', rx_ppm: 'Crystal PPM', cal_offset: 'Offset',
+  preset_tune: 'Preset', preset_save: 'Save preset', preset_del: 'Delete preset', preset_reset: 'Reset preset', preset_reset_all: 'Reset all', wefax: 'WEFAX', wefax_ppm: 'Slant', rx_ppm: 'Crystal PPM', cal_offset: 'Offset',
   utc_off: 'Time zone', bw_set: 'Bandwidth', bw: 'Bandwidth', bfo_reset: 'BFO', view: 'LCD view', lcd_layout: 'LCD layout', theme: 'Theme', power: 'Power', clear_traffic: 'Clear list' };
 // Waits until /api/status reports the queued request as done
 const ctlWait = [];
@@ -1469,7 +1484,7 @@ function applyStatus(d) {
   curStatus = d;
   // the decoder takes over the radio speaker: say so when the user's own action switched it on
   if (!firstStatus && !wasDecoding && d.dig_mode !== undefined && d.dig_mode !== 2 && Date.now() - userTuneAt < 10000)
-    toast('info', `${d.dig_mode === 1 ? 'FT4' : d.dig_mode === 3 ? 'SSTV' : d.dig_mode === 4 ? 'CW text' : d.dig_mode === 5 ? 'RTTY' : d.dig_mode === 6 ? 'NAVTEX' : 'FT8'} decoder on${d.mute ? ', radio speaker off' : ''}`, 8000, ['Turn off', () => sendCtrl('dig_mode', { val: 2 })]);
+    toast('info', `${d.dig_mode === 1 ? 'FT4' : d.dig_mode === 3 ? 'SSTV' : d.dig_mode === 4 ? 'CW text' : d.dig_mode === 5 ? 'RTTY' : d.dig_mode === 6 ? 'NAVTEX' : d.dig_mode === 7 ? 'WEFAX' : 'FT8'} decoder on${d.mute ? ', radio speaker off' : ''}`, 8000, ['Turn off', () => sendCtrl('dig_mode', { val: 2 })]);
   const mode = d.mode || 'FM';
   const isFt4 = mode === 'FT4', dig = mode === 'FT8' || isFt4, isSstv = mode === 'SSTV';
   const wsprView = mode === 'USB' && parseFloat(d.freq_khz) >= 14095 && parseFloat(d.freq_khz) <= 14097;   // WSPR 20 m: keep the transmit section
@@ -1477,6 +1492,8 @@ function applyStatus(d) {
   document.body.classList.toggle('sstv', isSstv);
   const isText = d.dig_mode >= 4 && d.dig_mode <= 6;
   document.body.classList.toggle('txt', isText);
+  const isFax = mode === 'WEFAX';
+  document.body.classList.toggle('fax', isFax);
   // firmware capability: a receive-only build reports tx:false and every .txonly element stays hidden
   if (hasTx !== (d.tx !== false)) { hasTx = d.tx !== false; document.body.classList.toggle('notx', !hasTx); renderTrafficTable(); }
   const adcPin = d.adc_pin >= 0 && d.adc_pin !== undefined ? d.adc_pin : 34;
@@ -1504,12 +1521,12 @@ function applyStatus(d) {
     o.hidden = o.disabled = i !== d.band_id && (d.mode_id === 0 || i === 0 || (classicDig && !BANDS[i].includes(' Ham ')));
   });
   if (bs !== document.activeElement && bs.value !== String(d.band_id)) bs.value = d.band_id;
-  const activeMode = d.dig_mode === 4 ? 'CWD' : (dig || isSstv || mode === 'CW' || mode === 'RTTY' || mode === 'NAVTEX') ? mode : ['FM', 'LSB', 'USB', 'AM'][d.mode_id];
+  const activeMode = d.dig_mode === 4 ? 'CWD' : (dig || isSstv || isFax || mode === 'CW' || mode === 'RTTY' || mode === 'NAVTEX') ? mode : ['FM', 'LSB', 'USB', 'AM'][d.mode_id];
   for (const m in MODE_CMD) { const b = $('mBtn' + m); if (b) b.classList.toggle('on', m === activeMode); }
   T('modeBadge', activeMode === 'CWD' ? 'CW text' : activeMode);
 
   const ftHint = !dig && d.station === 'FT8';
-  T('stationDisplay', ftHint ? 'FT8 frequency · decoder off, tap to start' : d.station || (mode === 'FT8' ? 'FT8 15 s' : isFt4 ? 'FT4 7.5 s' : isSstv ? 'SSTV image' : isText ? (d.dig_mode === 4 ? 'CW decoder' : d.dig_mode === 6 ? 'NAVTEX 100 Bd / 170 Hz' : 'RTTY 45.45 / 170 Hz') : '---'));
+  T('stationDisplay', ftHint ? 'FT8 frequency · decoder off, tap to start' : d.station || (mode === 'FT8' ? 'FT8 15 s' : isFt4 ? 'FT4 7.5 s' : isSstv ? 'SSTV image' : isFax ? 'Weather fax' : isText ? (d.dig_mode === 4 ? 'CW decoder' : d.dig_mode === 6 ? 'NAVTEX 100 Bd / 170 Hz' : 'RTTY 45.45 / 170 Hz') : '---'));
   C('stationDisplay', ftHint ? 'tap' : '');
   T('rdsTextDisplay', d.rds_text ? '— ' + d.rds_text : '');
   if (d.mode_id === 0) { T('stereoPill', d.stereo ? 'STEREO' : 'MONO'); C('stereoPill', d.stereo ? 'pill on' : 'pill'); }
@@ -1610,7 +1627,7 @@ const MEM_SLOTS = 99, NAME_BYTES = 31;
 // Categories as the LCD Memory menu names them
 const CATS = [['memory', 'Memories', 'star'], ['ft8', 'FT8 - FT4', 'wave'], ['hamcw', 'Ham CW', 'antenna'], ['hamdig', 'Ham Digital', 'chip'], ['hamssb', 'Ham SSTV/SSB', 'image'], ['time', 'Time standard', 'clock'],
   ['fm', 'Broadcast VN', 'radio'], ['vov', 'VOV MW/SW', 'speaker'], ['swbc', 'International SW', 'radio'], ['volmet', 'VOLMET', 'gauge'],
-  ['beacon', 'NCDXF beacon', 'target'], ['coast', 'Coast/Maritime', 'pin']];
+  ['beacon', 'NCDXF beacon', 'target'], ['coast', 'Coast/Maritime', 'pin'], ['wefax', 'Weather fax', 'image']];
 const MODES = ['FM', 'LSB', 'USB', 'AM'];
 let memCat = 'memory', memRev, bmLoading = Promise.resolve();
 // One fetch at a time, so an older answer never replaces a newer one
@@ -3063,6 +3080,119 @@ function txtProbe(tries) {
 }
 txtProbe(5);
 
+// Weather fax (boards that have /api/wefax): rows are numbered since power on; the page keeps
+// the pictures it has collected and asks only for new rows
+let faxOk = false, faxAt = 0, faxSel = '', faxShift = 0, faxShown = '', faxDrawn = 0, faxMeasured = 0, faxListSig = '';
+const faxImages = new Map();
+const faxName = i => `Image ${i.id} · ${sstvWhen(i).slice(0, 5)}`;
+async function faxFetch(img, oldest) {
+  // At most 8 requests a poll, 40 rows each: a late page catches up over a few polls
+  for (let n = 0; n < 8 && img.have < img.rows; n++) {
+    // Rows the radio no longer keeps stay grey
+    const low = oldest ? oldest + 16 : 0;
+    if (img.first + img.have < low) { img.have = Math.min(img.rows, low - img.first); continue; }
+    const px = new Uint8Array(await req(`/api/wefax/rows?from=${img.first + img.have}`, {}, 'buf', 8000));
+    const got = Math.min(px.length / 904 | 0, img.rows - img.have);
+    if (!got) break;
+    if (img.data.length < (img.have + got) * 904) {
+      const more = new Uint8Array(Math.max(2 * img.data.length, (img.have + got + 200) * 904)).fill(128);
+      more.set(img.data); img.data = more;
+    }
+    img.data.set(px.subarray(0, got * 904), img.have * 904);
+    img.have += got;
+  }
+}
+function faxDraw() {
+  const keys = [...faxImages.keys()], key = faxImages.has(faxSel) ? faxSel : keys[keys.length - 1];
+  const img = faxImages.get(key), canvas = $('faxCanvas');
+  const rows = img ? Math.min(img.have, img.rows, img.data.length / 904 | 0) : 0;
+  const height = Math.max(200, Math.ceil((img ? img.rows : 0) / 200) * 200);
+  const state = `${key}|${faxShift}`;
+  if (canvas.height !== height || state !== faxShown || rows < faxDrawn) {
+    // Resizing clears the canvas
+    canvas.height = height; faxShown = state; faxDrawn = 0;
+  }
+  T('faxRows', `${rows} rows`);
+  if (rows <= faxDrawn) return;
+  const out = new ImageData(904, rows - faxDrawn), px = out.data;
+  for (let y = faxDrawn, o = 0; y < rows; y++) {
+    for (let x = 0; x < 904; x++, o += 4) {
+      px[o] = px[o + 1] = px[o + 2] = img.data[y * 904 + (x + faxShift) % 904];
+      px[o + 3] = 255;
+    }
+  }
+  const view = $('faxView'), atEnd = view.scrollHeight - view.scrollTop - view.clientHeight < 40;
+  canvas.getContext('2d').putImageData(out, 0, faxDrawn);
+  faxDrawn = rows;
+  // Follow the growing picture
+  if (atEnd && key === keys[keys.length - 1]) view.scrollTop = Math.max(0, rows * view.scrollHeight / height - view.clientHeight);
+}
+async function fetchFax() {
+  const d = await req('/api/wefax', {}, 'json', 2500);
+  const label = { wait: 'Waiting', start: 'Start tone', phasing: 'Phasing', image: 'Receiving' };
+  T('faxBadge', !d.active ? 'Off' : label[d.state]);
+  C('faxBadge', !d.active ? 'badge' : d.state === 'wait' ? 'badge ok' : 'badge warn');
+  T('faxOfs', d.state === 'wait' ? '--' : `${d.offset > 0 ? '+' : ''}${d.offset} Hz`);
+  V('faxPpm', d.ppm);
+  const use = d.measured !== null && Math.abs(d.measured - d.ppm) > 5;
+  $('faxUse').classList.toggle('hidden', !use);
+  if (use) { faxMeasured = d.measured; T('faxUseTxt', `Use measured ${d.measured > 0 ? '+' : ''}${d.measured}`); }
+  for (const i of d.images) {
+    // Numbers start again after a restart of the radio: the time tells the pictures apart
+    const key = `${i.id}|${i.first}|${i.epoch}`;
+    let img = faxImages.get(key);
+    if (!img) faxImages.set(key, img = { id: i.id, first: i.first, epoch: i.epoch, rows: 0, have: 0, data: new Uint8Array(0) });
+    img.rows = i.rows; img.have = Math.min(img.have, i.rows);
+  }
+  while (faxImages.size > 8) faxImages.delete(faxImages.keys().next().value);
+  const sig = [...faxImages.keys()].join();
+  if (sig !== faxListSig) {
+    faxListSig = sig;
+    $('faxPick').replaceChildren(new Option('Newest', ''), ...[...faxImages].reverse().map(([k, i]) => new Option(faxName(i), k)));
+    $('faxPick').value = faxImages.has(faxSel) ? faxSel : '';
+  }
+  for (const [, img] of [...faxImages].reverse()) {
+    if (img.have < img.rows && img.first + img.rows > d.oldest) await faxFetch(img, d.oldest);
+    faxDraw();
+  }
+  faxDraw();
+}
+function faxPick(key) { faxSel = key; faxDraw(); }
+function faxEdge(e) {
+  const r = e.target.getBoundingClientRect();
+  faxShift = (faxShift + Math.round((e.clientX - r.left) * 904 / r.width)) % 904;
+  faxDraw();
+}
+function faxSave() {
+  const keys = [...faxImages.keys()], img = faxImages.get(faxImages.has(faxSel) ? faxSel : keys[keys.length - 1]);
+  if (!img || !faxDrawn) return toast('info', 'No image yet');
+  const out = document.createElement('canvas');
+  out.width = 904; out.height = faxDrawn;
+  out.getContext('2d').drawImage($('faxCanvas'), 0, 0);
+  const stamp = img.epoch ? new Date(img.epoch * 1000).toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-') : img.id;
+  out.toBlob(blob => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `wefax-${stamp}.png`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }, 'image/png');
+}
+async function faxCtl(val) {
+  if (val === 'clear') { faxImages.clear(); faxSel = ''; faxListSig = '-'; faxDraw(); }
+  await sendCtrl('wefax', { val });
+  faxAt = 0; kick(0);
+}
+function faxSlant(val) { sendCtrl('wefax_ppm', { val: Math.round(+val || 0) }); faxAt = 0; }
+function faxVisible() { return faxOk && (curStatus.mode === 'WEFAX'); }
+function faxProbe(tries) {
+  req('/api/wefax').then(() => {
+    faxOk = true;
+    $('mBtnWEFAX').classList.remove('hidden');
+  }).catch(e => { if (tries > 0 && !String(e.message).includes('HTTP 404')) setTimeout(() => faxProbe(tries - 1), 5000); });
+}
+faxProbe(5);
+
 // Poll loop: one request at a time, paused while the tab is hidden
 async function poll() {
   if (document.hidden) return;
@@ -3078,6 +3208,7 @@ async function poll() {
       }
       if (sstvVisible() && Date.now() - sstvAt >= 1000) { sstvAt = Date.now(); await fetchSstv(); }
       if (txtVisible() && Date.now() - txtAt >= 700) { txtAt = Date.now(); await fetchText(); }
+      if (faxVisible() && Date.now() - faxAt >= 1000) { faxAt = Date.now(); await fetchFax(); }
     }
   } catch (e) {}
   polling = false;

@@ -11,6 +11,7 @@
 #include "Layout-FT8.h"
 #include "DigitalFreqs.h"
 #include "SstvRx.h"
+#include "WefaxRx.h"
 #include "DecodeRx.h"
 #include "Json.h"
 #include "Ft8Tx.h"
@@ -163,6 +164,8 @@ static const struct { const char *path; const char *action; } REMOTE_ALLOWED[] =
   { "/api/audio.wav", NULL },
   { "/api/sstv", NULL },
   { "/api/sstv/image", NULL },
+  { "/api/wefax", NULL },
+  { "/api/wefax/rows", NULL },
   { "/api/decoder", NULL },
   { "/api/scan", NULL },
   { REMOTE_CONTROL, "tune" },
@@ -1441,7 +1444,7 @@ static void runControlAction(const ControlRequest &cr)
       String v = getParamStr("val");
       int dm = v.length() == 1 && isDigit(v[0]) ? v[0] - '0' : -1;   // toInt() would read "" as FT8
 #ifdef BOARD_V3S
-      const int maxMode = FT8_DIG_NAVTEX;
+      const int maxMode = FT8_DIG_WEFAX;
 #else
       const int maxMode = FT8_DIG_OFF;
 #endif
@@ -1449,6 +1452,16 @@ static void runControlAction(const ControlRequest &cr)
         changeDigitalMode((uint8_t)dm);
         prefsRequestSave(dm == FT8_DIG_OFF ? SAVE_SETTINGS : SAVE_ALL);
       }
+#ifdef BOARD_V3S
+    } else if (action == "wefax") {
+      String v = getParamStr("val");
+      if (v == "start") wefaxStart();
+      else if (v == "stop") wefaxStop();
+      else if (v == "clear") wefaxClear();
+    } else if (action == "wefax_ppm") {
+      String v = getParamStr("val");
+      if (v.length()) wefaxSetPpm(v.toInt());
+#endif
     } else if (action == "freq_unit") {
       String v = getParamStr("val");   // Display unit of the current band
       if (v == "auto") freqUnitSet(bandIdx, FREQ_UNIT_AUTO);
@@ -1786,6 +1799,7 @@ class PresetList
         p.dig == FT8_DIG_FT8 ? "FT8" : p.dig == FT8_DIG_FT4 ? "FT4" :
 #if defined(BOARD_V3S)
         p.dig == FT8_DIG_NAVTEX ? "NAVTEX" : p.dig == FT8_DIG_RTTY ? "RTTY" : p.dig == FT8_DIG_SSTV ? "SSTV" : p.dig == FT8_DIG_CW ? "CWD" :
+        p.dig == FT8_DIG_WEFAX ? "WEFAX" :
 #endif
         "", p.bwIdx,
         presetCategoryName[p.category], slot < 0 ? "true" : "false", slot,
@@ -2504,6 +2518,7 @@ static void webInit()
   optionsRegisterWeb(server);
 #ifdef BOARD_V3S
   sstvRegisterWeb(server);
+  wefaxRegisterWeb(server);
   textRxRegisterWeb(server);
 #endif
 

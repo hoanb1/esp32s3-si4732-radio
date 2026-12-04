@@ -24,6 +24,7 @@
 #include "FreqUnit.h"
 #include "BandScan.h"
 #include "DecodeRx.h"
+#include "WefaxRx.h"
 #include "PowerSave.h"
 
 //
@@ -130,7 +131,7 @@ static bool menuAvailable(int idx)
   {
     case MENU_FT8VIEW:
     case MENU_FT8CLEAR: return(isDigitalMode() && ft8GetDigitalMode() != FT8_DIG_SSTV &&
-                               !ft8IsTextDig(ft8GetDigitalMode()));
+                               !ft8IsFreeDig(ft8GetDigitalMode()));
     case MENU_SEEK:
     case MENU_SCAN:
     case MENU_SQUELCH:
@@ -885,9 +886,9 @@ void doAgc(int16_t enc)
   rx.setAutomaticGainControl(disableAgc, agcNdx);
 }
 
-// LCD Mode menu: 0=LSB, 1=USB, 2=AM, 3=FT8, 4=FT4, (V3S: SSTV, CW, CW text, RTTY, NAVTEX,) FM last
+// LCD Mode menu: 0=LSB, 1=USB, 2=AM, 3=FT8, 4=FT4, (V3S: SSTV, CW, CW text, RTTY, NAVTEX, WEFAX,) FM last
 #ifdef BOARD_V3S
-static const char * const modeMenuDesc[] = { "LSB", "USB", "AM", "FT8", "FT4", "SSTV", "CW", "CW text", "RTTY", "NAVTEX", "FM" };
+static const char * const modeMenuDesc[] = { "LSB", "USB", "AM", "FT8", "FT4", "SSTV", "CW", "CW text", "RTTY", "NAVTEX", "WEFAX", "FM" };
 #else
 static const char * const modeMenuDesc[] = { "LSB", "USB", "AM", "FT8", "FT4", "FM" };
 #endif
@@ -903,6 +904,7 @@ static int getModeMenuIdx()
     if (ft8GetDigitalMode() == FT8_DIG_CW) return 7;
     if (ft8GetDigitalMode() == FT8_DIG_RTTY) return 8;
     if (ft8GetDigitalMode() == FT8_DIG_NAVTEX) return 9;
+    if (ft8GetDigitalMode() == FT8_DIG_WEFAX) return 10;
     if (bands[bandIdx].bandwidthIdx == 0) return 6; // CW
 #endif
     return 1;
@@ -926,8 +928,8 @@ static bool isHamBand(int idx) { return(idx >= FT8_FIRST_BAND && idx <= FT8_LAST
 // A band the digital mode has a dial frequency on
 static bool hasDigitalDial(int idx, uint8_t dig)
 {
-  // The text decoders have none: they run where the radio is tuned
-  return isHamBand(idx) && !ft8IsTextDig(dig) &&
+  // The text and WEFAX decoders have none: they run where the radio is tuned
+  return isHamBand(idx) && !ft8IsFreeDig(dig) &&
          (dig != FT8_DIG_SSTV || sstvDialKhz(idx - FT8_FIRST_BAND));
 }
 
@@ -1050,7 +1052,7 @@ void changeDigitalMode(uint8_t dig)
 {
 #ifdef BOARD_V3S
   bool sstv = dig == FT8_DIG_SSTV;
-  if (ft8IsTextDig(dig)) {
+  if (ft8IsFreeDig(dig)) {
     // USB where the radio is tuned; from FM, back to the last HF band
     changeMode(USB, false, true);
     ft8StartTextMode(dig);
@@ -1095,6 +1097,8 @@ static void setModeIdx(int mIdx)
     changeMode(USB, true, true);
   else if (mIdx >= 7 && mIdx <= 9)
     changeDigitalMode(mIdx == 7 ? FT8_DIG_CW : mIdx == 8 ? FT8_DIG_RTTY : FT8_DIG_NAVTEX);
+  else if (mIdx == 10)
+    changeDigitalMode(FT8_DIG_WEFAX);
 #endif
   else
     changeMode(mIdx == 0 ? LSB : mIdx == 1 ? USB : mIdx == 2 ? AM : FM, false, true);
@@ -1107,8 +1111,8 @@ void doMode(int16_t enc)
 
 #if defined(BOARD_V3S)
 // Mode on the screen itself: the receiver modes, then the decoder modes.
-// Entries of modeMenuDesc: FM AM LSB USB CW FT8 FT4 SSTV, CW text, RTTY, NAVTEX
-static const uint8_t modeListOrder[] = { 10, 2, 0, 1, 6, 3, 4, 5, 7, 8, 9 };
+// Entries of modeMenuDesc: FM AM LSB USB CW FT8 FT4 SSTV, CW text, RTTY, NAVTEX, WEFAX
+static const uint8_t modeListOrder[] = { 11, 2, 0, 1, 6, 3, 4, 5, 7, 8, 9, 10 };
 static_assert(ITEM_COUNT(modeListOrder) == ITEM_COUNT(modeMenuDesc), "every mode in place");
 
 // Position of the current mode in that list
