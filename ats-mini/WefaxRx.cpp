@@ -201,7 +201,8 @@ static bool allocate()
     dec->onStart = onStart;
     dec->onRow = onRow;
     dec->onEnd = onEnd;
-    ok = xTaskCreatePinnedToCore(wefaxTask, "wefax", 8192, NULL, 1, NULL, 0) == pdPASS;
+    // Stack in PSRAM (this task never touches flash/NVS): keeps 8192 B of internal RAM free
+    ok = xTaskCreatePinnedToCoreWithCaps(wefaxTask, "wefax", 8192, NULL, 1, NULL, 0, MALLOC_CAP_SPIRAM) == pdPASS;
   }
   // Nothing is freed on failure: it cannot happen on a board with its PSRAM, and no retry follows
   failed = !ok;
