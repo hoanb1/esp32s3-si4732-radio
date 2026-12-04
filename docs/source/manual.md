@@ -90,7 +90,7 @@ Navigation and weather warnings to ships (SITOR-B, 100 baud, 170 Hz shift). V3S 
 1. Open a preset of the **Coast** group: **NAVTEX 518 kHz** (international, English), **490 kHz** (national languages) or **4209.5 kHz**. Or tune USB 1 kHz below the frequency and click **Mode**, choose **NAVTEX**.
 2. The status row shows **Search** until the signal is found, then **Sync**; after a message header, the station letter, the subject and the message number. Click the text area and turn to scroll.
 
-* The dial of the presets is 517.0, 489.0 and 4208.5 kHz: the two tones then sit around 1000 Hz. The decoder follows them if the tuning is somewhat off, and finds the tone sense itself.
+* The dial of the presets is 517.0, 489.0 and 4208.5 kHz: the two tones then sit around 1000 Hz. The decoder follows them up to 300 Hz off, ignores signals further away, and finds the tone sense itself.
 * `*` marks a character that was lost in both of its two transmissions.
 * A station transmits only in its time slots (some minutes every four hours). 518 and 490 kHz need an antenna that receives medium wave; a short whip receives little there.
 * Tested with generated audio (`tools/navtex_test.cpp`); not yet confirmed with an on-air message.

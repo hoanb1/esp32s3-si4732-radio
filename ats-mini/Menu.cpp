@@ -752,7 +752,7 @@ uint8_t doAbout(int16_t enc)
 static int8_t newMemoryDig = -1;
 
 // The decoder a recalled station asks for; dig < 0: not stored, FT8/FT4 follow the dial
-static void recallDigital(uint16_t freq, uint8_t mode, int dig)
+static void recallDigital(uint16_t freq, uint8_t mode, int dig, int bwIdx)
 {
   if(dig < 0)
   {
@@ -764,7 +764,8 @@ static void recallDigital(uint16_t freq, uint8_t mode, int dig)
     if(was != FT8_DIG_OFF && ft8GetDigitalMode() == was) ft8SetSpeakerMuted(muted);
   }
   else if(dig == FT8_DIG_OFF || mode != USB) ft8SetDigitalMode(FT8_DIG_OFF);
-  else if(ft8GetDigitalMode() != dig) ft8StartTextMode(dig);
+  // A text decoder sets its filter again after a change of band, unless a filter came along
+  else if(ft8GetDigitalMode() != dig || (ft8IsTextDig(dig) && bwIdx < 0)) ft8StartTextMode(dig);
 }
 
 bool tuneToMemory(const Memory *memory, int bw, int dig)
@@ -795,7 +796,7 @@ bool tuneToMemory(const Memory *memory, int bw, int dig)
   if(memory->band==bandIdx && freq==bands[bandIdx].currentFreq && memory->mode==bands[bandIdx].bandMode &&
      (bwIdx<0 || bwIdx==bands[bandIdx].bandwidthIdx))
   {
-    if(dig >= 0) recallDigital(freq, memory->mode, dig);
+    if(dig >= 0) recallDigital(freq, memory->mode, dig, bwIdx);
     return(true);
   }
 
@@ -814,7 +815,7 @@ bool tuneToMemory(const Memory *memory, int bw, int dig)
   if(bfo) updateBFO(bfo);
 
   // The stored mode decides which decoder runs
-  recallDigital(freq, memory->mode, dig);
+  recallDigital(freq, memory->mode, dig, bwIdx);
 
   return(true);
 }

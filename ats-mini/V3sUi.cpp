@@ -481,11 +481,14 @@ void v3sModeBand(int modeX, int dy)
   // Amber while the knob changes them in place
   bool modeEdit = v3sTileEditing() && currentCmd == CMD_MODE;
   bool bandEdit = v3sTileEditing() && currentCmd == CMD_BAND;
-  spr.fillRoundRect(modeX, 22 + dy, 34, 16, 4, modeEdit ? V3C_AMBER : V3C_LIME);
-  // "NAVTEX" is wider than the tile in the usual font
-  v3sText(modeX + 17, 34 + dy, mode, v3sTextWidth(mode, VF_12X) <= 33 ? VF_12X : VF_10B, V3C_BG, V3_CENTER);
+  // The tile grows for a long name ("NAVTEX"), set in the smaller font
+  V3sFontId modeFont = v3sTextWidth(mode, VF_12X) <= 33 ? VF_12X : VF_11X;
+  int mw = v3sTextWidth(mode, modeFont) + (modeFont == VF_12X ? 0 : 6);
+  if(mw < 34) mw = 34;
+  spr.fillRoundRect(modeX, 22 + dy, mw, 16, 4, modeEdit ? V3C_AMBER : V3C_LIME);
+  v3sText(modeX + mw / 2, 34 + dy, mode, modeFont, V3C_BG, V3_CENTER);
   const char *bandName = getCurrentBand()->bandName;
-  int bandX = modeX + 38;
+  int bandX = modeX + mw + 4;
   int bw = v3sTextWidth(bandName, VF_11X) + 8;
   if(bw < 36) bw = 36;
   if(bw > 42) bw = 42;
@@ -496,9 +499,9 @@ void v3sModeBand(int modeX, int dy)
   dropBandX = bandX;
   dropY = 43 + dy;
   // Countdown until the list closes
-  if(modeEdit) spr.fillRect(modeX, 39 + dy, 34 * v3sIdleLeft / 10, 2, V3C_AMBER);
+  if(modeEdit) spr.fillRect(modeX, 39 + dy, mw * v3sIdleLeft / 10, 2, V3C_AMBER);
   if(bandEdit) spr.fillRect(bandX, 39 + dy, bw * v3sIdleLeft / 10, 2, V3C_AMBER);
-  v3sFocusRing(V3E_MODE, modeX - 2, 20 + dy, 38, 20);
+  v3sFocusRing(V3E_MODE, modeX - 2, 20 + dy, mw + 4, 20);
   v3sFocusRing(V3E_BAND, bandX - 2, 20 + dy, bw + 4, 20);
 }
 

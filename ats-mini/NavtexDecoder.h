@@ -18,6 +18,7 @@ namespace navtex {
 
 static const int SAMPLES_PER_BIT = 60;      // 100 baud at 6 kHz
 static const int CENTER_HZ = 1000;          // Audio centre of the tone pair: USB dial = frequency - 1 kHz
+static const int SEARCH_HZ = 300;           // How far off it may be: other signals further away are ignored
 
 // The header of a message, ZCZC B1 B2 B3 B4
 struct Header {
