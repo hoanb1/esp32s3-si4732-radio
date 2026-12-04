@@ -81,8 +81,17 @@ jobs:
 
       - name: Get version slug
         id: slug
+        env:
+          REVISION: ${{ github.event.inputs.revision }}
         run: |
-          echo "slug=$(git describe --tags --match 'v?.??' --always --dirty || echo v0.00)" >> "$GITHUB_OUTPUT"
+          if [ -n "$REVISION" ]; then
+            slug="$REVISION"
+          elif [ "$GITHUB_REF_TYPE" = tag ]; then
+            slug="$GITHUB_REF_NAME"
+          else
+            slug="$(git describe --tags --match 'v*' --always --dirty || echo v0.00)"
+          fi
+          echo "slug=$slug" >> "$GITHUB_OUTPUT"
           echo "hash=$(git rev-parse --short=7 HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Compile firmware
@@ -149,13 +158,16 @@ jobs:
           path: artifact
       - name: Archive the build artifacts
         run: cd "artifact" && find . -mindepth 1 -maxdepth 1 -type d -exec sh -c 'zip -r "../${1%/}.zip" "$1"' _ {} \;
-      - name: Create release
+      # Draft on purpose: radios update from the Latest release, which needs the bins and
+      # manifest.json made by tools/release.py (attached by hand). This job must never
+      # take over Latest.
+      - name: Create draft release
         env:
           GITHUB_TOKEN: ${{ github.token }}
           SLUG: ${{ needs.build.outputs.slug }}
         run: >-
           python -c 'import os,re; t=open(f"""artifact/amberwave-{os.environ["SLUG"]}-classic/CHANGELOG.md""").read(); r=re.search(f"""(^## {os.environ["SLUG"][1:].replace(".", "\\.")} .*?)(?=^## \\d|\\Z)""", t, re.MULTILINE | re.DOTALL); print(r.group(0) if r else "")' |
-          gh release create "$SLUG" --repo '${{ github.repository }}' --notes-file -
+          gh release create "$SLUG" --repo '${{ github.repository }}' --notes-file - --draft --latest=false
       - name: Upload release artifacts
         env:
           GITHUB_TOKEN: ${{ github.token }}
