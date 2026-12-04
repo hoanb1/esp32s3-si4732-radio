@@ -13,8 +13,13 @@ The radio's online update and <https://hoan.uk/hardware/amberwave> follow only t
 
 See "2.41-beta.2" in the [changelog](changelog.md):
 
-* V3S NAVTEX receive mode (not yet confirmed on air).
+* V3S WEFAX and NAVTEX receive modes (neither confirmed on air yet), with NAVTEX fixes.
 * PC control (rigctld-compatible server, port 4532): off by default, receive only.
+* Classic PA safety: GPIO12 PA enable, forced-off paths, 30 s TX limit and attenuator setting `KA`. Behaviour change: the PA must be confirmed (`KY1` or the web prompt) after every boot before anything transmits.
+* Battery voltage is polled to detect USB charging.
+* The speaker is no longer auto-muted for FT8 and other digital modes.
+* Web: connections are shed and the radio restarts when internal RAM runs low.
+* V3S decoder tasks use PSRAM stacks, freeing 20 KB of internal RAM.
 * New boot splash and a faster backlight on start-up.
 
 ## What 2.41-beta.1 changed

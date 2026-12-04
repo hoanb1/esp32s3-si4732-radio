@@ -41,7 +41,7 @@ The pinout differs from the original ATS-Mini receiver: check your board against
 | 🔋 | **Power** (V3S) | Screen, Wi-Fi, speaker and sleep timers, bedtime Sleep Timer |
 | 🎨 | **Themes** (V3S) | Amber, Lime, Ocean, Night red, Mono |
 
-🚧 **In development, not in any release:** NAVTEX, WEFAX and PC control.
+🚧 **Beta, not confirmed on air:** NAVTEX and WEFAX receive (V3S) and PC control are in v2.41-beta.2.
 
 ## 🖥️ Screens (V3S)
 
@@ -85,7 +85,8 @@ The online update and the hoan.uk installer follow only the release GitHub marks
 
 **New in v2.41-beta.2:**
 
-* New boot splash with an early backlight; V3S NAVTEX receive mode; PC control (rigctld on port 4532, off by default).
+* New boot splash with an early backlight; V3S NAVTEX and WEFAX receive modes (beta, not confirmed on air); PC control (rigctld on port 4532, off by default).
+* Classic PA safety (30 s TX limit, PA confirmation `KY1` needed after every boot), battery USB-charging detection, no speaker auto-mute in digital modes, web low-RAM protection.
 * FT8/FT4 find the slot timing from the signals when there is no network time.
 * A click on the speaker mutes or unmutes in every mode.
 * A reworked online-update download (for updates started from this version).

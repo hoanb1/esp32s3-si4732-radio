@@ -35,6 +35,8 @@ Applies to the classic ESP32 board only; the V3S build is receive only. Pin numb
 | GPIO12 (`TX_PA_EN_PIN`, classic only) | PA enable (high-side/bias MOSFET) | `HIGH` = PA on. GPIO12 is the MTDI flash-voltage strap: fit a 10 k pull-down, it must be LOW at boot |
 | — | Si5351 CLK2 → 10-20 dB pad → PA → LPF → relay → antenna | Short coaxial jumpers; never CLK2 straight into the PA |
 | — | Relay (NC) → SI4732 AMI | Connects antenna to receiver when idle |
+
+GPIO12 is the flash-voltage strap; fit ~10 kΩ pull-down to GND, PA-enable input must never pull it high.
 | (optional) | Si5351 CLK0 → SI4732 RCLK | Replaces high-drift 32.768 kHz crystal (~35 ppm/hour measured) |
 
 Avoid GPIO0, GPIO2, and GPIO12 as they are boot strapping pins. GPIO19 and GPIO22 are used by the optional digital audio wiring.

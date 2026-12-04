@@ -10,13 +10,24 @@ Beta. This is the version radios install with the online update and the hoan.uk 
 
 ### Added
 
+- V3S: WEFAX receive mode (HF weather fax, 120 LPM, IOC 576) with start, phasing and stop handling, slant correction, a preview on the radio screen, the growing picture with Save PNG on the web page, and a Weather fax preset group. Needs the audio wire to IO11. Tested with generated audio, not yet confirmed on air.
 - V3S: NAVTEX receive mode (SITOR-B with its error correction, 518 / 490 / 4209.5 kHz presets in the Coast group) on the radio screen and the web page, with the station letter, subject and number of the message. Needs the audio wire to IO11. Tested with generated audio, not yet confirmed on air.
 - PC control: a Hamlib rigctld-compatible server on port 4532 lets WSJT-X and logging programs read and set frequency and mode (rig "NET rigctl"). Off by default: Menu > Network and Time > PC Control (classic: Settings), or the web page under Advanced options. Receive only; PTT is refused.
 - Boot splash: an antenna icon, amber waves and a progress bar show while the radio starts.
+- Classic: PA safety for FT8/FT4 transmit. GPIO12 is the PA enable (fit a pull-down: it is a flash-voltage strap), the PA and relay are forced off at boot and on every stop, abort and early return, and one transmission is limited to 30 s. The `KA` command stores the attenuator you built and the firmware warns when the estimated PA input is above 0 dBm.
+- Battery: the battery voltage is polled periodically, so the radio notices USB charging being connected or removed.
 
 ### Changed
 
+- Behaviour change (classic): after every boot nothing transmits until the PA is confirmed, by `KY1` on the serial port or by answering the prompt when ticking Enable TX on the web page. `Kc<tone> y` also needs the explicit `y` each time.
+- The speaker is no longer muted automatically when switching to FT8 or other digital modes.
 - The backlight comes on right after the display is initialised, so the start-up no longer flickers.
+- V3S: the WEFAX, SSTV and text decoder (CW, RTTY, NAVTEX) tasks keep their stacks in PSRAM, which frees 20 KB of internal RAM for the web server and Wi-Fi.
+
+### Fixed
+
+- NAVTEX decoding fixes.
+- Web: when the internal RAM runs low the radio refuses new connections, and restarts if it stays low, instead of freezing.
 
 ## 2.41-beta.1 (beta, not fully tested)
 
